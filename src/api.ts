@@ -295,6 +295,8 @@ export type Course = {
   progress_percent: number;
   duration_seconds: number;
   can_access: boolean;
+  /** Média pública de uma casa; null abaixo de 5 avaliações de alunos. */
+  rating: { average: number; count: number } | null;
 };
 export type Lesson = {
   id: string;

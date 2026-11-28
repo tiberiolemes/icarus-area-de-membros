@@ -241,6 +241,8 @@ export const memberArticles: HelpArticle[] = [
         list: [
           "**Retomar aula**, no bloco do topo, volta direto à aula em que você parou. O bloco só aparece para quem já começou algum curso.",
           "**Ver ementa** abre a página do curso, com a lista de módulos e aulas.",
+          "Quando o curso tem 5 avaliações de alunos ou mais, o cartão e a página do curso mostram a nota média, de 1 a 5 estrelas, e quantas avaliações ele recebeu, como em 4,8 · 23 avaliações.",
+          "Na página do curso, a seção **O que dizem os alunos** reúne até seis comentários que a equipe escolheu, com o primeiro nome e a inicial do sobrenome de quem escreveu.",
           "Os cursos que o seu plano não inclui aparecem com cadeado e o selo **Acesso restrito**.",
           "A caixa de seleção ao lado da busca muda a ordem dos cartões. As opções são **Mais recentes**, **Maior progresso**, **Ordem alfabética** e **Carga horária**.",
         ],

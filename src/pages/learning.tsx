@@ -43,7 +43,7 @@ import { BunnyPlayer } from "../bunny";
 import { watchYouTubeEnded } from "../youtube-ended";
 import { LessonVideoControls } from "../lesson-video-controls";
 import { usePrivateImageQuery } from "../media";
-import { CourseFeature, curriculumPercent } from "./catalog";
+import { CourseFeature, CourseTestimonials, curriculumPercent } from "./catalog";
 import { CatalogLaunches } from "./catalog-launches";
 import { LessonComments, LessonEngagementActions, LessonEngagementTab, LessonNotes, useLessonEngagement } from "./lesson-engagement";
 import { LessonCta, LessonDescription, useLessonPresentation } from "./lesson-presentation";
@@ -142,6 +142,7 @@ export function CoursePage() {
                     </Empty>
                   )}
                 </div>
+                {!modulo && <CourseTestimonials courseId={data.course.id} />}
                 {!modulo && data.course.can_access && <CatalogLaunches courseSlug={data.course.slug} />}
               </>
             )}

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CirclePlay, Clock, Layers2, Lock, Play } from "lucide-react";
-import { rpc } from "../api";
+import { CirclePlay, Clock, Layers2, Lock, Play, Star } from "lucide-react";
+import { rpc, useRpc } from "../api";
 import type { Course, Module, Page } from "../api";
 import { courseLessonPath } from "../course-paths";
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +23,37 @@ function duration(seconds: number) {
   const minutes = Math.ceil(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}` : `${minutes} min`;
+}
+
+const averageFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// O servidor só manda a média com 5 avaliações ou mais.
+function RatingSummary({ rating }: { rating: Course["rating"] }) {
+  if (!rating) return null;
+  const average = averageFormat.format(rating.average);
+  const count = `${rating.count.toLocaleString("pt-BR")} avaliações`;
+  return <p className="catalog-rating">
+    <span aria-hidden="true"><Star size={16} fill="currentColor" />{average} · {count}</span>
+    <span className="sr-only">Nota {average} de 5, {count}</span>
+  </p>;
+}
+
+type Testimonial = { stars: number; comment: string; name: string };
+export function CourseTestimonials({ courseId }: { courseId: string }) {
+  const titleId = useId();
+  const items = useRpc<Testimonial[]>("app_course_testimonials", { p_course_id: courseId }).data;
+  // Seção complementar: sem depoimento, ou se a consulta falhar, a página do curso segue sem ela.
+  if (!items?.length) return null;
+  return <section className="catalog-testimonials" aria-labelledby={titleId}>
+    <h2 id={titleId}>O que dizem os alunos</h2>
+    <ul>{items.map((item, index) => <li key={index}><figure>
+      <span className="catalog-testimonial-stars" role="img" aria-label={`Nota ${item.stars} de 5`}>
+        {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={16} aria-hidden="true" fill={star <= item.stars ? "currentColor" : "none"} />)}
+      </span>
+      <blockquote>{item.comment}</blockquote>
+      {item.name && <figcaption>{item.name}</figcaption>}
+    </figure></li>)}</ul>
+  </section>;
 }
 
 function CourseCover({ course, hasCover, featured = false }: { course: Pick<Course, "id" | "title" | "total_lessons">; hasCover: boolean; featured?: boolean }) {
@@ -58,6 +89,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
       <div className="catalog-feature-copy">
         <h1 id={titleId} tabIndex={-1}>{course.title}</h1>
         {!course.can_access && <div className="catalog-tags"><span className="catalog-tag">Acesso restrito</span></div>}
+        <RatingSummary rating={course.rating} />
         <RichContent content={course.description} />
         <ul className="catalog-feature-meta">
           <li><Layers2 size={16} aria-hidden="true" />{modules.length} {modules.length === 1 ? "módulo" : "módulos"}</li>
@@ -81,7 +113,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
 
 type CatalogFilter = 'all' | 'ongoing' | 'completed' | 'restricted';
 type ShowcaseCourse = Pick<Course, 'id' | 'slug' | 'title' | 'description' | 'total_lessons'
-  | 'duration_seconds' | 'can_access' | 'progress_percent' | 'completed_lessons'> & {
+  | 'duration_seconds' | 'can_access' | 'progress_percent' | 'completed_lessons' | 'rating'> & {
   has_cover: boolean;
   module_count: number;
   state: Exclude<CatalogFilter, 'all'> | 'available';
@@ -130,6 +162,7 @@ function ShowcaseCard({ course }: { course: ShowcaseCourse }) {
     <div className="showcase-card-copy">
       <p className="catalog-meta">{course.module_count} {course.module_count === 1 ? 'módulo' : 'módulos'} · {lessonCount(course.total_lessons)}{course.duration_seconds > 0 && ` · ${duration(course.duration_seconds)}`}</p>
       <h3><Link to={outlinePath(course)}>{course.title}</Link></h3>
+      <RatingSummary rating={course.rating} />
       {description && <p className="catalog-description">{description}</p>}
       {target && ongoing && <p className="showcase-next"><CirclePlay size={16} />{target.title}</p>}
       {course.can_access && <Progress value={course.progress_percent} done={course.completed_lessons} total={course.total_lessons} />}

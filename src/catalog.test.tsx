@@ -16,7 +16,7 @@ const course = (id: string, fields: Partial<Course> = {}): Course => ({
   cover_url: null, status: "published", access_mode: "public", plan_ids: [],
   certificate_enabled: false, required_lessons: 4, total_lessons: 8,
   completed_lessons: 0, progress_percent: 0, duration_seconds: 3600,
-  can_access: true, ...fields,
+  can_access: true, rating: null, ...fields,
 });
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "Content-Type": "application/json" },

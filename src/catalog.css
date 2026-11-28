@@ -254,6 +254,61 @@
   line-height: var(--stitch-leading-relaxed);
 }
 .catalog-course-launches { margin-top: var(--stitch-space-xl); }
+/* Média e depoimentos do curso, com nomes próprios para o CSS do painel de avaliações não alcançar o catálogo. */
+.catalog-rating {
+  margin: 0;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-label-md-size);
+  line-height: var(--stitch-type-label-md-line);
+  font-weight: var(--stitch-type-label-md-weight);
+}
+.catalog-rating > [aria-hidden] { display: inline-flex; align-items: center; gap: var(--stitch-space-xs); }
+.catalog-rating svg, .catalog-testimonial-stars { flex: none; color: var(--stitch-text-heading); }
+.catalog-testimonials { margin-top: var(--ic-space-12); min-width: 0; }
+.catalog-testimonials h2 {
+  margin: 0 0 var(--stitch-space-lg);
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-md-size);
+  line-height: var(--stitch-type-headline-md-line);
+  letter-spacing: var(--stitch-type-headline-md-tracking);
+  font-weight: 700;
+}
+.catalog-testimonials ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--stitch-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.catalog-testimonials figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stitch-space-sm);
+  height: 100%;
+  margin: 0;
+  padding: var(--stitch-space-lg);
+  border: 1px solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-panel);
+}
+.catalog-testimonial-stars { display: inline-flex; gap: 2px; }
+.catalog-testimonials blockquote {
+  margin: 0;
+  color: var(--stitch-text-body);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.catalog-testimonials figcaption {
+  margin-top: auto;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+  font-weight: 600;
+}
+[data-theme="dark"] .catalog-testimonials figure { border-color: transparent; }
 .catalog-course-launches h2 {
   font-size: var(--stitch-type-headline-md-size);
   line-height: var(--stitch-type-headline-md-line);

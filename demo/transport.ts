@@ -64,6 +64,17 @@ function token(profile: Profile) {
 }
 
 const progressOf = (profile: Profile) => state.progress[profile.id] ??= {};
+// Como no servidor: média e depoimentos só de quem hoje é aluno e não está suspenso. Alunos fictícios não têm conta.
+const countsAsMember = (owner: unknown) => {
+  const member = state.profiles.find((profile) => profile.id === owner);
+  return !member || (member.role === "member" && !member.suspended);
+};
+const courseRatings = (courseId: unknown) => (state.ratings ?? [])
+  .filter((row) => row.target === "course" && row.target_id === courseId && countsAsMember(row.owner));
+function courseRating(courseId: unknown) {
+  const rows = courseRatings(courseId);
+  return rows.length < 5 ? null : { average: Math.round(rows.reduce((sum, row) => sum + Number(row.stars), 0) * 10 / rows.length) / 10, count: rows.length };
+}
 function courseDetail(course: Row, profile: Profile) {
   const canAccess = course.access_mode !== "plans" || profile.role === "admin" ||
     (Array.isArray(course.plan_ids) && course.plan_ids.includes(plans[0].id));
@@ -85,6 +96,7 @@ function courseDetail(course: Row, profile: Profile) {
     total_lessons: lessons.length, completed_lessons: done,
     progress_percent: lessons.length ? Math.floor(done * 100 / lessons.length) : 0,
     duration_seconds: lessons.reduce((total, lesson) => total + Number((lesson as Row).duration_seconds ?? 0), 0),
+    rating: courseRating(course.id),
   };
   return { course: dto, modules, lessons };
 }
@@ -278,6 +290,15 @@ function call(name: string, a: Args, profile: Profile) {
       if (a.p_featured && a.p_updated_at !== row.updated_at) return fail("O comentário mudou. Confira o texto novo.");
       row.featured = !!a.p_featured;
       return { id: row.id, featured: row.featured };
+    }
+    case "app_course_testimonials": {
+      if (!publishedCourses().some((course) => course.id === a.p_course_id)) return fail("Curso indisponível.");
+      return courseRatings(a.p_course_id).filter((row) => row.featured)
+        .sort((left, right) => str(right.updated_at).localeCompare(str(left.updated_at))).slice(0, 6).map((row) => {
+          const parts = str(state.profiles.find((member) => member.id === row.owner)?.full_name ?? row.member_name).trim().split(/\s+/);
+          const name = parts.length > 1 ? `${parts[0]} ${parts.at(-1)!.charAt(0).toLocaleUpperCase("pt-BR")}.` : parts[0];
+          return { stars: Number(row.stars), comment: str(row.comment), name };
+        });
     }
     // A demonstração não tem convite pendente; pular não tem o que guardar.
     case "app_rating_prompt": case "app_rating_prompt_dismiss": return null;

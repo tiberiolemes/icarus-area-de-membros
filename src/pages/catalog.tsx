@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { PrivateImage } from "../media";
 import { RichContent } from "../rich";
+import { Stars } from "../rating";
 import { CatalogLaunches } from "./catalog-launches";
 import { Empty, Pager, Progress, QueryState, Search } from "../ui";
 import "../catalog.css";
@@ -47,9 +48,7 @@ export function CourseTestimonials({ courseId }: { courseId: string }) {
   return <section className="catalog-testimonials" aria-labelledby={titleId}>
     <h2 id={titleId}>O que dizem os alunos</h2>
     <ul>{items.map((item, index) => <li key={index}><figure>
-      <span className="catalog-testimonial-stars" role="img" aria-label={`Nota ${item.stars} de 5`}>
-        {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={16} aria-hidden="true" fill={star <= item.stars ? "currentColor" : "none"} />)}
-      </span>
+      <Stars value={item.stars} label={`Nota ${item.stars} de 5`} />
       <blockquote>{item.comment}</blockquote>
       {item.name && <figcaption>{item.name}</figcaption>}
     </figure></li>)}</ul>

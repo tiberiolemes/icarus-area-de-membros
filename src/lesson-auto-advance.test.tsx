@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -24,13 +24,14 @@ const current = { id: "6dd0a182-c806-412f-9aa5-ac7f819c7cb2", slug: "atual", tit
 const following = { ...current, id: "ff9bd951-cfc7-4722-aeaf-c29bcec9b84b", slug: "seguinte", title: "Aula seguinte" };
 const switchName = "Avançar para a próxima aula automaticamente";
 
-function mount({ autoAdvance = false, type = "text", provider = "supabase", next = true, nextAllowed = true, certificate = false as false | "issued" | "existing" } = {}) {
+function mount({ autoAdvance = false, type = "text", provider = "supabase", next = true, nextAllowed = true, certificate = false as false | "issued" | "existing",
+  done = false, role = "member", rating = null as { stars: number; comment: string } | null } = {}) {
   if (type === "video") {
     const tracks = Object.assign(new EventTarget(), { length: 0 }) as TextTrackList;
     vi.spyOn(HTMLMediaElement.prototype, "textTracks", "get").mockReturnValue(tracks);
   }
   const requests: { name: string; args: Record<string, unknown> }[] = [];
-  let completed = false, preference = autoAdvance;
+  let completed = done, preference = autoAdvance;
   const lesson = { ...current, type };
   const nextLesson = { ...following, can_access: nextAllowed };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -40,7 +41,7 @@ function mount({ autoAdvance = false, type = "text", provider = "supabase", next
     const course = { id: "course", slug: "curso", title: "Curso", total_lessons: 2, completed_lessons: 0, required_lessons: 0, progress_percent: 0 };
     const mod = { id: "module", slug: "modulo", title: "Módulo", can_access: true,
       sections: [{ id: "section", title: "Seção", lessons: next ? [{ ...lesson, completed }, nextLesson] : [{ ...lesson, completed }] }] };
-    const profile = () => ({ id: "aluno", full_name: "Aluno", theme: "light", role: "member", auto_advance: preference });
+    const profile = () => ({ id: "aluno", full_name: "Aluno", theme: "light", role, auto_advance: preference });
     let body;
     switch (name) {
       case "app_bootstrap": body = { profile: profile(), plans: [], settings: {} }; break;
@@ -65,6 +66,11 @@ function mount({ autoAdvance = false, type = "text", provider = "supabase", next
           certificate_issued: certificate === "issued" && args.p_complete === true };
         break;
       case "app_notifications": body = { items: [], page: 1, page_size: 20, total: 0, unread_count: 0 }; break;
+      case "app_my_rating": body = rating; break;
+      case "app_rate":
+        rating = { stars: args.p_stars, comment: args.p_comment ?? rating?.comment ?? "" };
+        body = { id: "avaliacao", target: args.p_target, ...rating, featured: false, first: false };
+        break;
       default: throw new Error(`Requisição inesperada para ${name}`);
     }
     return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
@@ -209,6 +215,69 @@ it("conclusão que emite certificado avisa a emissão e fica na aula", async () 
   fireEvent.click(screen.getByRole("button", { name: /^Marcar como concluída/ }));
   expect(await screen.findByText("Aula concluída e certificado emitido. Consulte seus certificados.")).toBeVisible();
   expect(screen.getByText("Texto da aula atual")).toBeVisible();
+});
+
+const ratingArgs = (requests: { name: string; args: Record<string, unknown> }[]) =>
+  requests.filter(({ name }) => name === "app_rate").map(({ args }) => args);
+
+it("aula concluída mostra Avalie esta aula com a nota e o comentário atuais e grava pelo formulário", async () => {
+  const requests = mount({ done: true, rating: { stars: 4, comment: "Gostei do exemplo" } });
+  const block = await screen.findByRole("region", { name: "Avalie esta aula" });
+  expect(await within(block).findByRole("radio", { name: "4 estrelas" })).toBeChecked();
+  expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Gostei do exemplo");
+  expect(requests.filter(({ name }) => name === "app_my_rating").map(({ args }) => args)).toEqual([{ p_target: "lesson", p_id: current.id }]);
+  fireEvent.click(within(block).getByRole("radio", { name: "5 estrelas" }));
+  fireEvent.click(within(block).getByRole("button", { name: "Enviar avaliação" }));
+  expect(await within(block).findByText("Avaliação enviada.")).toBeVisible();
+  expect(ratingArgs(requests)).toEqual([{ p_target: "lesson", p_id: current.id, p_stars: 5, p_comment: "Gostei do exemplo" }]);
+});
+
+it.each([
+  ["aula não concluída", { done: false }],
+  ["equipe vendo a aula concluída", { done: true, role: "admin" }],
+])("sem o bloco de avaliação nem consulta da nota (%s)", async (_case, options) => {
+  const requests = mount(options);
+  await screen.findByText("Texto da aula atual");
+  await screen.findByRole("switch", { name: switchName });
+  expect(screen.queryByRole("region", { name: "Avalie esta aula" })).toBeNull();
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  expect(requests.some(({ name }) => name === "app_my_rating")).toBe(false);
+});
+
+it("estrelas na contagem gravam só a nota, com comentário nulo, e a contagem segue até a próxima aula", async () => {
+  const requests = mount({ autoAdvance: true, type: "video", rating: { stars: 2, comment: "Comentário já escrito" } });
+  await waitFor(() => expect(screen.getByRole("switch", { name: switchName })).toHaveAttribute("aria-checked", "true"));
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await endVideo("supabase");
+  await screen.findByText("Próxima aula em 5 segundos");
+  const stars = screen.getByRole("radiogroup", { name: "Avalie esta aula" });
+  // Durante a contagem, só as estrelas: o formulário com comentário fica para quando o aluno voltar à aula.
+  expect(screen.queryByRole("region", { name: "Avalie esta aula" })).toBeNull();
+  expect(await within(stars).findByRole("radio", { name: "2 estrelas" })).toBeChecked();
+  fireEvent.click(within(stars).getByRole("radio", { name: "5 estrelas" }));
+  expect(within(stars).getByRole("radio", { name: "5 estrelas" })).toBeChecked();
+  expect(await screen.findByText("Avaliação enviada.")).toBeVisible();
+  expect(ratingArgs(requests)).toEqual([{ p_target: "lesson", p_id: current.id, p_stars: 5, p_comment: null }]);
+  expect(screen.getByText("Próxima aula em 5 segundos")).toBeVisible();
+  for (let second = 4; second >= 1; second--) {
+    await act(async () => { vi.advanceTimersByTime(1_000); });
+    expect(screen.getByText(`Próxima aula em ${second} ${second === 1 ? "segundo" : "segundos"}`)).toBeVisible();
+  }
+  await act(async () => { vi.advanceTimersByTime(1_000); });
+  expect(await screen.findByText("Texto da aula seguinte")).toBeVisible();
+});
+
+it("Cancelar depois de avaliar na contagem mostra o bloco com a nota nova e o comentário mantido", async () => {
+  mount({ autoAdvance: true, type: "video", rating: { stars: 2, comment: "Comentário já escrito" } });
+  await waitFor(() => expect(screen.getByRole("switch", { name: switchName })).toHaveAttribute("aria-checked", "true"));
+  await endVideo("supabase");
+  const stars = await screen.findByRole("radiogroup", { name: "Avalie esta aula" });
+  fireEvent.click(within(stars).getByRole("radio", { name: "3 estrelas" }));
+  await screen.findByText("Avaliação enviada.");
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  const block = await screen.findByRole("region", { name: "Avalie esta aula" });
+  expect(within(block).getByRole("radio", { name: "3 estrelas" })).toBeChecked();
+  expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Comentário já escrito");
 });
 
 it("watchYouTubeEnded ignora mensagem de outra origem e chama onEnded no estado 0", () => {

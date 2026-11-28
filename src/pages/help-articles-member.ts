@@ -325,6 +325,16 @@ export const memberArticles: HelpArticle[] = [
         warn: "Com o interruptor ligado, chegar ao fim do vídeo conta como conclusão, e a conclusão não pode ser desfeita.",
       },
       {
+        title: "Avaliar a aula",
+        intro: "Depois que a aula está concluída, o bloco **Avalie esta aula** aparece abaixo do título. Quando você já avaliou, ele vem com a sua nota e o seu comentário.",
+        steps: [
+          "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
+          "Se quiser, escreva um comentário de até 2.000 caracteres. Só a equipe lê o comentário da aula.",
+          "Clique em **Enviar avaliação**. Para mudar depois, ajuste e envie de novo.",
+        ],
+        note: "Na contagem **Próxima aula em 5 segundos**, as estrelas aparecem também e gravam só a nota, sem parar a contagem. O comentário fica para quando você voltar à aula. A primeira avaliação de cada aula vale pontos no [ranking](/ajuda/ranking).",
+      },
+      {
         title: "Pular para um capítulo",
         steps: [
           "Abra a aba **Descrição**.",

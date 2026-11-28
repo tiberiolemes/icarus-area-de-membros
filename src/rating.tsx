@@ -1,0 +1,69 @@
+import { useState } from "react";
+import { Star } from "lucide-react";
+import { rpc } from "./api";
+import { Field, Form } from "./ui";
+import "./rating.css";
+
+export type Rating = { id: string; target: string; stars: number; comment: string; featured: boolean; first: boolean };
+
+const notes = [1, 2, 3, 4, 5];
+const keys: Record<string, (current: number) => number> = {
+  ArrowRight: (current) => current + 1, ArrowUp: (current) => current + 1,
+  ArrowLeft: (current) => current - 1, ArrowDown: (current) => current - 1,
+  Home: () => 1, End: () => 5,
+};
+
+/** Nota de 1 a 5. Sem onChange, só mostra a nota com o rótulo. */
+export function Stars({ value, onChange, label, disabled }: {
+  value: number; onChange?: (stars: number) => void; label: string; disabled?: boolean;
+}) {
+  if (!onChange) return <span className="star-rating" role="img" aria-label={label}>
+    {notes.map((note) => <Star key={note} size={16} aria-hidden="true" fill={note <= value ? "currentColor" : "none"} />)}
+  </span>;
+  return <div className="star-rating-input" role="radiogroup" aria-label={label} onKeyDown={(event) => {
+    const move = keys[event.key];
+    const radio = event.target as HTMLInputElement;
+    if (!move || radio.type !== "radio") return;
+    // As setas param nas pontas: dar a volta trocaria 5 estrelas por 1.
+    event.preventDefault();
+    const next = event.currentTarget.querySelectorAll("input")[Math.min(5, Math.max(1, move(Number(radio.value)))) - 1];
+    next.focus();
+    // O clique nativo marca o rádio e avisa o formulário da mudança, como o mouse.
+    if (!next.checked) next.click();
+  }}>
+    {notes.map((note) => <label key={note} className={note <= value ? "is-filled" : undefined}>
+      <input type="radio" name="stars" value={note} checked={note === value} disabled={disabled}
+        aria-label={note === 1 ? "1 estrela" : `${note} estrelas`} onChange={() => onChange(note)} />
+      <Star size={28} aria-hidden="true" fill={note <= value ? "currentColor" : "none"} />
+    </label>)}
+  </div>;
+}
+
+export function RatingForm({ target, id, initial, testimonialNotice, onSaved, onSkip, submitLabel = "Enviar avaliação" }: {
+  target: "lesson" | "course" | "event";
+  id: string;
+  initial?: { stars: number; comment: string } | null;
+  testimonialNotice?: boolean;
+  onSaved?: (rating: Rating) => void;
+  onSkip?: () => void;
+  submitLabel?: string;
+}) {
+  const [stars, setStars] = useState(initial?.stars ?? 0);
+  const [comment, setComment] = useState(initial?.comment ?? "");
+  const counter = `${comment.length.toLocaleString("pt-BR")}/2.000 caracteres.`;
+  return <Form className="rating-form" label={submitLabel} submitDisabled={!stars} successMessage="Avaliação enviada."
+    secondaryAction={onSkip && <button type="button" onClick={onSkip}>Pular</button>}
+    onSave={async () => {
+      const saved = await rpc<Rating>("app_rate", { p_target: target, p_id: id, p_stars: stars, p_comment: comment.trim() });
+      setComment(saved.comment);
+      onSaved?.(saved);
+    }}>
+    <Stars value={stars} onChange={setStars} label="Sua nota" />
+    <Field label="Comentário (opcional)" hint={testimonialNotice
+      ? `${counter} Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.`
+      : counter}>
+      <textarea name="comment" maxLength={2000} rows={3} value={comment} placeholder="O que foi bem? O que pode melhorar?"
+        onChange={(event) => setComment(event.currentTarget.value)} />
+    </Field>
+  </Form>;
+}

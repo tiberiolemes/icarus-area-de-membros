@@ -100,7 +100,7 @@ select pg_temp.ok(data->'podcast_watches'=jsonb_build_array(
 ), 'export titular só projeta IDs próprios em ordem e conserva o rascunho'),
 pg_temp.ok(data->'subscriptions'->0->>'revoked_at' is not null
  and jsonb_array_length(data->'podcast_watches')=2, 'revogar assinatura conserva as marcações próprias'),
-pg_temp.ok(data-array['podcast_watches','feedbacks','ranking_events']=(select data from export_v029)
+pg_temp.ok(data-array['podcast_watches','feedbacks','ranking_events','ratings','live_event_joins']=(select data from export_v029)
  and data->'catalog_launch_signups'=jsonb_build_array(jsonb_build_object(
   'launch_key',pg_temp.id(31),'subscribed_at','2026-11-24T12:00:00Z'::timestamptz
  )), 'payload 029 preservado com inscrição própria') from exported;

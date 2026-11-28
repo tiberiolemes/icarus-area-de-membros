@@ -59,20 +59,31 @@ begin
  if num_nonnulls(lesson,course,event)=0 then perform app_private.fail();end if;
  if p_stars is null or p_stars not between 1 and 5 then perform app_private.fail('Escolha de 1 a 5 estrelas.');end if;
  if length(c)>2000 then perform app_private.fail('Comentário com até 2.000 caracteres.');end if;
- if lesson is not null and not exists(select 1 from public.lesson_progress where user_id=u and lesson_id=lesson and completed_at is not null) then
-  perform app_private.fail('Conclua a aula para avaliar.');
+ -- Avaliar exige o acesso de agora ao item, como comentários, notas e favoritos da aula.
+ if lesson is not null then
+  if not app_private.lesson_access(u,lesson) then perform app_private.fail('Você não tem acesso a este conteúdo.');end if;
+  if not exists(select 1 from public.lesson_progress where user_id=u and lesson_id=lesson and completed_at is not null) then
+   perform app_private.fail('Conclua a aula para avaliar.');
+  end if;
  end if;
  if course is not null then
   -- Mesmos totais da página do curso, com as aulas publicadas em seção e módulo publicados.
   totals:=app_private.course_json(u,course);
-  if not coalesce((totals->>'total_lessons')::integer>0 and (totals->>'completed_lessons')::integer*10>=(totals->>'total_lessons')::integer*3,false) then
+  if not coalesce((totals->>'can_access')::boolean,false) then perform app_private.fail('Você não tem acesso a este conteúdo.');end if;
+  if not ((totals->>'total_lessons')::integer>0 and (totals->>'completed_lessons')::integer*10>=(totals->>'total_lessons')::integer*3) then
    perform app_private.fail('Avalie o curso a partir de 30% das aulas concluídas.');
   end if;
  end if;
- if event is not null and not exists(select 1 from public.live_events e where e.id=event and e.status='published'
-  and e.starts_at+make_interval(mins=>e.duration_minutes) between now()-interval '7 days' and now()
-  and (exists(select 1 from public.live_event_rsvps where event_id=e.id and user_id=u) or exists(select 1 from public.live_event_joins where event_id=e.id and user_id=u))) then
-  perform app_private.fail('A avaliação deste encontro não está disponível.');
+ if event is not null then
+  perform app_private.require_module(u,'live_events');
+  if not exists(select 1 from public.live_events where id=event and app_private.entitled(u,access_mode,plan_ids)) then
+   perform app_private.fail('Você não tem acesso a este conteúdo.');
+  end if;
+  if not exists(select 1 from public.live_events e where e.id=event and e.status='published'
+   and e.starts_at+make_interval(mins=>e.duration_minutes) between now()-interval '7 days' and now()
+   and (exists(select 1 from public.live_event_rsvps where event_id=e.id and user_id=u) or exists(select 1 from public.live_event_joins where event_id=e.id and user_id=u))) then
+   perform app_private.fail('A avaliação deste encontro não está disponível.');
+  end if;
  end if;
  perform app_private.lock_lesson_engagement_actor(u);
  -- Com duas abas ao mesmo tempo, a segunda espera a primeira, não insere e cai na atualização, sem contar como primeira.
@@ -94,8 +105,33 @@ begin
   where r.user_id=u and (r.lesson_id=p_id and p_target='lesson' or r.course_id=p_id and p_target='course' or r.event_id=p_id and p_target='event'));
 end $$;
 
+-- Recriada a partir de 202611230033_ranking.sql. O export do titular ganha as próprias avaliações e as entradas em encontros.
+create or replace function public.app_export_data() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  data jsonb := app_private.export_data_before_ranking();
+  viewer uuid := auth.uid();
+begin
+  return data || jsonb_build_object('ranking_events', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', e.kind, 'occurred_at', e.occurred_at,
+      'relation', case when e.recipient_id = viewer then 'recipient' else 'actor' end)
+      order by e.occurred_at, e.kind, e.recipient_id = viewer desc)
+    from app_private.ranking_events e where e.recipient_id = viewer or e.actor_id = viewer
+  ), '[]'::jsonb), 'ratings', coalesce((
+    select jsonb_agg(jsonb_build_object('target', case when r.lesson_id is not null then 'lesson' when r.course_id is not null then 'course' else 'event' end,
+      'target_id', coalesce(r.lesson_id, r.course_id, r.event_id), 'stars', r.stars, 'comment', r.comment, 'featured', r.featured,
+      'created_at', r.created_at, 'updated_at', r.updated_at) order by r.created_at, r.id)
+    from public.ratings r where r.user_id = viewer
+  ), '[]'::jsonb), 'live_event_joins', coalesce((
+    select jsonb_agg(jsonb_build_object('event_id', j.event_id, 'first_at', j.first_at) order by j.first_at, j.event_id)
+    from public.live_event_joins j where j.user_id = viewer
+  ), '[]'::jsonb));
+end $$;
+
 revoke execute on function public.app_live_event_link(uuid,boolean),public.app_rate(text,uuid,integer,text),public.app_my_rating(text,uuid)
  from public,anon,authenticated,service_role;
+revoke execute on function public.app_export_data() from public,anon,authenticated,service_role;
+grant execute on function public.app_export_data() to authenticated;
 grant execute on function public.app_live_event_link(uuid,boolean),public.app_rate(text,uuid,integer,text),public.app_my_rating(text,uuid)
  to authenticated;
 

@@ -61,6 +61,18 @@ insert into public.live_events(id,title,guest,starts_at,duration_minutes,meeting
  (pg_temp.id(204),'Encontro em rascunho','Convidado',now()-interval '1 day 1 hour',60,'https://meet.google.com/aab-bbcd-eee',null,'members','draft');
 insert into public.live_event_rsvps(event_id,user_id) values(pg_temp.id(201),pg_temp.id(1)),(pg_temp.id(204),pg_temp.id(1));
 
+-- Curso, aula e encontro do plano que o aluno vai perder.
+insert into public.plans(id,name,slug,price_cents,access_months,active) values(pg_temp.id(10),'Plano fictício','plano-avaliacao',0,1,true);
+insert into public.subscriptions(user_id,plan_id,starts_at,ends_at,source) values(pg_temp.id(1),pg_temp.id(10),now()-interval '1 day',now()+interval '1 day','courtesy');
+insert into public.courses(id,slug,title,status,access_mode,plan_ids) values(pg_temp.id(160),'curso-do-plano','Curso do plano','published','plans',array[pg_temp.id(10)]);
+insert into public.modules(id,course_id,slug,title,status) values(pg_temp.id(161),pg_temp.id(160),'modulo-do-plano','Módulo','published');
+insert into public.sections(id,module_id,title,status) values(pg_temp.id(162),pg_temp.id(161),'Seção','published');
+insert into public.lessons(id,section_id,slug,title,status,type) values(pg_temp.id(163),pg_temp.id(162),'aula-do-plano','Aula do plano','published','text');
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(1),pg_temp.id(163),now());
+insert into public.live_events(id,title,guest,starts_at,duration_minutes,meeting_url,access_mode,plan_ids,status) values
+ (pg_temp.id(205),'Encontro do plano','Convidado',now()-interval '1 day 1 hour',60,'https://meet.google.com/aab-bbcd-eee','plans',array[pg_temp.id(10)],'published');
+insert into public.live_event_rsvps(event_id,user_id) values(pg_temp.id(205),pg_temp.id(1));
+
 set local role authenticated;
 select pg_temp.login(2);
 select pg_temp.denied($q$select public.app_rate('lesson',pg_temp.id(110),5)$q$,'admin recusado','Somente alunos avaliam.');
@@ -100,7 +112,7 @@ insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_tem
 set local role authenticated;
 select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(100),5)$q$,'curso com 2 de 10 aulas recusado','Avalie o curso a partir de 30% das aulas concluídas.');
 select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(150),5)$q$,'curso sem aulas recusado','Avalie o curso a partir de 30% das aulas concluídas.');
-select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(999),5)$q$,'curso inexistente recusado','Avalie o curso a partir de 30% das aulas concluídas.');
+select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(999),5)$q$,'curso inexistente recusado','Você não tem acesso a este conteúdo.');
 reset role;
 insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(1),pg_temp.id(112),now());
 set local role authenticated;
@@ -132,11 +144,46 @@ insert into public.live_event_joins(event_id,user_id) values(pg_temp.id(203),pg_
 set local role authenticated;
 select pg_temp.ok(public.app_rate('event',pg_temp.id(203),3)->'first'='true','link pedido conta como presença');
 reset role;
+update app_private.installation_modules set enabled=false where key='live_events';
+set local role authenticated;
+select pg_temp.denied($q$select public.app_rate('event',pg_temp.id(203),4)$q$,'Encontros desligado recusa avaliar encontro','Este recurso está desativado nesta plataforma.');
+reset role;
+update app_private.installation_modules set enabled=true where key='live_events';
+
+-- Avaliar exige o acesso de agora. Com o plano, os três alvos aceitam; sem ele, os três recusam, inclusive para atualizar.
+set local role authenticated;
+select pg_temp.ok(public.app_rate('lesson',pg_temp.id(163),5)->'first'='true' and public.app_rate('course',pg_temp.id(160),5)->'first'='true'
+ and public.app_rate('event',pg_temp.id(205),5)->'first'='true','com o plano, aula, curso e encontro do plano aceitos');
+reset role;
+update public.subscriptions set revoked_at=now() where user_id=pg_temp.id(1);
+set local role authenticated;
+select pg_temp.denied($q$select public.app_rate('lesson',pg_temp.id(163),4)$q$,'aula concluída sem acesso atual recusada','Você não tem acesso a este conteúdo.');
+select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(160),4)$q$,'curso sem acesso atual recusado','Você não tem acesso a este conteúdo.');
+select pg_temp.denied($q$select public.app_rate('event',pg_temp.id(205),4)$q$,'encontro sem acesso atual recusado','Você não tem acesso a este conteúdo.');
+reset role;
 
 -- Exclusão definitiva da aula leva a avaliação pela cascata.
 delete from public.lesson_progress where lesson_id=pg_temp.id(110);
 delete from public.lessons where id=pg_temp.id(110);
-select pg_temp.ok(not exists(select 1 from public.ratings where lesson_id=pg_temp.id(110)) and (select count(*) from public.ratings where user_id=pg_temp.id(1))=3,'excluir a aula apaga só a avaliação dela');
+select pg_temp.ok(not exists(select 1 from public.ratings where lesson_id=pg_temp.id(110)) and (select count(*) from public.ratings where user_id=pg_temp.id(1))=6,'excluir a aula apaga só a avaliação dela');
+
+-- Export LGPD traz só as avaliações e entradas do titular.
+insert into public.ratings(user_id,lesson_id,stars) values(pg_temp.id(2),pg_temp.id(111),1);
+insert into public.live_event_joins(event_id,user_id) values(pg_temp.id(202),pg_temp.id(2));
+set local role authenticated;
+select public.app_export_data() as exported \gset
+reset role;
+select pg_temp.ok(jsonb_array_length(:'exported'::jsonb->'ratings')=6 and (:'exported'::jsonb->'ratings') @> jsonb_build_array(
+ jsonb_build_object('target','course','target_id',pg_temp.id(100),'stars',4,'comment','Curso muito bom.','featured',false),
+ jsonb_build_object('target','event','target_id',pg_temp.id(203),'stars',3,'comment',''),
+ jsonb_build_object('target','lesson','target_id',pg_temp.id(163),'stars',5)),'export traz as avaliações do titular e nenhuma de outra pessoa');
+select pg_temp.ok(not exists(select 1 from jsonb_array_elements(:'exported'::jsonb->'ratings') x
+ where (select array_agg(k order by k) from jsonb_object_keys(x) k)<>array['comment','created_at','featured','stars','target','target_id','updated_at']),
+ 'cada avaliação do export tem alvo, id do alvo, estrelas, comentário, depoimento e datas');
+select pg_temp.ok(jsonb_array_length(:'exported'::jsonb->'live_event_joins')=2 and (:'exported'::jsonb->'live_event_joins') @> jsonb_build_array(
+ jsonb_build_object('event_id',pg_temp.id(202)),jsonb_build_object('event_id',pg_temp.id(203)))
+ and not exists(select 1 from jsonb_array_elements(:'exported'::jsonb->'live_event_joins') x
+  where (select array_agg(k order by k) from jsonb_object_keys(x) k)<>array['event_id','first_at']),'export traz só as entradas do titular, com event_id e first_at');
 
 select count(*) as ratings_assertions from ratings_checks;
 rollback;

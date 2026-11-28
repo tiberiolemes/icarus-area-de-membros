@@ -1,6 +1,6 @@
 # Dicionário de dados do Icarus
 
-**55 tabelas e 390 colunas** nos esquemas `public` e `app_private`.
+**56 tabelas e 394 colunas** nos esquemas `public` e `app_private`.
 
 Veja o [mapa técnico](architecture.md) para localizar os fluxos e visualizar os relacionamentos. Este inventário descreve a estrutura das tabelas da aplicação. Os esquemas gerenciados pelo Supabase, `auth` e `storage`, aparecem quando são destino de uma chave estrangeira.
 
@@ -1062,6 +1062,23 @@ RLS ativada.
 **Chaves e restrições**
 
 - `rate_limits_pkey` — `PRIMARY KEY (actor_id, bucket, window_start)`
+
+## `public.rating_prompt_dismissals`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `user_id` | `uuid` | Não | — |
+| `kind` | `text` | Não | — |
+| `target_id` | `uuid` | Não | — |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `rating_prompt_dismissals_pkey` — `PRIMARY KEY (user_id, kind, target_id)`
+- `rating_prompt_dismissals_user_id_fkey` — `FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `rating_prompt_dismissals_kind_check` — `CHECK ((kind = ANY (ARRAY['course_30'::text, 'course_done'::text, 'event'::text])))`
 
 ## `public.ratings`
 

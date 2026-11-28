@@ -251,6 +251,8 @@ function call(name: string, a: Args, profile: Profile) {
       const row = state.ratings?.find((item) => item.owner === profile.id && item.target === a.p_target && item.target_id === id);
       return row ? { stars: row.stars, comment: row.comment, featured: row.featured, updated_at: row.updated_at } : null;
     }
+    // A demonstração não tem convite pendente; pular não tem o que guardar.
+    case "app_rating_prompt": case "app_rating_prompt_dismiss": return null;
     case "app_lesson_engagement": return { saved: !!state.favorites[lessonKey], notes_count: ownedNotes().length, comments_count: comments().length };
     case "app_lesson_favorite": return { saved: state.favorites[lessonKey] = !!a.p_saved };
     case "app_lesson_notes": return page(ownedNotes());

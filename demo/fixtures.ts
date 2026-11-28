@@ -100,7 +100,7 @@ export function seed() {
     replies: [] as Row[], feedbacks: [{ id: demoId(74), author_name: profiles[0].full_name, kind: "suggestion", status: "new",
       body: "Sugestão fictícia: incluir um índice nos materiais.", excerpt: "Sugestão fictícia: incluir um índice nos materiais.",
       created_at: date, revision: 1, has_screenshot: false }] as Row[],
-    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[],
+    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[], ratingSkips: [] as string[],
     // Avaliações de alunos fictícios, fora das contas de entrada, para o painel ter conteúdo e o primeiro curso
     // chegar às 5 avaliações da média pública, com dois depoimentos marcados.
     ratings: [

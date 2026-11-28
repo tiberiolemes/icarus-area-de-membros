@@ -1,0 +1,84 @@
+/* Convite de avaliação: cabeçalho escuro com a marca e o item, nos dois temas, e o formulário abaixo. */
+.dialog.rating-invite {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100% - 32px));
+  padding: 0 0 var(--stitch-space-lg);
+  font-family: var(--stitch-font-family);
+}
+
+.rating-invite > :not(.rating-invite-head, .close) {
+  margin-inline: var(--stitch-space-lg);
+}
+
+/* O título e a descrição do Modal vêm antes no DOM; o cabeçalho aparece em cima, como na referência. */
+.rating-invite-head {
+  order: -1;
+  display: grid;
+  justify-items: start;
+  gap: var(--stitch-space-sm);
+  margin-bottom: var(--stitch-space-lg);
+  padding: var(--stitch-space-lg) 68px var(--stitch-space-lg) var(--stitch-space-lg);
+  background: var(--stitch-surface-inverse);
+  color: var(--stitch-text-inverse);
+  --brand-logo-height: 28px;
+  --brand-logo-width: 140px;
+  --brand-logo-compact: 32px;
+}
+
+/* A logo padrão é preta; as enviadas pela instalação já trazem a versão do tema escuro. */
+.rating-invite-head img {
+  display: block;
+  width: 100px;
+  height: auto;
+  filter: invert(1);
+}
+
+.rating-invite-head p {
+  margin: 0;
+  font-size: var(--stitch-type-headline-sm-size);
+  line-height: var(--stitch-type-headline-sm-line);
+  font-weight: var(--stitch-type-headline-sm-weight);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+  overflow-wrap: anywhere;
+}
+
+.rating-invite > h2 {
+  margin-bottom: var(--stitch-space-xs);
+  padding-right: 0;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-md-size);
+  line-height: var(--stitch-type-headline-md-line);
+  letter-spacing: var(--stitch-type-headline-md-tracking);
+}
+
+.rating-invite > h2 + p {
+  margin-bottom: var(--stitch-space-md);
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+}
+
+/* O .form global afasta 24 px em cima e embaixo; aqui a descrição e o rodapé do cartão já dão o espaço. */
+.rating-invite > .rating-form {
+  margin-block: 0;
+}
+
+/* O X do Modal fica sobre o cabeçalho escuro. */
+.rating-invite > .close {
+  top: 12px;
+  right: 12px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-inverse);
+}
+
+.rating-invite > .close:hover {
+  border-color: var(--stitch-text-inverse-muted);
+  background: transparent;
+  color: var(--stitch-text-inverse);
+}
+
+.rating-invite > .close:focus-visible {
+  outline-color: var(--stitch-text-inverse);
+}

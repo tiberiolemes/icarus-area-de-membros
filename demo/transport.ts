@@ -257,6 +257,8 @@ function call(name: string, a: Args, profile: Profile) {
       // Como no servidor, comentário nulo mantém o atual e mudar o texto tira o depoimento.
       row.featured = row.featured && (comment ?? row.comment) === row.comment;
       Object.assign(row, { stars, comment: comment ?? row.comment, updated_at: new Date().toISOString() });
+      // O convite da conclusão usa a marca para não pedir de novo quem já avaliou o curso concluído.
+      if (row.target === "course") row.done = publishedCourses().some((course) => course.id === id && courseDetail(course, profile).course.progress_percent === 100);
       return { id: row.id, target: row.target, stars, comment: row.comment, featured: row.featured, first: !found };
     }
     case "app_my_rating": {
@@ -300,8 +302,29 @@ function call(name: string, a: Args, profile: Profile) {
           return { stars: Number(row.stars), comment: str(row.comment), name };
         });
     }
-    // A demonstração não tem convite pendente; pular não tem o que guardar.
-    case "app_rating_prompt": case "app_rating_prompt_dismiss": return null;
+    case "app_rating_prompt": {
+      if (profile.role !== "member") return null;
+      // Como no servidor, só cursos (o encontro da demonstração ainda não aconteceu): conclusão antes dos 30%,
+      // sem "Pular" do marco nem da conclusão; a conclusão volta preenchida para quem avaliou antes de terminar.
+      const skips = state.ratingSkips ??= [];
+      for (const kind of ["course_done", "course_30"]) {
+        for (const record of publishedCourses()) {
+          const { course } = courseDetail(record, profile);
+          const rated = state.ratings?.find((row) => row.owner === profile.id && row.target === "course" && row.target_id === course.id);
+          if (!course.can_access || !course.total_lessons || course.completed_lessons * 10 < course.total_lessons * 3
+            || (course.progress_percent === 100) !== (kind === "course_done") || skips.includes(`${kind}:${course.id}`)
+            || skips.includes(`course_done:${course.id}`) || (rated && (kind === "course_30" || rated.done))) continue;
+          return { kind, target: "course", id: course.id, title: str(record.title),
+            rating: rated ? { stars: rated.stars, comment: rated.comment, featured: rated.featured, updated_at: rated.updated_at } : null };
+        }
+      }
+      return null;
+    }
+    case "app_rating_prompt_dismiss":
+      if (profile.role !== "member") return fail("Somente alunos avaliam.");
+      if (!["course_30", "course_done", "event"].includes(str(a.p_kind)) || !a.p_id) return fail("Operação não permitida.");
+      (state.ratingSkips ??= []).push(`${a.p_kind}:${a.p_id}`);
+      return null;
     case "app_lesson_engagement": return { saved: !!state.favorites[lessonKey], notes_count: ownedNotes().length, comments_count: comments().length };
     case "app_lesson_favorite": return { saved: state.favorites[lessonKey] = !!a.p_saved };
     case "app_lesson_notes": return page(ownedNotes());

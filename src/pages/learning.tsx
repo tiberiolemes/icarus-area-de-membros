@@ -35,6 +35,7 @@ import {
   Back,
   Empty,
   Heading,
+  Modal,
   Notice,
   Progress,
   QueryState,
@@ -91,8 +92,23 @@ export function Curriculum({course, modules, preferredModule, modulePage}: Cours
     })}
   </div>;
 }
+// Mesma regra de app_rate: a partir de 30% das aulas do curso, com os totais da página.
+function CourseRating({ course }: { course: Course }) {
+  const queryClient = useQueryClient();
+  const args = { p_target: "course", p_id: course.id };
+  const mine = useRpc<{ stars: number; comment: string } | null>("app_my_rating", args);
+  if (mine.data === undefined) return null;
+  const label = mine.data ? "Editar avaliação" : "Avaliar curso";
+  // Título fixo: o botão muda para Editar avaliação ao salvar, e o diálogo aberto não troca de nome.
+  return <Modal title="Avaliação do curso" description={course.title}
+    trigger={<button type="button" className="catalog-feature-rate"><Star size={18} aria-hidden="true" /> {label}</button>}>
+    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice
+      onSaved={(saved) => queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment })} />
+  </Modal>;
+}
 export function CoursePage() {
   const [params] = useSearchParams();
+  const role = useBootstrap().data?.profile.role;
   const { curso, modulo } = useParams(),
     query = useRpc<CourseDetail>("app_course", { p_slug: curso }),
     data = query.data,
@@ -125,7 +141,10 @@ export function CoursePage() {
                     {Math.ceil(moduleStats.duration_seconds / 60)} minutos
                   </Heading>
                 ) : (
-                  <CourseFeature course={data.course} modules={data.modules} />
+                  <CourseFeature course={data.course} modules={data.modules}>
+                    {role === "member" && data.course.can_access && data.course.total_lessons > 0 &&
+                      data.course.completed_lessons * 10 >= data.course.total_lessons * 3 && <CourseRating course={data.course} />}
+                  </CourseFeature>
                 )}
                 {!data.course.can_access && <AccessRequired />}
                 {modulo && (

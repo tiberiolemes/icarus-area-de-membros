@@ -177,6 +177,8 @@
   letter-spacing: var(--stitch-tracking-wider);
 }
 .catalog-feature-progress .progress span { font-weight: 700; letter-spacing: normal; }
+/* Avaliar curso fica abaixo do botão principal, na mesma largura. */
+.catalog-feature-rate { margin-top: var(--stitch-space-sm); }
 .catalog-feature-progress .progress { display: contents; }
 .catalog-feature-progress .progress progress { grid-column: 1 / -1; grid-row: 2; }
 .catalog-feature-progress .progress span { text-align: right; }

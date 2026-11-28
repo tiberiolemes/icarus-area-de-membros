@@ -70,3 +70,11 @@
 .rating-form .form-actions {
   margin: 0;
 }
+
+/* A grade do formulário afasta 16 px; a legenda fica colada às estrelas, que já têm folga no alvo. */
+.star-rating-hint {
+  margin: calc(-1 * var(--stitch-space-sm)) 0 0;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}

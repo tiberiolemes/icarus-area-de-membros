@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CirclePlay, Clock, Layers2, Lock, Play, Star } from "lucide-react";
 import { rpc, useRpc } from "../api";
@@ -69,7 +70,8 @@ function CourseCover({ course, hasCover, featured = false }: { course: Pick<Cour
   );
 }
 
-export function CourseFeature({ course, modules }: {course: Course; modules: Module[]}) {
+/** `children` entra abaixo do botão principal, como a avaliação do curso. */
+export function CourseFeature({ course, modules, children }: {course: Course; modules: Module[]; children?: ReactNode}) {
   const titleId = useId();
   const lessons = modules.flatMap((module) => module.sections.flatMap((section) =>
     section.lessons.filter((lesson) => lesson.can_access).map((lesson) => ({ lesson, moduleSlug: module.slug })),
@@ -104,6 +106,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
             <Play size={18} aria-hidden="true" /> {started ? "Continuar" : "Começar"}
           </Link>
         )}
+        {children}
       </div>
       <div className="catalog-feature-visual"><CourseCover course={course} hasCover={Boolean(course.cover_url)} featured /></div>
     </section>

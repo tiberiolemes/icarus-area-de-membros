@@ -43,6 +43,7 @@ import { Action, AdminBadge, DraftOwner, Empty, Field, Modal, Notice, RouteFocus
 import { Tour } from "./tour";
 import { UpdateNotice } from "./update-notice";
 import { MemberSearch } from "./pages/member-search";
+import { RatingInvite } from "./pages/rating-invite";
 import { BrandLogo, brandAssetUrl, brandRatio, defaultIcon, defaultLogo } from "./brand";
 import { ModuleUnavailable, moduleLabel, moduleOfPath, pathOpen, useModules } from "./modules";
 import "./member-shell-stitch.css";
@@ -314,6 +315,7 @@ export function Shell() {
   const sidebarIcon = brandAssetUrl(boot.data?.settings?.icon);
   const modules = useModules();
   const offModule = pathOpen(modules, pathname) ? undefined : moduleOfPath(pathname);
+  const lesson = useMatch("/app/cursos/:curso/:modulo/:aula");
   const adminOrders = useMatch("/admin/pedidos/*");
   const adminTickets = useMatch("/admin/suporte/*");
   const adminFeedbacks = useMatch("/admin/feedbacks");
@@ -437,6 +439,8 @@ export function Shell() {
             </Notice>
           )}
           {!admin && offModule && !(offModule === "help" && profile.role !== "member") ? <ModuleUnavailable /> : <Outlet />}
+          {/* Só aluno avalia, e o convite nunca interrompe a aula. */}
+          {!admin && !lesson && profile.role === "member" && <RatingInvite key={profile.id} memberId={profile.id} brand={brandMark("span")} />}
         </main>
       </div>
       {!admin && (

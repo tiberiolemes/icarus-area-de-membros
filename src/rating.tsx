@@ -32,18 +32,21 @@ export function Stars({ value, onChange, label, disabled }: {
     if (!next.checked) next.click();
   }}>
     {notes.map((note) => <label key={note} className={note <= value ? "is-filled" : undefined}>
+      {/* Só a nota escolhida é parada do Tab, como no rádio nativo; assim o diálogo também abre o foco nela. */}
       <input type="radio" name="stars" value={note} checked={note === value} disabled={disabled}
-        aria-label={note === 1 ? "1 estrela" : `${note} estrelas`} onChange={() => onChange(note)} />
+        tabIndex={value && note !== value ? -1 : undefined} aria-label={note === 1 ? "1 estrela" : `${note} estrelas`} onChange={() => onChange(note)} />
       <Star size={28} aria-hidden="true" fill={note <= value ? "currentColor" : "none"} />
     </label>)}
   </div>;
 }
 
-export function RatingForm({ target, id, initial, testimonialNotice, onSaved, onSkip, submitLabel = "Enviar avaliação" }: {
+export function RatingForm({ target, id, initial, testimonialNotice, starsHint, onSaved, onSkip, submitLabel = "Enviar avaliação" }: {
   target: "lesson" | "course" | "event";
   id: string;
   initial?: { stars: number; comment: string } | null;
   testimonialNotice?: boolean;
+  /** Legenda sob as estrelas enquanto nenhuma nota foi escolhida. */
+  starsHint?: string;
   onSaved?: (rating: Rating) => void;
   onSkip?: () => void;
   submitLabel?: string;
@@ -59,6 +62,7 @@ export function RatingForm({ target, id, initial, testimonialNotice, onSaved, on
       onSaved?.(saved);
     }}>
     <Stars value={stars} onChange={setStars} label="Sua nota" />
+    {starsHint && !stars && <p className="star-rating-hint">{starsHint}</p>}
     <Field label="Comentário (opcional)" hint={testimonialNotice
       ? `${counter} Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.`
       : counter}>

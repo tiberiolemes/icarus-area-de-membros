@@ -589,7 +589,7 @@ export function Modal({
   title: string;
   trigger: ReactNode;
   children: ReactNode;
-  description?: string;
+  description?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   formAction?: boolean;

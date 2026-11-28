@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { RatingForm, Stars } from "./rating";
+import { DraftOwner } from "./ui";
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
@@ -98,4 +100,21 @@ it("preenche a avaliação atual, avisa do depoimento, oferece Pular e mostra a 
   expect(await screen.findByRole("alert")).toHaveTextContent("Avalie o curso a partir de 30% das aulas concluídas.");
   expect(calls).toEqual([{ name: "app_rate", args: { p_target: "course", p_id: "curso-1", p_stars: 3, p_comment: "Bom curso" } }]);
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+it("o rascunho do comentário fica com o item: o de um curso não aparece no formulário de outro na mesma tela", async () => {
+  localStorage.clear();
+  const mount = (id: string) => render(<MemoryRouter initialEntries={["/app/cursos"]}><DraftOwner.Provider value="aluno">
+    <RatingForm target="course" id={id} />
+  </DraftOwner.Provider></MemoryRouter>);
+  const first = mount("curso-a");
+  fireEvent.input(screen.getByRole("textbox", { name: "Comentário (opcional)" }), { target: { value: "Rascunho do curso A" } });
+  await waitFor(() => expect(Object.keys(localStorage).some((key) => key.startsWith("icarus:draft:aluno:"))).toBe(true));
+  first.unmount();
+  const other = mount("curso-b");
+  expect(screen.queryByRole("button", { name: "Recuperar rascunho" })).toBeNull();
+  other.unmount();
+  mount("curso-a");
+  expect(await screen.findByRole("button", { name: "Recuperar rascunho" })).toBeVisible();
+  localStorage.clear();
 });

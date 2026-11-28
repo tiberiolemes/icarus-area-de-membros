@@ -13,19 +13,26 @@ const titles: Readonly<Record<string, string | undefined>> = {
   course_done: "Como foi o curso?",
   event: "Como foi o encontro?",
 };
-// Contas que já consultaram o convite neste carregamento da página: no máximo um cartão por visita.
-const asked = new Set<string>();
+// Contas que já viram um cartão neste carregamento da página: no máximo um por visita.
+const shown = new Set<string>();
 
 /** Convite de avaliação de curso ou encontro, no estilo da referência: cabeçalho escuro com a marca e o item avaliado. */
 export function RatingInvite({ memberId, brand }: { memberId: string; brand: ReactNode }) {
   const queryClient = useQueryClient();
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [closed, setClosed] = useState(false);
+  // Consulta nova a cada montagem fora da aula até um cartão aparecer: o marco costuma ser cruzado na aula anterior.
   useEffect(() => {
-    if (asked.has(memberId)) return;
-    asked.add(memberId);
+    if (shown.has(memberId)) return;
+    let active = true;
     // O convite é complementar: se a consulta falhar, a tela segue sem ele.
-    rpc<Prompt | null>("app_rating_prompt").then(setPrompt, () => {});
+    rpc<Prompt | null>("app_rating_prompt").then((next) => {
+      // A resposta que chega depois de o aluno entrar na aula não gasta a visita.
+      if (!active || !next || !titles[next.kind]) return;
+      shown.add(memberId);
+      setPrompt(next);
+    }, () => {});
+    return () => { active = false; };
   }, [memberId]);
   // Aberto sem botão de origem, o diálogo não tem para onde devolver o foco: ele volta ao título da tela.
   useEffect(() => {
@@ -36,7 +43,7 @@ export function RatingInvite({ memberId, brand }: { memberId: string; brand: Rea
   const close = () => setClosed(true);
   return (
     <Modal open onOpenChange={(open) => { if (!open) close(); }} trigger={null} contentClass="rating-invite"
-      title={title} description="Leva 5 segundos e ajuda muito.">
+      title={title} description={<><span className="sr-only">{prompt.title}.</span> Leva 5 segundos e ajuda muito.</>}>
       <div className="rating-invite-head" data-theme="dark">
         {brand}
         <p>{prompt.title}</p>

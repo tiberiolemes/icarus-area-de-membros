@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Course } from "./api";
 import { Shell } from "./shell";
@@ -25,6 +25,7 @@ vi.mock("./update-notice", () => ({ UpdateNotice: () => null }));
 const notice = "Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.";
 const hint = "Toque nas estrelas para dar sua nota.";
 const course30 = { kind: "course_30", target: "course", id: "curso-1", title: "Estratégia de cursos digitais", rating: null };
+const lessonPath = "/app/cursos/curso/modulo/aula";
 
 type Args = Record<string, unknown>;
 let routes: Record<string, unknown> = {};
@@ -36,7 +37,12 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50))
 
 function Page() {
   const { pathname } = useLocation();
-  return <h1 tabIndex={-1}>{pathname}</h1>;
+  return <><h1 tabIndex={-1}>{pathname}</h1><Link to={lessonPath}>Abrir aula</Link></>;
+}
+const toCourses = () => fireEvent.click(within(screen.getByRole("navigation", { name: "Área de membros" })).getByRole("link", { name: "Cursos" }));
+async function toLesson() {
+  fireEvent.click(screen.getByRole("link", { name: "Abrir aula" }));
+  await screen.findByRole("heading", { level: 1, name: lessonPath });
 }
 function mountShell(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -56,7 +62,7 @@ beforeEach(() => {
     calls.push({ name, args });
     const route = name === "app_notifications" ? { items: [], page: 1, page_size: 20, total: 0, unread_count: 0 } : routes[name];
     if (route instanceof Error) return json({ message: route.message, code: "P0001" }, 400);
-    return json(typeof route === "function" ? route(args) : route ?? null);
+    return json((typeof route === "function" ? await route(args) : route) ?? null);
   }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -72,7 +78,7 @@ it("não aparece na aula e aparece na próxima tela, com cabeçalho escuro, marc
   fireEvent.click(within(screen.getByRole("navigation", { name: "Área de membros" })).getByRole("link", { name: "Cursos" }));
   const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
   expect(named("app_rating_prompt")).toEqual([{ name: "app_rating_prompt", args: {} }]);
-  expect(dialog).toHaveAccessibleDescription("Leva 5 segundos e ajuda muito.");
+  expect(dialog).toHaveAccessibleDescription("Estratégia de cursos digitais. Leva 5 segundos e ajuda muito.");
   const head = within(dialog).getByText("Estratégia de cursos digitais").closest<HTMLElement>("[data-theme='dark']")!;
   expect(head).not.toBeNull();
   expect(within(head).getByRole("img", { name: "Icarus" })).toBeInTheDocument();
@@ -108,6 +114,58 @@ it("um convite por visita: fechar não pergunta de novo na mesma conta, e outra 
 
   profile.id = "aluno-outra-conta";
   mountShell("/app/cursos");
+  expect(await screen.findByRole("dialog", { name: "Como está sendo o curso?" })).toBeVisible();
+  expect(named("app_rating_prompt")).toHaveLength(2);
+});
+
+it("consulta vazia não gasta a visita: a tela seguinte à aula consulta de novo e mostra o convite do marco", async () => {
+  profile.id = "aluno-marco-na-aula";
+  routes = { app_rating_prompt: null };
+  mountShell("/app/cursos");
+  await waitFor(() => expect(named("app_rating_prompt")).toHaveLength(1));
+  await settle();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await toLesson();
+  // O aluno passa dos 30% na aula; a próxima tela fora dela consulta de novo.
+  routes = { app_rating_prompt: course30 };
+  await settle();
+  expect(named("app_rating_prompt")).toHaveLength(1);
+  toCourses();
+  expect(await screen.findByRole("dialog", { name: "Como está sendo o curso?" })).toBeVisible();
+  expect(named("app_rating_prompt")).toHaveLength(2);
+});
+
+it.each(["Pular", "Enviar avaliação"])("depois de um cartão (%s), voltar da aula não consulta nem mostra outro na mesma visita", async (action) => {
+  profile.id = `aluno-depois-de-${action}`;
+  routes = {
+    app_rating_prompt: course30, app_rating_prompt_dismiss: null,
+    app_rate: (args: Args) => ({ id: "r4", target: args.p_target, stars: args.p_stars, comment: args.p_comment, featured: false, first: true }),
+  };
+  mountShell("/app/cursos");
+  const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
+  if (action === "Enviar avaliação") fireEvent.click(within(dialog).getByRole("radio", { name: "4 estrelas" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: action }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await toLesson();
+  toCourses();
+  await screen.findByRole("heading", { level: 1, name: "/app/cursos" });
+  await settle();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(named("app_rating_prompt")).toHaveLength(1);
+});
+
+it("sair para a aula antes da resposta não gasta a visita", async () => {
+  profile.id = "aluno-resposta-atrasada";
+  let answer: (value: unknown) => void = () => {};
+  routes = { app_rating_prompt: () => new Promise((resolve) => { answer = resolve; }) };
+  mountShell("/app/cursos");
+  await waitFor(() => expect(named("app_rating_prompt")).toHaveLength(1));
+  await toLesson();
+  answer(course30);
+  await settle();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  routes = { app_rating_prompt: course30 };
+  toCourses();
   expect(await screen.findByRole("dialog", { name: "Como está sendo o curso?" })).toBeVisible();
   expect(named("app_rating_prompt")).toHaveLength(2);
 });
@@ -158,6 +216,7 @@ it("o convite do encontro não tem o aviso de depoimento e grava a avaliação d
   };
   mountShell("/app/encontros-ao-vivo");
   const dialog = await screen.findByRole("dialog", { name: "Como foi o encontro?" });
+  expect(dialog).toHaveAccessibleDescription("Oficina · Planeje o primeiro curso. Leva 5 segundos e ajuda muito.");
   expect(within(dialog).getByText("Oficina · Planeje o primeiro curso")).toBeVisible();
   expect(within(dialog).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveAccessibleDescription("0/2.000 caracteres.");
   expect(within(dialog).queryByText(/depoimento/)).toBeNull();

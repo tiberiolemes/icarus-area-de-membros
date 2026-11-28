@@ -54,7 +54,8 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
   const [stars, setStars] = useState(initial?.stars ?? 0);
   const [comment, setComment] = useState(initial?.comment ?? "");
   const counter = `${comment.length.toLocaleString("pt-BR")}/2.000 caracteres.`;
-  return <Form className="rating-form" label={submitLabel} submitDisabled={!stars} successMessage="Avaliação enviada."
+  // Rascunho por item: o convite usa o mesmo formulário em qualquer tela e para itens diferentes.
+  return <Form className="rating-form" label={submitLabel} submitDisabled={!stars} successMessage="Avaliação enviada." draft={`${target}:${id}`}
     secondaryAction={onSkip && <button type="button" onClick={onSkip}>Pular</button>}
     onSave={async () => {
       const saved = await rpc<Rating>("app_rate", { p_target: target, p_id: id, p_stars: stars, p_comment: comment.trim() });

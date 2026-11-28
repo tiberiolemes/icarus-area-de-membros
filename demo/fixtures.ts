@@ -100,7 +100,7 @@ export function seed() {
     replies: [] as Row[], feedbacks: [{ id: demoId(74), author_name: profiles[0].full_name, kind: "suggestion", status: "new",
       body: "Sugestão fictícia: incluir um índice nos materiais.", excerpt: "Sugestão fictícia: incluir um índice nos materiais.",
       created_at: date, revision: 1, has_screenshot: false }] as Row[],
-    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[],
+    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[], ratings: [] as Row[],
     progress: { [profiles[0].id]: { [demoId(300)]: { completed: true, position_seconds: 0 },
       [demoId(301)]: { completed: false, position_seconds: 4 } } } as Record<string, Record<string, { completed: boolean; position_seconds: number }>>,
     favorites: {} as Record<string, boolean>,

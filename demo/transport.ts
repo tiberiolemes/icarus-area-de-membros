@@ -232,6 +232,25 @@ function call(name: string, a: Args, profile: Profile) {
       return { ...current, course_progress_percent: after.course.progress_percent,
         certificate_code: a.p_complete ? earned(profile).find((item) => item.id === after.course.id)?.code : undefined };
     }
+    case "app_rate": {
+      const stars = Number(a.p_stars), comment = a.p_comment == null ? null : str(a.p_comment).trim();
+      if (profile.role !== "member") return fail("Somente alunos avaliam.");
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) return fail("Escolha de 1 a 5 estrelas.");
+      if ((comment?.length ?? 0) > 2000) return fail("Comentário com até 2.000 caracteres.");
+      // Sessões salvas antes das avaliações não têm a lista.
+      const ratings = state.ratings ??= [];
+      const found = ratings.find((row) => row.owner === profile.id && row.target === a.p_target && row.target_id === id);
+      const row = found ?? { id: crypto.randomUUID(), owner: profile.id, target: a.p_target, target_id: id, comment: "", featured: false };
+      if (!found) ratings.push(row);
+      // Como no servidor, comentário nulo mantém o atual e mudar o texto tira o depoimento.
+      row.featured = row.featured && (comment ?? row.comment) === row.comment;
+      Object.assign(row, { stars, comment: comment ?? row.comment, updated_at: new Date().toISOString() });
+      return { id: row.id, target: row.target, stars, comment: row.comment, featured: row.featured, first: !found };
+    }
+    case "app_my_rating": {
+      const row = state.ratings?.find((item) => item.owner === profile.id && item.target === a.p_target && item.target_id === id);
+      return row ? { stars: row.stars, comment: row.comment, featured: row.featured, updated_at: row.updated_at } : null;
+    }
     case "app_lesson_engagement": return { saved: !!state.favorites[lessonKey], notes_count: ownedNotes().length, comments_count: comments().length };
     case "app_lesson_favorite": return { saved: state.favorites[lessonKey] = !!a.p_saved };
     case "app_lesson_notes": return page(ownedNotes());

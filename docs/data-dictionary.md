@@ -1,6 +1,6 @@
 # Dicionário de dados do Icarus
 
-**53 tabelas e 377 colunas** nos esquemas `public` e `app_private`.
+**55 tabelas e 390 colunas** nos esquemas `public` e `app_private`.
 
 Veja o [mapa técnico](architecture.md) para localizar os fluxos e visualizar os relacionamentos. Este inventário descreve a estrutura das tabelas da aplicação. Os esquemas gerenciados pelo Supabase, `auth` e `storage`, aparecem quando são destino de uma chave estrangeira.
 
@@ -552,6 +552,22 @@ RLS ativada.
 
 - `CREATE INDEX lessons_parent ON public.lessons USING btree (section_id, order_index, id)`
 
+## `public.live_event_joins`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `event_id` | `uuid` | Não | — |
+| `user_id` | `uuid` | Não | — |
+| `first_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `live_event_joins_pkey` — `PRIMARY KEY (event_id, user_id)`
+- `live_event_joins_event_id_fkey` — `FOREIGN KEY (event_id) REFERENCES public.live_events(id) ON DELETE CASCADE`
+- `live_event_joins_user_id_fkey` — `FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+
 ## `public.live_event_rsvps`
 
 RLS ativada.
@@ -1046,6 +1062,41 @@ RLS ativada.
 **Chaves e restrições**
 
 - `rate_limits_pkey` — `PRIMARY KEY (actor_id, bucket, window_start)`
+
+## `public.ratings`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `id` | `uuid` | Não | `gen_random_uuid()` |
+| `user_id` | `uuid` | Não | — |
+| `lesson_id` | `uuid` | Sim | — |
+| `course_id` | `uuid` | Sim | — |
+| `event_id` | `uuid` | Sim | — |
+| `stars` | `smallint` | Não | — |
+| `comment` | `text` | Não | `''::text` |
+| `featured` | `boolean` | Não | `false` |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+| `updated_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `ratings_pkey` — `PRIMARY KEY (id)`
+- `ratings_course_id_fkey` — `FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE`
+- `ratings_event_id_fkey` — `FOREIGN KEY (event_id) REFERENCES public.live_events(id) ON DELETE CASCADE`
+- `ratings_lesson_id_fkey` — `FOREIGN KEY (lesson_id) REFERENCES public.lessons(id) ON DELETE CASCADE`
+- `ratings_user_id_fkey` — `FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `ratings_check` — `CHECK ((num_nonnulls(lesson_id, course_id, event_id) = 1))`
+- `ratings_check1` — `CHECK (((NOT featured) OR ((course_id IS NOT NULL) AND (comment <> ''::text))))`
+- `ratings_comment_check` — `CHECK ((length(comment) <= 2000))`
+- `ratings_stars_check` — `CHECK (((stars >= 1) AND (stars <= 5)))`
+
+**Índices adicionais**
+
+- `CREATE UNIQUE INDEX ratings_course ON public.ratings USING btree (course_id, user_id) WHERE (course_id IS NOT NULL)`
+- `CREATE UNIQUE INDEX ratings_event ON public.ratings USING btree (event_id, user_id) WHERE (event_id IS NOT NULL)`
+- `CREATE UNIQUE INDEX ratings_lesson ON public.ratings USING btree (lesson_id, user_id) WHERE (lesson_id IS NOT NULL)`
 
 ## `public.reauth_nonces`
 

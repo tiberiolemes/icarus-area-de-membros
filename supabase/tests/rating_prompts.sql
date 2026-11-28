@@ -46,22 +46,33 @@ update public.profiles set role='admin' where id=pg_temp.id(2);
 insert into auth.sessions(id,user_id,created_at,updated_at,aal) values
  (pg_temp.id(41),pg_temp.id(1),now(),now(),'aal2'),(pg_temp.id(42),pg_temp.id(2),now(),now(),'aal2');
 
--- Curso A e curso D com 10 aulas; curso B do plano com 1 aula.
+-- Curso A e curso D com 10 aulas; curso B do plano com 1 aula; curso E com 3 obrigatórias e 1 bônus; curso F só com bônus.
 insert into public.plans(id,name,slug,price_cents,access_months,active) values(pg_temp.id(10),'Plano fictício','plano-convites',0,1,true);
 insert into public.subscriptions(user_id,plan_id,starts_at,ends_at,source) values(pg_temp.id(1),pg_temp.id(10),now()-interval '1 day',now()+interval '1 day','courtesy');
 insert into public.courses(id,slug,title,status,access_mode,plan_ids) values
  (pg_temp.id(100),'curso-a','Curso A','published','members','{}'),
  (pg_temp.id(300),'curso-d','Curso D','published','members','{}'),
- (pg_temp.id(160),'curso-b','Curso B','published','plans',array[pg_temp.id(10)]);
+ (pg_temp.id(160),'curso-b','Curso B','published','plans',array[pg_temp.id(10)]),
+ (pg_temp.id(400),'curso-e','Curso E','published','members','{}'),
+ (pg_temp.id(500),'curso-f','Curso F','published','members','{}');
 insert into public.modules(id,course_id,slug,title,status) values
  (pg_temp.id(101),pg_temp.id(100),'modulo-a','Módulo','published'),(pg_temp.id(301),pg_temp.id(300),'modulo-d','Módulo','published'),
- (pg_temp.id(161),pg_temp.id(160),'modulo-b','Módulo','published');
+ (pg_temp.id(161),pg_temp.id(160),'modulo-b','Módulo','published'),(pg_temp.id(401),pg_temp.id(400),'modulo-e','Módulo','published'),
+ (pg_temp.id(501),pg_temp.id(500),'modulo-f','Módulo','published');
 insert into public.sections(id,module_id,title,status) values
- (pg_temp.id(102),pg_temp.id(101),'Seção','published'),(pg_temp.id(302),pg_temp.id(301),'Seção','published'),(pg_temp.id(162),pg_temp.id(161),'Seção','published');
+ (pg_temp.id(102),pg_temp.id(101),'Seção','published'),(pg_temp.id(302),pg_temp.id(301),'Seção','published'),(pg_temp.id(162),pg_temp.id(161),'Seção','published'),
+ (pg_temp.id(402),pg_temp.id(401),'Seção','published');
+insert into public.sections(id,module_id,title,status,is_bonus,order_index) values
+ (pg_temp.id(403),pg_temp.id(401),'Bônus','published',true,1),(pg_temp.id(502),pg_temp.id(501),'Bônus','published',true,0);
 insert into public.lessons(id,section_id,slug,title,status,type,order_index)
  select pg_temp.id(110+n),pg_temp.id(102),'aula-a-'||n,'Aula '||n,'published','text',n from generate_series(0,9) n
  union all select pg_temp.id(310+n),pg_temp.id(302),'aula-d-'||n,'Aula '||n,'published','text',n from generate_series(0,9) n
- union all select pg_temp.id(163),pg_temp.id(162),'aula-b','Aula do plano','published','text',0;
+ union all select pg_temp.id(163),pg_temp.id(162),'aula-b','Aula do plano','published','text',0
+ union all select pg_temp.id(410+n),pg_temp.id(402),'aula-e-'||n,'Aula '||n,'published','text',n from generate_series(0,2) n
+ union all select pg_temp.id(413),pg_temp.id(403),'aula-e-bonus','Aula bônus','published','text',0
+ union all select pg_temp.id(510),pg_temp.id(502),'aula-f-bonus','Aula bônus','published','text',0;
+select pg_temp.ok((select required_lesson_ids from public.courses where id=pg_temp.id(400))=array[pg_temp.id(410),pg_temp.id(411),pg_temp.id(412)]
+ and (select required_lesson_ids from public.courses where id=pg_temp.id(500))='{}','obrigatórias do curso E sem a bônus e curso F sem obrigatórias');
 
 -- Encontros terminados há 1 dia, 2 dias e 8 dias, em andamento, em rascunho e sem presença.
 insert into public.live_events(id,title,guest,starts_at,duration_minutes,meeting_url,access_mode,status) values
@@ -131,6 +142,32 @@ select pg_temp.ok(pg_temp.prompt()='course_done:'||pg_temp.id(160),'com o acesso
 select public.app_rating_prompt_dismiss('course_done',pg_temp.id(160));
 select pg_temp.ok(public.app_rating_prompt() is null,'pular a conclusão não traz o convite de 30% do mesmo curso');
 
+-- Curso B ganha uma aula obrigatória depois do pular: o progresso cai abaixo de 100% e os 30% não voltam.
+reset role;
+insert into public.lessons(id,section_id,slug,title,status,type,order_index) values(pg_temp.id(164),pg_temp.id(162),'aula-b-nova','Aula nova','published','text',1);
+set local role authenticated;
+select pg_temp.ok(public.app_rating_prompt() is null,'pular a conclusão também cala os 30% depois que o curso ganha aula');
+
+-- Curso E: concluir as obrigatórias sem a aula bônus é a conclusão; a bônus depois da avaliação não pede de novo.
+reset role;
+insert into public.lesson_progress(user_id,lesson_id,completed_at) select pg_temp.id(1),pg_temp.id(410+n),now()-interval '2 hours' from generate_series(0,2) n;
+set local role authenticated;
+select pg_temp.ok(public.app_rating_prompt()=jsonb_build_object('kind','course_done','target','course','id',pg_temp.id(400),'title','Curso E','rating',null),
+ 'obrigatórias concluídas sem a aula bônus devolve course_done');
+select pg_temp.ok(public.app_rate('course',pg_temp.id(400),4)->'first'='true','avaliar o curso E pelo convite');
+reset role;
+update public.ratings set updated_at=now()-interval '1 hour' where user_id=pg_temp.id(1) and course_id=pg_temp.id(400);
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(1),pg_temp.id(413),now());
+set local role authenticated;
+select pg_temp.ok(public.app_rating_prompt() is null,'concluir a aula bônus depois da avaliação não convida de novo');
+
+-- Curso F, só com aula bônus: sem obrigatórias nunca é conclusão, e o convite é o de 30%.
+reset role;
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(1),pg_temp.id(510),now());
+set local role authenticated;
+select pg_temp.ok(pg_temp.prompt()='course_30:'||pg_temp.id(500),'curso sem aulas obrigatórias nunca devolve course_done');
+select public.app_rating_prompt_dismiss('course_30',pg_temp.id(500));
+
 -- Curso D aos 30% fica pendente enquanto os encontros têm prioridade.
 reset role;
 insert into public.lesson_progress(user_id,lesson_id,completed_at) select pg_temp.id(1),pg_temp.id(310+n),now() from generate_series(0,2) n;
@@ -162,7 +199,7 @@ update public.ratings set updated_at=now()-interval '1 hour' where user_id=pg_te
 set local role authenticated;
 select pg_temp.ok(pg_temp.prompt()='course_done:'||pg_temp.id(300),'dispensa de outra pessoa ou do marco de 30% não esconde a conclusão');
 reset role;
-select pg_temp.ok((select count(*) from public.rating_prompt_dismissals where user_id=pg_temp.id(1))=4,'uma linha por aluno, tipo e alvo');
+select pg_temp.ok((select count(*) from public.rating_prompt_dismissals where user_id=pg_temp.id(1))=5,'uma linha por aluno, tipo e alvo');
 
 select count(*) as rating_prompts_assertions from rating_prompts_checks;
 rollback;

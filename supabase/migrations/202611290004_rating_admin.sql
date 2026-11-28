@@ -1,6 +1,7 @@
 begin;
 
 -- Painel de avaliações para admin e instrutor. Só avaliações de alunos, com demo igual ao de quem vê, como o ranking.
+-- Período, ordem e data seguem updated_at, a data da nota e do comentário mostrados (o convite da conclusão atualiza a nota dos 30%).
 -- O período usa dias civis de Brasília, com o primeiro e o último dia incluídos.
 create function public.app_admin_ratings(p_target text default null,p_course_id uuid default null,
  p_from date default null,p_through date default null,p_page integer default 1)
@@ -13,7 +14,7 @@ begin
  if p_from>p_through then perform app_private.fail('Período inválido.');end if;
  select demo into viewer_demo from public.profiles where id=viewer;
  with filtered as (
-  select r.id,r.stars,r.comment,r.featured,r.created_at,m.full_name member_name,
+  select r.id,r.stars,r.comment,r.featured,r.created_at,r.updated_at,m.full_name member_name,
    case when r.lesson_id is not null then 'lesson' when r.course_id is not null then 'course' else 'event' end target,
    coalesce(l.title,c.title,e.title) target_title,c.title course_title
   from public.ratings r
@@ -25,17 +26,18 @@ begin
   left join public.live_events e on e.id=r.event_id
   where (p_target is null or p_target=case when r.lesson_id is not null then 'lesson' when r.course_id is not null then 'course' else 'event' end)
    and (p_course_id is null or c.id=p_course_id)
-   and (p_from is null or r.created_at>=p_from::timestamp at time zone 'America/Sao_Paulo')
-   and (p_through is null or r.created_at<(p_through+1)::timestamp at time zone 'America/Sao_Paulo')
+   and (p_from is null or r.updated_at>=p_from::timestamp at time zone 'America/Sao_Paulo')
+   and (p_through is null or r.updated_at<(p_through+1)::timestamp at time zone 'America/Sao_Paulo')
  ), current_page as (
-  select * from filtered order by created_at desc,id limit 20 offset (p_page-1)*20
+  select * from filtered order by updated_at desc,id limit 20 offset (p_page-1)*20
  )
  select jsonb_build_object(
   'summary',jsonb_build_object('count',count(*),'average',round(avg(f.stars),1),
    'distribution',jsonb_build_array(count(*) filter (where f.stars=1),count(*) filter (where f.stars=2),count(*) filter (where f.stars=3),
     count(*) filter (where f.stars=4),count(*) filter (where f.stars=5))),
   'items',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'target',p.target,'target_title',p.target_title,'course_title',p.course_title,
-   'stars',p.stars,'comment',p.comment,'featured',p.featured,'member_name',p.member_name,'created_at',p.created_at) order by p.created_at desc,p.id)
+   'stars',p.stars,'comment',p.comment,'featured',p.featured,'member_name',p.member_name,
+   'created_at',p.created_at,'updated_at',p.updated_at) order by p.updated_at desc,p.id)
    from current_page p),'[]'::jsonb),
   'total',count(*),'page',p_page,'page_size',20)
  into result from filtered f;
@@ -43,7 +45,8 @@ begin
 end $$;
 
 -- Só o admin escolhe depoimentos, entre os comentários de curso. A restrição da tabela garante o mesmo.
-create function public.app_admin_rating_feature(p_id uuid,p_featured boolean)
+-- Ligar exige o updated_at que o painel mostrou: se o aluno editou depois, o texto novo não vai ao ar sem ser lido.
+create function public.app_admin_rating_feature(p_id uuid,p_featured boolean,p_updated_at timestamptz default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare admin_id uuid:=app_private.require_role(array['admin']);r public.ratings;
 begin
@@ -53,6 +56,7 @@ begin
  where x.id=p_id for update of x;
  if not found then perform app_private.fail('Avaliação indisponível.');end if;
  if p_featured and (r.course_id is null or r.comment='') then perform app_private.fail('Só comentários de curso viram depoimento.');end if;
+ if p_featured and r.updated_at is distinct from p_updated_at then perform app_private.fail('O comentário mudou. Confira o texto novo.');end if;
  if r.featured<>p_featured then
   update public.ratings set featured=p_featured where id=p_id;
   perform app_private.audit(admin_id,case when p_featured then 'feature' else 'unfeature' end,'ratings',p_id);
@@ -60,9 +64,9 @@ begin
  return jsonb_build_object('id',p_id,'featured',p_featured);
 end $$;
 
-revoke execute on function public.app_admin_ratings(text,uuid,date,date,integer),public.app_admin_rating_feature(uuid,boolean)
+revoke execute on function public.app_admin_ratings(text,uuid,date,date,integer),public.app_admin_rating_feature(uuid,boolean,timestamptz)
  from public,anon,authenticated,service_role;
-grant execute on function public.app_admin_ratings(text,uuid,date,date,integer),public.app_admin_rating_feature(uuid,boolean) to authenticated;
+grant execute on function public.app_admin_ratings(text,uuid,date,date,integer),public.app_admin_rating_feature(uuid,boolean,timestamptz) to authenticated;
 
 -- Mesma definição de 202611280002_content_delete.sql, com os rótulos de depoimento e a avaliação como alvo.
 create or replace function public.app_admin_audit(p_query text default '',p_page integer default 1)

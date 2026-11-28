@@ -11,7 +11,7 @@ import "./admin-ratings.css";
 const targets = { course: "Curso", lesson: "Aula", event: "Encontro" } as const;
 type Rating = {
   id: string; target: keyof typeof targets; target_title: string; course_title: string | null;
-  stars: number; comment: string; featured: boolean; member_name: string; created_at: string;
+  stars: number; comment: string; featured: boolean; member_name: string; created_at: string; updated_at: string;
 };
 type Ratings = Page<Rating> & { summary: { count: number; average: number | null; distribution: number[] } };
 const average = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -34,13 +34,13 @@ function FeatureSwitch({ rating }: { rating: Rating }) {
         setBusy(true);
         setError("");
         try {
-          await rpc("app_admin_rating_feature", { p_id: rating.id, p_featured: !rating.featured });
-          await cache.invalidateQueries({ queryKey: ["app_admin_ratings"] });
+          // A versão lida: se o aluno editou o comentário depois, o servidor recusa e a lista traz o texto novo.
+          await rpc("app_admin_rating_feature", { p_id: rating.id, p_featured: !rating.featured, p_updated_at: rating.updated_at });
         } catch (err) {
           setError(errorMessage(err));
-        } finally {
-          setBusy(false);
         }
+        await cache.invalidateQueries({ queryKey: ["app_admin_ratings"] });
+        setBusy(false);
       }}><span aria-hidden="true" /></button>
     <span id={id}>Mostrar como depoimento</span>
     {error && <p role="alert">{error}</p>}
@@ -107,7 +107,7 @@ export function AdminRatings() {
               {result.items.map((rating) => <article className="rating-item" key={rating.id}>
                 <header>
                   <strong>{rating.member_name || "Aluno sem nome"}</strong>
-                  <time dateTime={rating.created_at}>{date(rating.created_at)}</time>
+                  <time dateTime={rating.updated_at}>{date(rating.updated_at)}</time>
                 </header>
                 <p className="rating-target">{[targets[rating.target], rating.target_title, rating.target === "lesson" && rating.course_title].filter(Boolean).join(" · ")}</p>
                 <Stars value={rating.stars} />

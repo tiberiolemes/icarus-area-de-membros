@@ -702,7 +702,7 @@ export const teamArticles: HelpArticle[] = [
           "Em **Curso**, escolha um curso para ver as notas dele e das aulas dele. Encontros não pertencem a um curso, por isso o campo fica bloqueado quando o tipo é **Encontros**.",
           "Clique no botão de período, que começa em **Todo o período**, e escolha um atalho. Para um intervalo próprio, escolha **Personalizado**, informe as datas e clique em **Aplicar**.",
         ],
-        note: "O período segue o horário de Brasília e usa a data em que o aluno avaliou pela primeira vez. Essa data aparece em cada avaliação.",
+        note: "O período segue o horário de Brasília e usa a data da última edição da avaliação. Quando o aluno muda a nota ou o comentário, a avaliação passa a contar na data nova, e é essa data que aparece nela.",
       },
       {
         title: "Ler os números",
@@ -727,6 +727,7 @@ export const teamArticles: HelpArticle[] = [
     ],
     trouble: [
       ["O interruptor não aparece numa avaliação", "Ele só aparece para administradores, em avaliações de curso com comentário. Avaliação só com estrelas, de aula ou de encontro não vira depoimento."],
+      ["Aparece O comentário mudou. Confira o texto novo.", "O aluno editou a avaliação depois que você abriu a tela, e nada foi publicado. A lista já mostra o texto novo. Leia e ligue **Mostrar como depoimento** de novo se quiser publicá-lo."],
       ["A conta da equipe não consegue avaliar", "Só alunos avaliam. Assim a média mostra a opinião de quem estuda."],
     ],
     related: ["criar-curso", "administracao-encontros", "privacidade-e-auditoria"],

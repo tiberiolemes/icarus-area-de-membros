@@ -19,12 +19,12 @@ import { AdminRatings } from "./pages/admin-ratings";
 const course = { id: "916ac1ab-3236-41f6-b175-137947819100", title: "Curso de teste" };
 const rating = (id: string, values: Record<string, unknown>) => ({
   id, target: "course", target_title: course.title, course_title: course.title, stars: 5, comment: "",
-  featured: false, member_name: "Aluna Um", created_at: "2026-11-27T15:00:00Z", ...values,
+  featured: false, member_name: "Aluna Um", created_at: "2026-10-01T15:00:00Z", updated_at: "2026-11-27T15:00:00Z", ...values,
 });
 
 function show(role: string, featureError = "") {
   profile.role = role;
-  let featured = role === "instructor";
+  let featured = role === "instructor", comment = "Curso ótimo.";
   const requests: { name: string; args: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const name = String(input).split("/").at(-1)!;
@@ -35,7 +35,7 @@ function show(role: string, featureError = "") {
         return Response.json({
           summary: { count: 4, average: 3.3, distribution: [1, 0, 1, 1, 1] },
           items: [
-            rating("r1", { comment: "Curso ótimo.", featured }),
+            rating("r1", { comment, featured }),
             rating("r2", { stars: 3, member_name: "Aluno Dois" }),
             rating("r3", { target: "lesson", target_title: "Aula um", stars: 4, comment: "Aula boa." }),
             rating("r4", { target: "event", target_title: "Encontro de teste", course_title: null, stars: 1, comment: "Áudio ruim." }),
@@ -45,7 +45,11 @@ function show(role: string, featureError = "") {
       case "app_admin_list":
         return Response.json({ items: [course], total: 1, page: 1, page_size: 20 });
       case "app_admin_rating_feature":
-        if (featureError) return Response.json({ code: "P0001", message: featureError }, { status: 400 });
+        // A recusa simula o aluno editando o comentário depois que a tela abriu.
+        if (featureError) {
+          comment = "Texto novo do aluno.";
+          return Response.json({ code: "P0001", message: featureError }, { status: 400 });
+        }
         featured = args.p_featured;
         return Response.json({ id: args.p_id, featured });
       default:
@@ -82,6 +86,7 @@ it("mostra média, contagem, distribuição e a lista com estrelas, comentário,
   expect(within(items[0]).getByRole("img", { name: "5 de 5 estrelas" })).toBeVisible();
   expect(items[0]).toHaveTextContent("Aluna Um");
   expect(within(items[0]).getByText(/27 de nov\. de 2026/)).toBeVisible();
+  expect(items[0]).not.toHaveTextContent("1 de out.");
   expect(items[1]).toHaveTextContent("Sem comentário");
   expect(items[2]).toHaveTextContent("Aula · Aula um · Curso de teste");
   expect(items[3]).toHaveTextContent("Encontro · Encontro de teste");
@@ -114,14 +119,17 @@ it("só o admin liga Mostrar como depoimento, e só no comentário de curso", as
   expect(toggle).toHaveAttribute("aria-checked", "false");
   fireEvent.click(toggle);
   await waitFor(() => expect(screen.getByRole("switch", { name: "Mostrar como depoimento" })).toHaveAttribute("aria-checked", "true"));
-  expect(requests).toContainEqual({ name: "app_admin_rating_feature", args: { p_id: "r1", p_featured: true } });
+  expect(requests).toContainEqual({ name: "app_admin_rating_feature", args: { p_id: "r1", p_featured: true, p_updated_at: "2026-11-27T15:00:00Z" } });
 });
 
-it("mostra a recusa do servidor sem mudar o interruptor", async () => {
-  show("admin", "Só comentários de curso viram depoimento.");
+it("comentário editado depois da leitura: mostra a recusa e o texto novo, sem ligar", async () => {
+  const requests = show("admin", "O comentário mudou. Confira o texto novo.");
   fireEvent.click(await screen.findByRole("switch", { name: "Mostrar como depoimento" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Só comentários de curso viram depoimento.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("O comentário mudou. Confira o texto novo.");
+  expect(await screen.findByText("Texto novo do aluno.")).toBeVisible();
+  expect(screen.queryByText("Curso ótimo.")).toBeNull();
   expect(screen.getByRole("switch", { name: "Mostrar como depoimento" })).toHaveAttribute("aria-checked", "false");
+  expect(listArgs(requests)).toHaveLength(2);
 });
 
 it("o instrutor vê o depoimento marcado, sem o interruptor", async () => {

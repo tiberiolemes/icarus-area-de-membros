@@ -258,14 +258,15 @@ function call(name: string, a: Args, profile: Profile) {
         const courseId = lesson ? recordsFor("modules").find((item) => item.id === lesson.module_id)?.course_id : row.target === "course" ? row.target_id : undefined;
         const course = recordsFor("courses").find((item) => item.id === courseId);
         const item = lesson ?? (row.target === "event" ? recordsFor("events").find((event) => event.id === row.target_id) : course);
-        const created = str(row.created_at ?? row.updated_at);
+        // Período, ordem e data pela última edição, como no servidor.
+        const updated = str(row.updated_at), created = str(row.created_at ?? updated);
         // Como a cascata do servidor: avaliação de item excluído não aparece.
         if (!item || (a.p_target && row.target !== a.p_target) || (a.p_course_id && courseId !== a.p_course_id)
-          || (a.p_from && day(created) < str(a.p_from)) || (a.p_through && day(created) > str(a.p_through))) return [];
+          || (a.p_from && day(updated) < str(a.p_from)) || (a.p_through && day(updated) > str(a.p_through))) return [];
         return [{ id: row.id, target: row.target, target_title: str(item.title), course_title: course ? str(course.title) : null,
-          stars: Number(row.stars), comment: str(row.comment), featured: !!row.featured, created_at: created,
+          stars: Number(row.stars), comment: str(row.comment), featured: !!row.featured, created_at: created, updated_at: updated,
           member_name: state.profiles.find((member) => member.id === row.owner)?.full_name ?? str(row.member_name) }];
-      }).sort((left, right) => right.created_at.localeCompare(left.created_at));
+      }).sort((left, right) => right.updated_at.localeCompare(left.updated_at));
       const sum = rows.reduce((total, row) => total + row.stars, 0);
       return { ...page(rows), summary: { count: rows.length, average: rows.length ? Math.round(sum * 10 / rows.length) / 10 : null,
         distribution: [1, 2, 3, 4, 5].map((stars) => rows.filter((row) => row.stars === stars).length) } };
@@ -274,6 +275,7 @@ function call(name: string, a: Args, profile: Profile) {
       const row = state.ratings?.find((item) => item.id === a.p_id);
       if (!row) return fail("Avaliação indisponível.");
       if (a.p_featured && (row.target !== "course" || !row.comment)) return fail("Só comentários de curso viram depoimento.");
+      if (a.p_featured && a.p_updated_at !== row.updated_at) return fail("O comentário mudou. Confira o texto novo.");
       row.featured = !!a.p_featured;
       return { id: row.id, featured: row.featured };
     }

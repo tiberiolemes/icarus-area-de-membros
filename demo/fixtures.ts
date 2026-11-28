@@ -100,7 +100,14 @@ export function seed() {
     replies: [] as Row[], feedbacks: [{ id: demoId(74), author_name: profiles[0].full_name, kind: "suggestion", status: "new",
       body: "Sugestão fictícia: incluir um índice nos materiais.", excerpt: "Sugestão fictícia: incluir um índice nos materiais.",
       created_at: date, revision: 1, has_screenshot: false }] as Row[],
-    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[], ratings: [] as Row[],
+    alertsRead: [] as string[], launches: [] as string[], eventRsvps: [] as string[],
+    // Avaliações de uma aluna fictícia, fora das contas de entrada, para o painel de avaliações ter conteúdo.
+    ratings: [
+      [91, "course", demoId(100), 5, "Comentário fictício. A trilha me ajudou a organizar o primeiro curso da equipe."],
+      [92, "lesson", demoId(300), 4, "Comentário fictício. O exemplo de objetivo por aula ficou claro."],
+      [93, "lesson", demoId(301), 3, ""],
+    ].map(([n, target, target_id, stars, comment]) => ({ id: demoId(Number(n)), owner: demoId(3), member_name: "Bianca Reis",
+      target, target_id, stars, comment, featured: false, created_at: date, updated_at: date })) as Row[],
     progress: { [profiles[0].id]: { [demoId(300)]: { completed: true, position_seconds: 0 },
       [demoId(301)]: { completed: false, position_seconds: 4 } } } as Record<string, Record<string, { completed: boolean; position_seconds: number }>>,
     favorites: {} as Record<string, boolean>,

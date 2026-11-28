@@ -36,6 +36,7 @@ const AdminEvents = lazy(() => import("./pages/admin-events").then((m) => ({ def
 const Podcasts = lazy(() => import("./pages/podcasts").then((m) => ({ default: m.Podcasts })));
 const AdminPodcasts = lazy(() => import("./pages/admin-podcasts").then((m) => ({ default: m.AdminPodcasts })));
 const AdminFeedbacks = lazy(() => import("./pages/admin-feedbacks").then((m) => ({ default: m.AdminFeedbacks })));
+const AdminRatings = lazy(() => import("./pages/admin-ratings").then((m) => ({ default: m.AdminRatings })));
 const AdminDashboard = lazy(() => import("./pages/admin-dashboard").then((m) => ({ default: m.AdminDashboard })));
 const AdminAnalytics = lazy(() => import("./pages/admin-analytics").then((m) => ({ default: m.AdminAnalytics })));
 
@@ -302,6 +303,7 @@ function App() {
                   />
                   <Route path="encontros" element={restricted(["admin"], <AdminEvents />)} />
                   <Route path="podcasts/:episodio?" element={restricted(["admin"], <AdminPodcasts />)} />
+                  <Route path="avaliacoes" element={restricted(["admin", "instructor"], <AdminRatings />)} />
                   <Route path="feedbacks" element={restricted(["admin"], <AdminFeedbacks />)} />
                   <Route path="dashboard" element={restricted(["admin"], <AdminDashboard analyticsPath="/admin/analytics" />)} />
                   <Route path="analytics" element={restricted(["admin"], <AdminAnalytics dashboardPath="/admin/dashboard" />)} />

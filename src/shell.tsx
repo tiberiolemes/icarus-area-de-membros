@@ -27,6 +27,7 @@ import {
   PlaneTakeoff,
   Podcast,
   Search,
+  Star,
   Sun,
   UserRound,
   PanelLeftClose,
@@ -67,6 +68,7 @@ const adminNav = [
   ["Conteúdo", [
     ["Cursos e aulas", "cursos", BookOpen, ["admin", "instructor"]],
     ["Materiais", "materiais", Files, ["admin", "instructor"]],
+    ["Avaliações", "avaliacoes", Star, ["admin", "instructor"]],
   ]],
   ["Alunos e vendas", [
     ["Membros", "membros", Users, ["admin"]],

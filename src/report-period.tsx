@@ -44,6 +44,9 @@ function presetRange(value: ReportPeriod, today: string): [string, string] {
   }
 }
 
+/** Primeiro e último dia do período em Brasília, para consultas que recebem datas; vazios em Todo o período. */
+export const periodDays = (value: ReportPeriod) => presetRange(value, civilToday.format(new Date()));
+
 function parseBr(text: string, today: string) {
   if (!/^\d{2}\/\d{2}\/\d{4}$/.test(text)) return "";
   const iso = text.split("/").reverse().join("-");

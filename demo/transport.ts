@@ -240,7 +240,7 @@ function call(name: string, a: Args, profile: Profile) {
       // Sessões salvas antes das avaliações não têm a lista.
       const ratings = state.ratings ??= [];
       const found = ratings.find((row) => row.owner === profile.id && row.target === a.p_target && row.target_id === id);
-      const row = found ?? { id: crypto.randomUUID(), owner: profile.id, target: a.p_target, target_id: id, comment: "", featured: false };
+      const row = found ?? { id: crypto.randomUUID(), owner: profile.id, target: a.p_target, target_id: id, comment: "", featured: false, created_at: new Date().toISOString() };
       if (!found) ratings.push(row);
       // Como no servidor, comentário nulo mantém o atual e mudar o texto tira o depoimento.
       row.featured = row.featured && (comment ?? row.comment) === row.comment;
@@ -250,6 +250,32 @@ function call(name: string, a: Args, profile: Profile) {
     case "app_my_rating": {
       const row = state.ratings?.find((item) => item.owner === profile.id && item.target === a.p_target && item.target_id === id);
       return row ? { stars: row.stars, comment: row.comment, featured: row.featured, updated_at: row.updated_at } : null;
+    }
+    case "app_admin_ratings": {
+      const day = (iso: unknown) => new Date(str(iso)).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const rows = (state.ratings ?? []).flatMap((row) => {
+        const lesson = row.target === "lesson" ? recordsFor("lessons").find((item) => item.id === row.target_id) : undefined;
+        const courseId = lesson ? recordsFor("modules").find((item) => item.id === lesson.module_id)?.course_id : row.target === "course" ? row.target_id : undefined;
+        const course = recordsFor("courses").find((item) => item.id === courseId);
+        const item = lesson ?? (row.target === "event" ? recordsFor("events").find((event) => event.id === row.target_id) : course);
+        const created = str(row.created_at ?? row.updated_at);
+        // Como a cascata do servidor: avaliação de item excluído não aparece.
+        if (!item || (a.p_target && row.target !== a.p_target) || (a.p_course_id && courseId !== a.p_course_id)
+          || (a.p_from && day(created) < str(a.p_from)) || (a.p_through && day(created) > str(a.p_through))) return [];
+        return [{ id: row.id, target: row.target, target_title: str(item.title), course_title: course ? str(course.title) : null,
+          stars: Number(row.stars), comment: str(row.comment), featured: !!row.featured, created_at: created,
+          member_name: state.profiles.find((member) => member.id === row.owner)?.full_name ?? str(row.member_name) }];
+      }).sort((left, right) => right.created_at.localeCompare(left.created_at));
+      const sum = rows.reduce((total, row) => total + row.stars, 0);
+      return { ...page(rows), summary: { count: rows.length, average: rows.length ? Math.round(sum * 10 / rows.length) / 10 : null,
+        distribution: [1, 2, 3, 4, 5].map((stars) => rows.filter((row) => row.stars === stars).length) } };
+    }
+    case "app_admin_rating_feature": {
+      const row = state.ratings?.find((item) => item.id === a.p_id);
+      if (!row) return fail("Avaliação indisponível.");
+      if (a.p_featured && (row.target !== "course" || !row.comment)) return fail("Só comentários de curso viram depoimento.");
+      row.featured = !!a.p_featured;
+      return { id: row.id, featured: row.featured };
     }
     // A demonstração não tem convite pendente; pular não tem o que guardar.
     case "app_rating_prompt": case "app_rating_prompt_dismiss": return null;

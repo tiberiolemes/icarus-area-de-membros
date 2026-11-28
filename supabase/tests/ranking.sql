@@ -102,7 +102,7 @@ select pg_temp.denied('select * from app_private.ranking_events', 'membro não l
 select pg_temp.denied('delete from app_private.ranking_events', 'membro não altera pontos', '42501');
 select pg_temp.ok((select j->'prizes' = 'null' and j->'podium' = '[]'
     and j->'own' = '{"status":"unranked"}'
-    and j->'rules' = '{"post":5,"reply":3,"like":1,"lesson":8,"certificate":15}'
+    and j->'rules' = '{"post":5,"reply":3,"like":1,"lesson":8,"certificate":15,"rating_lesson":2,"rating_event":3,"rating_course":10}'
   from (select public.app_ranking() j) s), 'vazio, sem premiação ou pontos fabricados e regras do PRD');
 reset role;
 update public.app_sessions set revoked_at = now() where id = pg_temp.id(101);

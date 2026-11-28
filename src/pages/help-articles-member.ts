@@ -587,8 +587,11 @@ export const memberArticles: HelpArticle[] = [
           "Ter uma publicação aprovada na comunidade.",
           "Ter uma resposta aprovada.",
           "Receber um voto em uma publicação sua. O voto vem do botão **Votar** da comunidade e aparece nas regras como **Curtida recebida em post**.",
+          "Avaliar uma aula concluída. Aparece nas regras como **Avaliar uma aula** e vale 2 pontos.",
+          "Avaliar um encontro ao vivo. Aparece nas regras como **Avaliar um encontro** e vale 3 pontos.",
+          "Avaliar um curso. Aparece nas regras como **Avaliar um curso** e vale 10 pontos.",
         ],
-        note: "Os pontos de comunidade só existem quando a Comunidade está ativa na plataforma.",
+        note: "Cada avaliação pontua uma vez só, qualquer que seja a nota, e mudar a avaliação depois não soma pontos de novo. Os pontos de comunidade só existem quando a Comunidade está ativa na plataforma, e os de encontro, quando os Encontros ao vivo estão ativos.",
       },
       {
         title: "Mudar o período",

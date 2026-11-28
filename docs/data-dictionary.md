@@ -121,7 +121,7 @@ RLS ativada.
 - `ranking_events_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES app_private.ranking_subjects(profile_id) ON DELETE CASCADE`
 - `ranking_events_recipient_id_fkey` — `FOREIGN KEY (recipient_id) REFERENCES app_private.ranking_subjects(profile_id) ON DELETE CASCADE`
 - `ranking_events_check` — `CHECK (((kind = 'like'::text) = (recipient_id <> actor_id)))`
-- `ranking_events_kind_check` — `CHECK ((kind = ANY (ARRAY['post'::text, 'reply'::text, 'like'::text, 'lesson'::text, 'certificate'::text])))`
+- `ranking_events_kind_check` — `CHECK ((kind = ANY (ARRAY['post'::text, 'reply'::text, 'like'::text, 'lesson'::text, 'certificate'::text, 'rating_lesson'::text, 'rating_course'::text, 'rating_event'::text])))`
 
 **Índices adicionais**
 

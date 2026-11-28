@@ -576,7 +576,7 @@ function call(name: string, a: Args, profile: Profile) {
     case "app_ranking": {
       const items = [32, 24, 18].map((points, index) => ({ position: index + 1, points, tied: false, is_self: !admin && index === 1 }));
       return { ...page(items), starts_at: date, ends_at: futureDay, time_zone: "America/Sao_Paulo", prizes: null,
-        rules: { post: 5, reply: 3, like: 1, lesson: 2, certificate: 10 }, podium: items,
+        rules: { post: 5, reply: 3, like: 1, lesson: 2, certificate: 10, rating_lesson: 2, rating_event: 3, rating_course: 10 }, podium: items,
         own: admin ? { status: "excluded" } : { ...items[1], status: "ranked" } };
     }
     case "app_help_feedback": return { ok: true };

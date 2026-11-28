@@ -265,17 +265,29 @@ it("identifica a assinatura vigente pelo id mesmo com ofertas de mesmo nome", ()
   expect(screen.getByRole("link", { name: "Assinar" })).toHaveAttribute("href", "/checkout?plano=novo");
 });
 
-it("o Ranking esconde as regras de comunidade com ela desligada e mantém as de aula e certificado", async () => {
-  settings.modules = { community: false };
-  rpc.mockResolvedValue({ starts_at: null, ends_at: null, time_zone: "America/Sao_Paulo", prizes: null,
-    rules: { post: 10, reply: 5, like: 1, lesson: 3, certificate: 20 }, podium: [], own: { status: "unranked" }, items: [], page: 1, total: 0 });
+const rankingRules = { post: 10, reply: 5, like: 1, lesson: 3, certificate: 20, rating_lesson: 2, rating_event: 3, rating_course: 10 };
+const rankingSnapshot = { starts_at: null, ends_at: null, time_zone: "America/Sao_Paulo", prizes: null,
+  rules: rankingRules, podium: [], own: { status: "unranked" }, items: [], page: 1, total: 0 };
+
+it("o Ranking esconde as regras de comunidade e de encontro com os módulos desligados e mantém as de aula, curso e certificado", async () => {
+  settings.modules = { community: false, live_events: false };
+  rpc.mockResolvedValue(rankingSnapshot);
   mount("/app/ranking", <><Ranking memberId={profile.id} /></>);
   const rules = await screen.findByRole("heading", { name: "Regras de pontuação" });
   const list = rules.parentElement!;
-  expect(within(list).getByText("Aula concluída")).toBeInTheDocument();
-  expect(within(list).getByText("Certificado emitido")).toBeInTheDocument();
-  for (const name of ["Post aprovado", "Resposta aprovada", "Curtida recebida em post"])
+  for (const name of ["Aula concluída", "Certificado emitido", "Avaliar uma aula", "Avaliar um curso"])
+    expect(within(list).getByText(name)).toBeInTheDocument();
+  for (const name of ["Post aprovado", "Resposta aprovada", "Curtida recebida em post", "Avaliar um encontro"])
     expect(within(list).queryByText(name)).not.toBeInTheDocument();
+});
+
+it("o Ranking mostra os pontos das avaliações de aula, encontro e curso", async () => {
+  rpc.mockResolvedValue(rankingSnapshot);
+  mount("/app/ranking", <><Ranking memberId={profile.id} /></>);
+  const rules = await screen.findByRole("heading", { name: "Regras de pontuação" });
+  const list = rules.parentElement!;
+  for (const [name, points] of [["Avaliar uma aula", "+2 pontos"], ["Avaliar um encontro", "+3 pontos"], ["Avaliar um curso", "+10 pontos"]])
+    expect(within(list).getByText(name).closest("div")).toHaveTextContent(`${name}${points}`);
 });
 
 it("aviso antigo de um módulo desligado continua no histórico, sem o botão para a tela indisponível", async () => {

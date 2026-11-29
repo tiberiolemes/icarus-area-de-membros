@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.15.0 · 2026-11-29
+
+- Todo botão e formulário que grava passa a ignorar o segundo clique de um clique duplo. Enquanto o envio está em andamento, o botão fica inativo e mostra o andamento; depois de um envio confirmado, um novo clique só vale depois de 1 segundo. Antes, com o servidor respondendo rápido, o segundo clique chegava depois da resposta e gravava de novo: uma segunda avaliação, um depoimento ligado e desligado, uma presença confirmada e cancelada. Se o envio falha, o botão libera na hora para tentar de novo. Vale para os formulários e para os botões de ação da área do aluno e do painel, inclusive os interruptores (avanço automático, depoimento, módulos, preferências de notificação), o favorito da aula, **Marcar como concluída**, **Salvar ponto de retomada**, **Quero ser avisado**, **Marcar como lida**, **Salvar foco**, **Salvar foto**, **Testar conexão** e o editor de apresentação da aula. Interruptores e ícones mantêm o foco no controle enquanto gravam. Um teste novo recusa clique ou envio que grave fora desse caminho.
+- Ao enviar uma avaliação, o formulário dá lugar à mensagem **Sua avaliação foi enviada.**, com as estrelas e o comentário enviados. No bloco **Avalie esta aula**, quem já avaliou vê a própria avaliação com o botão **Editar avaliação**, que reabre o formulário preenchido. No convite e no diálogo da página do curso, o sucesso aparece no próprio diálogo com o botão **Fechar**, e o X continua. Fechar depois de enviar não conta como **Pular**.
+- O cabeçalho do convite de avaliação mostra o ícone da instalação, o mesmo da aba do navegador enviado em **Plataforma e marca**, num quadrado de cantos arredondados. Sem ícone cadastrado, fica a logo.
+- Para atualizar da 2.14.x, publique só o frontend. Nenhuma migration nem Edge Function muda.
+
 ## 2.14.1 · 2026-11-29
 
 - No convite de avaliação, **Enviar avaliação** e **Pular** deixam de ficar presos ao pé do diálogo. Em celular com pouca altura útil, com a barra do navegador ou o teclado aberto, a faixa fixa cobria o aviso de que o comentário pode aparecer como depoimento. Agora, quando o convite não cabe na tela, o aluno rola e passa pelo aviso antes de chegar aos botões. Em 360 × 760 o convite continua cabendo inteiro.

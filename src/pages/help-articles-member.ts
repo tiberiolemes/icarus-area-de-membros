@@ -288,12 +288,12 @@ export const memberArticles: HelpArticle[] = [
         steps: [
           "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
           "Se quiser, escreva um comentário de até 2.000 caracteres.",
-          "Clique em **Enviar avaliação**. Para mudar depois, use **Editar avaliação**.",
+          "Clique em **Enviar avaliação**. O formulário dá lugar à mensagem **Sua avaliação foi enviada.**; clique em **Fechar**. Para mudar depois, use **Editar avaliação**.",
         ],
         list: [
           "Ao passar de 30% das aulas e ao concluir todas as aulas obrigatórias do curso, aparece um convite para avaliar. Ele nunca abre no meio da aula. Aparece na tela seguinte, como **Cursos** ou a página do curso.",
           "Na conclusão, quem já avaliou recebe o convite com a avaliação anterior, para atualizar.",
-          "**Pular** fecha o convite e ele não volta naquela etapa. Fechar pelo X deixa o convite para a próxima visita.",
+          "**Pular** fecha o convite e ele não volta naquela etapa. Fechar pelo X sem enviar deixa o convite para a próxima visita.",
           "Cada visita mostra no máximo um convite de avaliação.",
         ],
         note: "O comentário do curso pode aparecer como depoimento na página do curso, com o seu primeiro nome e a inicial do sobrenome, quando a equipe escolhe. A primeira avaliação de cada curso vale pontos no [ranking](/ajuda/ranking).",
@@ -342,11 +342,11 @@ export const memberArticles: HelpArticle[] = [
       },
       {
         title: "Avaliar a aula",
-        intro: "Depois que a aula está concluída, o bloco **Avalie esta aula** aparece abaixo do título. Quando você já avaliou, ele vem com a sua nota e o seu comentário.",
+        intro: "Depois que a aula está concluída, o bloco **Avalie esta aula** aparece abaixo do título. Quando você já avaliou, ele mostra a sua nota e o seu comentário, com o botão **Editar avaliação**.",
         steps: [
           "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
           "Se quiser, escreva um comentário de até 2.000 caracteres. Só a equipe lê o comentário da aula.",
-          "Clique em **Enviar avaliação**. Para mudar depois, ajuste e envie de novo.",
+          "Clique em **Enviar avaliação**. O formulário dá lugar à mensagem **Sua avaliação foi enviada.**, com a nota e o comentário. Para mudar depois, use **Editar avaliação**.",
         ],
         note: "Na contagem **Próxima aula em 5 segundos**, as estrelas aparecem também e gravam só a nota, sem parar a contagem. O comentário fica para quando você voltar à aula. A primeira avaliação de cada aula vale pontos no [ranking](/ajuda/ranking).",
       },
@@ -693,9 +693,9 @@ export const memberArticles: HelpArticle[] = [
         steps: [
           "Escolha de 1 a 5 estrelas.",
           "Se quiser, escreva um comentário. Só a equipe lê o comentário do encontro.",
-          "Clique em **Enviar avaliação**.",
+          "Clique em **Enviar avaliação**. Quando aparecer **Sua avaliação foi enviada.**, clique em **Fechar**.",
         ],
-        note: "**Pular** encerra o convite daquele encontro. Fechar pelo X deixa o convite para a próxima visita. A primeira avaliação de cada encontro vale pontos no [ranking](/ajuda/ranking).",
+        note: "**Pular** encerra o convite daquele encontro. Fechar pelo X sem enviar deixa o convite para a próxima visita. A primeira avaliação de cada encontro vale pontos no [ranking](/ajuda/ranking).",
       },
     ],
     trouble: [

@@ -8,6 +8,7 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 
 | Versão instalada | Histórico esperado | Migrations a aplicar |
 | --- | --- | --- |
+| 2.14.1 | Até `202611290005` | Nenhuma |
 | 2.14.0 | Até `202611290005` | Nenhuma |
 | 2.13.0 | Até `202611280007` | `202611290001` a `202611290005` |
 | 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290005` |
@@ -27,6 +28,8 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 | 0.1.6 | `202611230001` a `202611230020` | `202611230021` a `202611230040` e `202611250001` a `202611250008` |
 
 A `202611250004` cria os módulos da plataforma com todos ligados; depois da atualização, nada muda até um admin desligar um módulo em Configurações → Módulos. A `202611250005` cria três RPCs de leitura e registro do painel (denúncias e pedidos LGPD) e reserva a identidade de quem denunciou para administradores, inclusive na listagem genérica. A migration não cria tabelas nem altera dados. A `202611250006` adiciona as RPCs do painel e permite arquivar episódios, preservando os registros existentes. A `202611250007` ajusta as permissões da fila de comentários, registra as exportações CSV feitas pela tela de Membros ou Pedidos e pagina os eventos de auditoria antes de montar os rótulos quando a busca está vazia. A `202611250008` registra somente se a busca foi preenchida e limita a 10 exportações por minuto por administrador, somando as duas telas. O painel gera o arquivo após a confirmação do registro na auditoria.
+
+Na atualização da 2.14.x para a 2.15.0, publique só o frontend. Nenhuma migration nem Edge Function muda.
 
 Na atualização da 2.14.0 para a 2.14.1, publique só o frontend. Nenhuma migration nem Edge Function muda.
 
@@ -199,7 +202,7 @@ Aplique todas as migrations do repositório em ordem até `202611290005` antes d
 | `202611280005` | Ligar **Avançar para a próxima aula automaticamente** numa aula, marcar como concluída e conferir a ida à próxima. Deixar terminar um vídeo do Bunny e um do YouTube e conferir a contagem. Conferir que a opção continua ligada em outro aparelho. Publicar a `media` da mesma tag. |
 | `202611280006` | Marcar **Parcelamento sem juros no cartão** num plano e conferir "sem juros" na aba Assinatura do aluno. Desmarcar e conferir "em até 12x" com o aviso do valor final. |
 | `202611280007` | Entrar com uma conta sem foto que tenha Gravatar e conferir a foto no topo e no perfil. Com uma conta sem Gravatar, conferir a imagem padrão. Enviar uma foto e conferir que ela substitui a do Gravatar. |
-| `202611290001` | Concluir uma aula como aluno, dar 4 estrelas com comentário em **Avalie esta aula** e conferir "Avaliação enviada.". Conferir que a equipe não vê o bloco e que a aula não concluída não mostra as estrelas. Pedir o link da sala de um encontro e baixar os dados do titular em Configurações, conferindo `ratings` e `live_event_joins`. |
+| `202611290001` | Concluir uma aula como aluno, dar 4 estrelas com comentário em **Avalie esta aula** e conferir que o formulário dá lugar a "Sua avaliação foi enviada.". Conferir que a equipe não vê o bloco e que a aula não concluída não mostra as estrelas. Pedir o link da sala de um encontro e baixar os dados do titular em Configurações, conferindo `ratings` e `live_event_joins`. |
 | `202611290002` | Avaliar uma aula, um curso e um encontro e conferir no Ranking +2, +10 e +3 pontos e as regras **Avaliar uma aula**, **Avaliar um encontro** e **Avaliar um curso**. Editar uma avaliação e conferir que os pontos não mudam. Excluir para sempre uma aula avaliada e conferir que os pontos da avaliação saem. |
 | `202611290003` | Com um curso de 4 aulas, concluir 2 e conferir o convite "Como está sendo o curso?" na tela seguinte fora da aula; usar **Pular** e conferir que ele não volta. Avaliar pelo botão **Avaliar curso**, concluir as aulas obrigatórias e conferir o convite "Como foi o curso?" preenchido. Num encontro terminado há menos de 7 dias, com presença confirmada, conferir "Como foi o encontro?". |
 | `202611290004` | Em Avaliações, como admin e como instrutor, filtrar por tipo, curso e período e conferir média, total e distribuição. Como admin, ligar **Mostrar como depoimento** num comentário de curso e conferir o registro na auditoria. Editar o comentário como aluno e conferir que o depoimento sai do ar. |

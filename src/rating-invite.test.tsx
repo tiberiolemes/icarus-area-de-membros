@@ -254,7 +254,7 @@ it.each([
 const course = (fields: Partial<Course> = {}): Course => ({
   id: "curso-pagina", slug: "curso-pagina", title: "Curso da página", description: "<p>Descrição do curso</p>",
   cover_url: null, status: "published", access_mode: "members", plan_ids: [],
-  certificate_enabled: false, required_lessons: 10, total_lessons: 10,
+  certificate_enabled: false, required_lessons: 10, completed_required_lessons: 0, total_lessons: 10,
   completed_lessons: 0, progress_percent: 0, duration_seconds: 600,
   can_access: true, rating: null, ...fields,
 });
@@ -268,13 +268,17 @@ function mountCourse(path = "/app/cursos/curso-pagina") {
   </Routes></MemoryRouter></QueryClientProvider>);
 }
 
+// Como app_rate: 30% de todas as aulas ou a conclusão, com todas as obrigatórias pela contagem exata.
 it.each([
-  [3, 10, true],
-  [1, 3, true],
-  [2, 7, false],
-  [0, 0, false],
-])("botão do curso segue a regra de app_rate: %i de %i aulas concluídas mostra o botão = %s", async (done, total, shown) => {
-  routes = { app_course: { course: course({ completed_lessons: done, total_lessons: total }), modules }, app_my_rating: null };
+  [3, 10, 0, 10, true],
+  [1, 3, 0, 3, true],
+  [2, 7, 0, 7, false],
+  [0, 0, 0, 0, false],
+  [2, 10, 2, 2, true],
+  [2, 10, 1, 2, false],
+])("botão do curso segue a regra de app_rate: %i de %i aulas e %i de %i obrigatórias concluídas mostra o botão = %s", async (done, total, requiredDone, required, shown) => {
+  routes = { app_course: { course: course({ completed_lessons: done, total_lessons: total, completed_required_lessons: requiredDone, required_lessons: required }), modules },
+    app_my_rating: null };
   mountCourse();
   await screen.findByRole("heading", { level: 1, name: "Curso da página" });
   if (shown) expect(await screen.findByRole("button", { name: "Avaliar curso" })).toBeVisible();

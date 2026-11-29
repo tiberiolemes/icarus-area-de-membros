@@ -284,14 +284,14 @@ export const memberArticles: HelpArticle[] = [
       },
       {
         title: "Avaliar o curso",
-        intro: "A partir de 30% das aulas concluídas, a página do curso mostra o botão **Avaliar curso**. Depois da primeira avaliação, ele vira **Editar avaliação** e abre com a sua nota e o seu comentário.",
+        intro: "A partir de 30% das aulas concluídas, ou quando você conclui todas as aulas obrigatórias, a página do curso mostra o botão **Avaliar curso**. Depois da primeira avaliação, ele vira **Editar avaliação** e abre com a sua nota e o seu comentário.",
         steps: [
           "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
           "Se quiser, escreva um comentário de até 2.000 caracteres.",
           "Clique em **Enviar avaliação**. Para mudar depois, use **Editar avaliação**.",
         ],
         list: [
-          "Ao passar de 30% das aulas e ao concluir o curso, aparece um convite para avaliar. Ele nunca abre no meio da aula. Aparece na tela seguinte, como **Cursos** ou a página do curso.",
+          "Ao passar de 30% das aulas e ao concluir todas as aulas obrigatórias do curso, aparece um convite para avaliar. Ele nunca abre no meio da aula. Aparece na tela seguinte, como **Cursos** ou a página do curso.",
           "Na conclusão, quem já avaliou recebe o convite com a avaliação anterior, para atualizar.",
           "**Pular** fecha o convite e ele não volta naquela etapa. Fechar pelo X deixa o convite para a próxima visita.",
           "Cada visita mostra no máximo um convite de avaliação.",

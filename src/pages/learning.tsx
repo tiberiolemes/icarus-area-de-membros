@@ -92,7 +92,9 @@ export function Curriculum({course, modules, preferredModule, modulePage}: Cours
     })}
   </div>;
 }
-// Mesma regra de app_rate: a partir de 30% das aulas do curso, com os totais da página.
+// Mesma regra de app_rate, com os totais da página: 30% das aulas do curso ou a conclusão, com todas as obrigatórias.
+const courseRatable = (course: Course) => course.total_lessons > 0 && course.completed_lessons * 10 >= course.total_lessons * 3
+  || course.required_lessons > 0 && course.completed_required_lessons === course.required_lessons;
 function CourseRating({ course }: { course: Course }) {
   const queryClient = useQueryClient();
   const args = { p_target: "course", p_id: course.id };
@@ -142,8 +144,7 @@ export function CoursePage() {
                   </Heading>
                 ) : (
                   <CourseFeature course={data.course} modules={data.modules}>
-                    {role === "member" && data.course.can_access && data.course.total_lessons > 0 &&
-                      data.course.completed_lessons * 10 >= data.course.total_lessons * 3 && <CourseRating course={data.course} />}
+                    {role === "member" && data.course.can_access && courseRatable(data.course) && <CourseRating course={data.course} />}
                   </CourseFeature>
                 )}
                 {!data.course.can_access && <AccessRequired />}

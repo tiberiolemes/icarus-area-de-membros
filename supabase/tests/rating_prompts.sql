@@ -201,5 +201,48 @@ select pg_temp.ok(pg_temp.prompt()='course_done:'||pg_temp.id(300),'dispensa de 
 reset role;
 select pg_temp.ok((select count(*) from public.rating_prompt_dismissals where user_id=pg_temp.id(1))=5,'uma linha por aluno, tipo e alvo');
 
+-- Conclusão é a contagem exata das obrigatórias, não o progresso arredondado, e também libera avaliar o curso.
+-- Outro aluno; curso G com 10 aulas e só 2 obrigatórias, curso H com 200 obrigatórias.
+insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ (pg_temp.id(3),'prompts-done@example.test',now(),'{"icarus_server_created":true}','{"full_name":"Aluna fictícia"}');
+insert into auth.sessions(id,user_id,created_at,updated_at,aal) values(pg_temp.id(43),pg_temp.id(3),now(),now(),'aal2');
+insert into public.courses(id,slug,title,status,access_mode,plan_ids) values
+ (pg_temp.id(600),'curso-g','Curso G','published','members','{}'),(pg_temp.id(700),'curso-h','Curso H','published','members','{}');
+insert into public.modules(id,course_id,slug,title,status) values
+ (pg_temp.id(601),pg_temp.id(600),'modulo-g','Módulo','published'),(pg_temp.id(701),pg_temp.id(700),'modulo-h','Módulo','published');
+insert into public.sections(id,module_id,title,status) values(pg_temp.id(602),pg_temp.id(601),'Seção','published'),(pg_temp.id(702),pg_temp.id(701),'Seção','published');
+insert into public.lessons(id,section_id,slug,title,status,type,order_index,is_required)
+ select pg_temp.id(610+n),pg_temp.id(602),'aula-g-'||n,'Aula '||n,'published','text',n,n<2 from generate_series(0,9) n
+ union all select pg_temp.id(1000+n),pg_temp.id(702),'aula-h-'||n,'Aula '||n,'published','text',n,true from generate_series(0,199) n;
+select pg_temp.ok((select cardinality(required_lesson_ids) from public.courses where id=pg_temp.id(600))=2
+ and (select cardinality(required_lesson_ids) from public.courses where id=pg_temp.id(700))=200,'curso G com 2 obrigatórias e curso H com 200');
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(3),pg_temp.id(610),now());
+set local role authenticated;
+select pg_temp.login(3);
+select pg_temp.ok(public.app_rating_prompt() is null,'1 de 2 obrigatórias com 10% das aulas não convida');
+select pg_temp.denied($q$select public.app_rate('course',pg_temp.id(600),5)$q$,'1 de 2 obrigatórias com 10% das aulas não avalia o curso',
+ 'Avalie o curso a partir de 30% das aulas concluídas.');
+reset role;
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(3),pg_temp.id(611),now());
+select pg_temp.ok(app_private.course_json(pg_temp.id(3),pg_temp.id(600))
+ @> '{"required_lessons":2,"completed_required_lessons":2,"total_lessons":10,"completed_lessons":2}','course_json traz a contagem exata das obrigatórias concluídas');
+set local role authenticated;
+select pg_temp.ok(public.app_rating_prompt()=jsonb_build_object('kind','course_done','target','course','id',pg_temp.id(600),'title','Curso G','rating',null),
+ 'as 2 obrigatórias concluídas, com 20% das aulas, convidam na conclusão');
+select pg_temp.ok(public.app_rate('course',pg_temp.id(600),5)->'first'='true','a conclusão libera avaliar o curso abaixo de 30% das aulas');
+select pg_temp.ok(public.app_rating_prompt() is null,'avaliado na conclusão, sem convite');
+reset role;
+insert into public.lesson_progress(user_id,lesson_id,completed_at) select pg_temp.id(3),pg_temp.id(1000+n),now() from generate_series(0,198) n;
+select pg_temp.ok(app_private.course_json(pg_temp.id(3),pg_temp.id(700)) @> '{"progress_percent":100,"required_lessons":200,"completed_required_lessons":199}',
+ '199 de 200 obrigatórias arredonda para 100%, com a contagem exata ao lado');
+set local role authenticated;
+select pg_temp.ok(public.app_rating_prompt()=jsonb_build_object('kind','course_30','target','course','id',pg_temp.id(700),'title','Curso H','rating',null),
+ '199 de 200 obrigatórias não é a conclusão e segue o convite dos 30%');
+reset role;
+insert into public.lesson_progress(user_id,lesson_id,completed_at) values(pg_temp.id(3),pg_temp.id(1199),now());
+set local role authenticated;
+select pg_temp.ok(pg_temp.prompt()='course_done:'||pg_temp.id(700),'200 de 200 obrigatórias convida na conclusão');
+reset role;
+
 select count(*) as rating_prompts_assertions from rating_prompts_checks;
 rollback;

@@ -70,7 +70,9 @@ begin
   -- Mesmos totais da página do curso, com as aulas publicadas em seção e módulo publicados.
   totals:=app_private.course_json(u,course);
   if not coalesce((totals->>'can_access')::boolean,false) then perform app_private.fail('Você não tem acesso a este conteúdo.');end if;
-  if not ((totals->>'total_lessons')::integer>0 and (totals->>'completed_lessons')::integer*10>=(totals->>'total_lessons')::integer*3) then
+  -- Libera aos 30% de todas as aulas ou na conclusão, com todas as obrigatórias concluídas pela contagem exata.
+  if not coalesce((totals->>'total_lessons')::integer>0 and (totals->>'completed_lessons')::integer*10>=(totals->>'total_lessons')::integer*3
+   or (totals->>'required_lessons')::integer>0 and (totals->>'completed_required_lessons')::integer=(totals->>'required_lessons')::integer,false) then
    perform app_private.fail('Avalie o curso a partir de 30% das aulas concluídas.');
   end if;
  end if;

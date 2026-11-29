@@ -10,11 +10,13 @@ create function app_private.course_rating(p_actor uuid,p_id uuid) returns jsonb 
 $$;
 revoke execute on function app_private.course_rating(uuid,uuid) from public,anon,authenticated,service_role;
 
--- Recriada a partir de 202611230015_certificate_eligibility.sql com a média pública em `rating`.
+-- Recriada a partir de 202611230015_certificate_eligibility.sql com a média pública em `rating` e a contagem exata das
+-- obrigatórias concluídas em `completed_required_lessons`: progress_percent é arredondado e 199 de 200 já mostra 100.
 create or replace function app_private.course_json(p_actor uuid,p_id uuid) returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('id',c.id,'slug',c.slug,'title',c.title,'description',c.description,'cover_url',c.cover_url,'status',c.status,'access_mode',c.access_mode,'plan_ids',c.plan_ids,'certificate_enabled',c.certificate_enabled,
- 'required_lessons',cardinality(c.required_lesson_ids),'total_lessons',q.total,'completed_lessons',q.done,'progress_percent',case when cardinality(c.required_lesson_ids)>0 then round(100.0*(select count(*) from public.lesson_progress lp where lp.user_id=p_actor and lp.lesson_id=any(c.required_lesson_ids) and lp.completed_at is not null)/cardinality(c.required_lesson_ids)) else 0 end,'duration_seconds',q.duration,'can_access',app_private.course_access(p_actor,c.id),'rating',app_private.course_rating(p_actor,c.id))||(app_private.certificate_eligibility(p_actor,c.id)-'certificate_code')
- from public.courses c cross join lateral(select count(*) total,count(*) filter(where lp.completed_at is not null) done,coalesce(sum(l.duration_seconds),0) duration from public.lessons l join public.sections s on s.id=l.section_id join public.modules m on m.id=s.module_id left join public.lesson_progress lp on lp.lesson_id=l.id and lp.user_id=p_actor where m.course_id=c.id and l.status='published' and s.status='published' and m.status='published')q where c.id=p_id
+ 'required_lessons',cardinality(c.required_lesson_ids),'completed_required_lessons',r.done,'total_lessons',q.total,'completed_lessons',q.done,'progress_percent',case when cardinality(c.required_lesson_ids)>0 then round(100.0*r.done/cardinality(c.required_lesson_ids)) else 0 end,'duration_seconds',q.duration,'can_access',app_private.course_access(p_actor,c.id),'rating',app_private.course_rating(p_actor,c.id))||(app_private.certificate_eligibility(p_actor,c.id)-'certificate_code')
+ from public.courses c cross join lateral(select count(*) total,count(*) filter(where lp.completed_at is not null) done,coalesce(sum(l.duration_seconds),0) duration from public.lessons l join public.sections s on s.id=l.section_id join public.modules m on m.id=s.module_id left join public.lesson_progress lp on lp.lesson_id=l.id and lp.user_id=p_actor where m.course_id=c.id and l.status='published' and s.status='published' and m.status='published')q
+ cross join lateral(select count(*) done from public.lesson_progress lp where lp.user_id=p_actor and lp.lesson_id=any(c.required_lesson_ids) and lp.completed_at is not null)r where c.id=p_id
 $$;
 revoke execute on function app_private.course_json(uuid,uuid) from public,anon,authenticated;
 

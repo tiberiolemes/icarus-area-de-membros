@@ -290,6 +290,8 @@ export type Course = {
   plan_ids: string[];
   certificate_enabled: boolean;
   required_lessons: number;
+  /** Obrigatórias concluídas pelo titular, na contagem exata; a conclusão é igual a required_lessons, acima de zero. */
+  completed_required_lessons: number;
   total_lessons: number;
   completed_lessons: number;
   progress_percent: number;

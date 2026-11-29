@@ -13,7 +13,7 @@ import { Catalog, CoursePage } from "./pages/learning";
 const course = (id: string, fields: Partial<Course> = {}): Course => ({
   id, slug: id, title: `Curso ${id}`, description: "<p>Descrição do curso</p>",
   cover_url: null, status: "published", access_mode: "members", plan_ids: [],
-  certificate_enabled: false, required_lessons: 1, total_lessons: 1,
+  certificate_enabled: false, required_lessons: 1, completed_required_lessons: 0, total_lessons: 1,
   completed_lessons: 0, progress_percent: 0, duration_seconds: 600,
   can_access: true, rating: null, ...fields,
 });

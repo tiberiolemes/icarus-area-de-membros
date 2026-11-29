@@ -36,8 +36,10 @@ begin
  into prompt
  from (
   select c.course_id,c.last_at,c.required_at,c.totals,
-   -- Conclusão é o 100% que o aluno vê e que libera o certificado, pelas aulas obrigatórias; sem obrigatórias, nunca.
-   case when (c.totals->>'progress_percent')::numeric=100 then 'course_done' else 'course_30' end kind
+   -- Conclusão é ter todas as aulas obrigatórias concluídas, pela contagem exata e não pelo progress_percent arredondado,
+   -- o mesmo que libera o certificado; sem obrigatórias, nunca.
+   case when (c.totals->>'required_lessons')::integer>0
+    and (c.totals->>'completed_required_lessons')::integer=(c.totals->>'required_lessons')::integer then 'course_done' else 'course_30' end kind
   from (
    select co.id course_id,max(lp.completed_at) last_at,app_private.course_json(u,co.id) totals,
     (select max(p.completed_at) from public.lesson_progress p where p.user_id=u and p.lesson_id=any(co.required_lesson_ids)) required_at
@@ -46,12 +48,14 @@ begin
    where lp.user_id=u and lp.completed_at is not null and l.status='published' and s.status='published' and m.status='published'
    group by co.id
   ) c
-  where coalesce((c.totals->>'can_access')::boolean,false) and (c.totals->>'total_lessons')::integer>0
-   and (c.totals->>'completed_lessons')::integer*10>=(c.totals->>'total_lessons')::integer*3
  ) x
  left join public.ratings r on r.user_id=u and r.course_id=x.course_id
- -- Pular a conclusão também cala os 30% do curso, mesmo que ele ganhe aulas depois.
- where not exists(select 1 from public.rating_prompt_dismissals where user_id=u and target_id=x.course_id and kind in (x.kind,'course_done'))
+ -- Como em app_rate: com acesso, aos 30% de todas as aulas ou na conclusão.
+ where coalesce((x.totals->>'can_access')::boolean,false)
+  and (x.kind='course_done' or (x.totals->>'total_lessons')::integer>0
+   and (x.totals->>'completed_lessons')::integer*10>=(x.totals->>'total_lessons')::integer*3)
+  -- Pular a conclusão também cala os 30% do curso, mesmo que ele ganhe aulas depois.
+  and not exists(select 1 from public.rating_prompt_dismissals where user_id=u and target_id=x.course_id and kind in (x.kind,'course_done'))
   -- Na conclusão, a avaliação feita antes da última aula obrigatória concluída volta preenchida para atualizar.
   and (r.id is null or x.kind='course_done' and r.updated_at<x.required_at)
  order by x.kind='course_done' desc,x.last_at desc,x.course_id limit 1;

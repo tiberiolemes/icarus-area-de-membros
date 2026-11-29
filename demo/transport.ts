@@ -93,7 +93,7 @@ function courseDetail(course: Row, profile: Profile) {
   const done = lessons.filter((lesson) => lesson.completed).length;
   const dto = {
     ...course, can_access: canAccess, cover_url: course.cover_url ?? null, certificate_enabled: !!course.certificate_enabled, required_lessons: lessons.length,
-    total_lessons: lessons.length, completed_lessons: done,
+    completed_required_lessons: done, total_lessons: lessons.length, completed_lessons: done,
     progress_percent: lessons.length ? Math.floor(done * 100 / lessons.length) : 0,
     duration_seconds: lessons.reduce((total, lesson) => total + Number((lesson as Row).duration_seconds ?? 0), 0),
     rating: courseRating(course.id),
@@ -101,6 +101,10 @@ function courseDetail(course: Row, profile: Profile) {
   return { course: dto, modules, lessons };
 }
 const publishedCourses = () => state.records.courses.filter((course) => course.status === "published");
+type CourseTotals = ReturnType<typeof courseDetail>["course"];
+// Como no servidor: conclusão é ter todas as obrigatórias concluídas, e o curso é avaliável aos 30% ou na conclusão.
+const concluded = (course: CourseTotals) => course.required_lessons > 0 && course.completed_required_lessons === course.required_lessons;
+const ratable = (course: CourseTotals) => course.total_lessons > 0 && course.completed_lessons * 10 >= course.total_lessons * 3 || concluded(course);
 const findLesson = (id: unknown, profile: Profile) => {
   for (const record of publishedCourses()) {
     const { course, modules } = courseDetail(record, profile);
@@ -258,7 +262,7 @@ function call(name: string, a: Args, profile: Profile) {
       row.featured = row.featured && (comment ?? row.comment) === row.comment;
       Object.assign(row, { stars, comment: comment ?? row.comment, updated_at: new Date().toISOString() });
       // O convite da conclusão usa a marca para não pedir de novo quem já avaliou o curso concluído.
-      if (row.target === "course") row.done = publishedCourses().some((course) => course.id === id && courseDetail(course, profile).course.progress_percent === 100);
+      if (row.target === "course") row.done = publishedCourses().some((course) => course.id === id && concluded(courseDetail(course, profile).course));
       return { id: row.id, target: row.target, stars, comment: row.comment, featured: row.featured, first: !found };
     }
     case "app_my_rating": {
@@ -311,8 +315,7 @@ function call(name: string, a: Args, profile: Profile) {
         for (const record of publishedCourses()) {
           const { course } = courseDetail(record, profile);
           const rated = state.ratings?.find((row) => row.owner === profile.id && row.target === "course" && row.target_id === course.id);
-          if (!course.can_access || !course.total_lessons || course.completed_lessons * 10 < course.total_lessons * 3
-            || (course.progress_percent === 100) !== (kind === "course_done") || skips.includes(`${kind}:${course.id}`)
+          if (!course.can_access || !ratable(course) || concluded(course) !== (kind === "course_done") || skips.includes(`${kind}:${course.id}`)
             || skips.includes(`course_done:${course.id}`) || (rated && (kind === "course_30" || rated.done))) continue;
           return { kind, target: "course", id: course.id, title: str(record.title),
             rating: rated ? { stars: rated.stars, comment: rated.comment, featured: rated.featured, updated_at: rated.updated_at } : null };

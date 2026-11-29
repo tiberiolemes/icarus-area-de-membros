@@ -1417,7 +1417,7 @@ export const teamArticles: HelpArticle[] = [
           "As páginas da área de membros ficam fora dos buscadores.",
           "Com o portal desligado, o mapa do site não abre.",
         ],
-        warn: "Para o Google e as redes sociais verem as páginas, a instalação precisa encaminhar as rotas públicas para a Edge portal, como explica o guia de instalação. Sem esse trecho, o visitante ainda vê o portal no navegador, mas os links compartilhados saem sem a imagem e o mapa do site não abre.",
+        warn: "Para o Google e as redes sociais verem as páginas, a instalação precisa encaminhar as rotas públicas para a Edge portal, como explica o guia de instalação. Sem esse trecho, o visitante ainda vê o portal no navegador, mas as capas dos cursos dão lugar ao nome do curso, os links compartilhados saem sem a imagem e o mapa do site não abre.",
       },
     ],
     trouble: [

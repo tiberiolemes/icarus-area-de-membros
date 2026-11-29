@@ -77,16 +77,12 @@
   text-align: center;
 }
 
-/* Enviar avaliação na largura toda e Pular centralizado abaixo, presos ao pé do diálogo se o conteúdo rolar. */
+/* Enviar avaliação na largura toda e Pular centralizado abaixo. Sem faixa fixa: se o diálogo rolar, o aluno passa pelo aviso de depoimento antes de chegar aos botões. */
 .rating-invite .form-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   flex-direction: column;
   align-items: stretch;
   gap: var(--stitch-space-xs);
   padding-bottom: var(--stitch-space-md);
-  background: var(--ic-surface);
 }
 
 .rating-invite .form-actions > .primary {

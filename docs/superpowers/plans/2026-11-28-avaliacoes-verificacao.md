@@ -2,6 +2,8 @@
 
 Registro da Task 8 do plano [2026-11-28-avaliacoes.md](2026-11-28-avaliacoes.md), feito em 28/nov/2026 sobre o branch com as tarefas 1 a 7 integradas (`2763dc8`), já com a versão 2.14.0, o CHANGELOG e o guia de operação atualizados. O contrato já tinha sido atualizado em cada tarefa e bate com as cinco migrations.
 
+Os números abaixo são os da Task 8. Os finais, depois das correções da revisão final, estão em [Correções da revisão final](#correções-da-revisão-final).
+
 ## Comandos e resultados
 
 Rodados em sequência. Todos saíram com código 0.
@@ -133,3 +135,63 @@ Nenhum defeito novo. Nada foi corrigido nesta tarefa.
 - As avaliações dos quatro alunos de apoio foram gravadas direto na tabela, sem passar pelas regras de `app_rate`.
 - O instrutor no painel, o módulo Encontros desligado, a média sem alunos suspensos, equipe e contas de demonstração, a recusa de "O comentário mudou. Confira o texto novo." e a cascata da exclusão definitiva ficaram nos testes de banco e de tela, não no navegador.
 - O modo demo não foi percorrido, porque o stack local real rodou.
+
+## Correções da revisão final
+
+Rodada de 28/nov/2026 sobre `e83794d`, com as correções pedidas na revisão final do branch (`.superpowers/sdd/2026-11-28-avaliacoes/final-review.md` e as decisões do coordenador). As cinco migrations, ainda não publicadas, foram editadas no lugar; cada função recriada continua igual à última definição anterior, mais a mudança.
+
+| Commit | Correção |
+| --- | --- |
+| `a101497` | Conclusão do curso pela contagem exata das obrigatórias (`completed_required_lessons` em `course_json`), que dispara o convite `course_done` e também libera avaliar o curso abaixo de 30% das aulas, em `app_rate`, `app_rating_prompt`, no botão da página do curso e na demo |
+| `389573d` | A prévia da exclusão definitiva (`app_admin_delete_preview`, recriada na `202611290002`) conta as avaliações das aulas, e o artigo da exclusão diz que a aula leva as avaliações e os pontos delas |
+| `b712dc1` | O export LGPD traz `rating_prompt_dismissals` (`app_export_data` recriada na `202611290003`) |
+| `c91b009` | Índices por aluno em `ratings` e `live_event_joins` |
+| `9bc465c` | O painel de avaliações exclui aluno suspenso, no banco e na demo; a demo mostra no ranking aula 8 e certificado 15 |
+| `031f724` | Na contagem do avanço automático, a falha de um clique antigo não apaga o resultado do clique seguinte |
+| `b95397c` | Convite no desenho da referência, com **Enviar avaliação** e **Pular** visíveis a 360 × 760 |
+
+### Comandos e resultados finais
+
+Todos saíram com código 0.
+
+| Passo | Comando | Resultado |
+| --- | --- | --- |
+| Tipos | `npm run typecheck` | Sem erros |
+| Telas | `npm test` | 75 arquivos e 698 testes passaram (eram 74 e 690 na Task 8) |
+| Edge Functions | `node scripts/test-integrations.mjs` | 97 testes passaram |
+| Instalador | `node --test scripts/clean-install.test.mjs scripts/local.test.mjs` | 23 testes passaram |
+| Instalação limpa do banco | `SUPABASE_PROFILE=supabase supabase --workdir <cópia> db reset --db-url postgresql://postgres:postgres@127.0.0.1:58742/postgres` | 72 migrations aplicadas em ordem, de `202611230001` a `202611290005`, e a seed |
+| Testes de banco | 48 arquivos `supabase/tests/*.sql` | 1.855 asserções (eram 1.842 na Task 8) |
+| Concorrência das avaliações | `ICARUS_DB_CONTAINER=supabase_db_icarus-avaliacoes-qa python3 supabase/tests/rating_concurrency.py` | 3 corridas, cada uma com uma avaliação e um ponto |
+| Build | `npm run build` | Só os três avisos do `qpdf.js` |
+| Build da demo | `npm run build:demo` | Só os três avisos do `qpdf.js` |
+
+Mudaram de contagem dois arquivos de banco, e os demais ficaram iguais à tabela da Task 8. Os cinco arquivos novos somam 179 asserções.
+
+| Arquivo | Task 8 | Final | O que entrou |
+| --- | --- | --- | --- |
+| `rating_prompts.sql` | 36 | 48 | Curso com 10 aulas e 2 obrigatórias concluídas convida na conclusão e aceita a avaliação; 199 de 200 obrigatórias não é a conclusão e segue o convite dos 30%; `course_json` traz a contagem exata; export com as dispensas do titular |
+| `rating_ranking.sql` | 16 | 17 | A prévia da exclusão da aula conta as avaliações dela; grants da prévia recriada |
+
+`content_delete.sql` (47), `rating_admin.sql` (42), `ranking.sql` (44) e `podcast_watch_export.sql` (15) mudaram sem mudar a contagem: a prévia esperada ganhou `ratings`, o aluno suspenso passou a sair do painel e o contrato anterior do export desconta também `rating_prompt_dismissals`.
+
+No Vitest, os testes novos ou estendidos são `src/rating-invite.test.tsx` (botão do curso na conclusão com 2 de 10 aulas), `src/admin-delete.test.tsx` (resumo com as avaliações), `src/demo-content-delete.test.ts` (prévia da demo com as avaliações), `src/demo-ratings.test.ts` (novo: pesos do ranking e painel sem aluno suspenso na demo) e `src/lesson-auto-advance.test.tsx` (falha seguida de sucesso na contagem, falha do último clique e resposta que chega depois do avanço).
+
+### Demo publicada
+
+O build de `npm run build:demo` foi servido como site estático em `127.0.0.1` e percorrido num Chromium isolado do Playwright, como aluno e depois como admin na mesma aba, a 1280 px claro e a 360 px escuro, mais o convite a 360 × 760 e 1280 × 800 nos dois temas. As 18 capturas e os relatórios JSON ficam em `artefatos/qa-2-14/fix-final/`, fora do repositório, junto da captura de antes da correção (`antes-convite-360x760-claro.png`) e da de 360 × 600 (`convite-360x600-claro-acoes-presas.png`), ambas feitas com `npx vite --mode demo`.
+
+1. **Convite dos 30%.** A aluna da demo entra com 1 de 3 aulas e o convite abre na primeira tela, com o cabeçalho escuro centralizado, a pergunta à esquerda, as estrelas e a legenda ao centro, **Enviar avaliação** na largura toda e **Pular** como link abaixo. A 360 × 760 o diálogo inteiro cabe (629 px de 629 no claro, 635 de 635 no escuro), e os dois botões ficam visíveis sem rolar; antes, o conteúdo tinha 729 px numa janela de 646 e **Pular** ficava abaixo da dobra. A 360 × 600, as ações ficam presas ao pé do diálogo enquanto o conteúdo rola. O foco pelo teclado em **Pular** aparece com o anel do DS.
+2. **Página do curso.** Depois de enviar, o botão vira **Editar avaliação**.
+3. **Conclusão.** Concluídas as aulas 2 e 3, a visita seguinte abre "Como foi o curso?" com as 4 estrelas e o comentário preenchidos.
+4. **Ranking.** As regras mostram aula concluída +8, certificado emitido +15, **Avaliar uma aula** +2, **Avaliar um encontro** +3 e **Avaliar um curso** +10.
+5. **Painel.** Como admin, **Avaliações** mostra a avaliação da aluna entre as de exemplo.
+
+Sem erro de página nem de console, e sem rolagem horizontal em nenhuma captura.
+
+### Limitações que seguem
+
+- O fim real de vídeo do Bunny e do YouTube e o convite do encontro pela porta do link pedido continuam fora do navegador.
+- Os cinco testes Python de concorrência dos outros módulos exigem o ambiente oficial e não rodaram.
+- A demo não suspende contas pela tela; o painel sem aluno suspenso foi provado na demo por teste, com a suspensão gravada no estado da sessão.
+

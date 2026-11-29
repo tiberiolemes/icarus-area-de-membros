@@ -11,7 +11,7 @@
 - A vitrine de cursos e a página do curso mostram as estrelas, a média com uma casa e a contagem, como "4,8 · 23 avaliações", a partir de 5 avaliações de alunos. A página do curso mostra até 6 depoimentos escolhidos pelo admin, com o primeiro nome e a inicial do sobrenome. Avaliações da equipe e de contas suspensas não entram na média, nos depoimentos nem no painel, e as de contas de demonstração só contam para quem também é conta de demonstração. A média de aula e a de encontro ficam só no painel.
 - A exclusão definitiva de uma aula apaga também as avaliações dela e os pontos dessas avaliações, e o resumo da **Zona de perigo** passa a contar as avaliações que saem. A exportação de dados do titular inclui as avaliações (`ratings`), as entradas em encontros (`live_event_joins`) e os convites pulados (`rating_prompt_dismissals`).
 - A Central de ajuda ganha o artigo da equipe "Acompanhar as avaliações dos alunos" e, para o aluno, os passos de avaliar a aula, o curso e o encontro, além dos pontos novos no artigo do ranking. O tour do painel ganha dois passos na tela Avaliações.
-- Para atualizar da 2.13.0, aplique as migrations `202611290001` a `202611290005` e então publique o frontend. Nenhuma Edge Function muda nesta versão. Veja [Atualizar de versão](docs/operations.md#atualizar-de-versão).
+- Para atualizar da 2.13.0, aplique as migrations `202611290001` a `202611290005` e então publique o frontend. Nenhuma Edge Function muda nesta versão. Depois da atualização, os alunos que já passaram de 30% das aulas ou concluíram cursos existentes recebem os convites desses cursos, um por visita, até avaliar ou pular cada um. Veja [Atualizar de versão](docs/operations.md#atualizar-de-versão).
 
 ## 2.13.0 · 2026-11-28
 

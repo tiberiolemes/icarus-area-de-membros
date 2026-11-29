@@ -3,7 +3,7 @@ import { Star } from "lucide-react";
 import { cache, date, errorMessage, rpc, useRpc, type Page } from "../api";
 import { useBootstrap } from "../auth";
 import { periodDays, ReportPeriodPicker, type ReportPeriod } from "../report-period";
-import { Empty, Field, Pager, QueryState } from "../ui";
+import { Action, Empty, Field, Pager, QueryState } from "../ui";
 import { text, useAll } from "./admin-data";
 import { AdminSurface } from "./admin-surface";
 import "./admin-ratings.css";
@@ -25,23 +25,22 @@ function Stars({ value }: { value: number }) {
 
 function FeatureSwitch({ rating }: { rating: Rating }) {
   const id = useId();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <div className="rating-feature">
-    <button type="button" className="notification-switch" role="switch" aria-checked={rating.featured} aria-labelledby={id}
-      aria-disabled={busy || undefined} onClick={async () => {
-        if (busy) return;
-        setBusy(true);
+    <Action bare keepFocus type="button" className="notification-switch" role="switch" aria-checked={rating.featured} aria-labelledby={id}
+      busyLabel={<span aria-hidden="true" />} run={async () => {
         setError("");
+        let saved = true;
         try {
           // A versão lida: se o aluno editou o comentário depois, o servidor recusa e a lista traz o texto novo.
           await rpc("app_admin_rating_feature", { p_id: rating.id, p_featured: !rating.featured, p_updated_at: rating.updated_at });
         } catch (err) {
           setError(errorMessage(err));
+          saved = false;
         }
         await cache.invalidateQueries({ queryKey: ["app_admin_ratings"] });
-        setBusy(false);
-      }}><span aria-hidden="true" /></button>
+        return saved;
+      }}><span aria-hidden="true" /></Action>
     <span id={id}>Mostrar como depoimento</span>
     {error && <p role="alert">{error}</p>}
   </div>;

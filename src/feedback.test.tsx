@@ -102,6 +102,8 @@ it.each(["upload", "feedback"])("recupera a versão original após perda da resp
   if (failure === "feedback") expect(submitted[1]).toEqual(submitted[0]);
 
   fireEvent.input(description, { target: { value: "Versão editada" } });
+  // Passo seguinte depois de 1 s: o guarda de clique duplo ignora outro envio logo após o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
   fireEvent.click(dialog.getByRole("button", { name: "Enviar rascunho como novo feedback" }));
   expect(await dialog.findByText("Feedback enviado.")).toBeVisible();
   expect(uploads.at(-1)?.name).toBe("revisado.png");

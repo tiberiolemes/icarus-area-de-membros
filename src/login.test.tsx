@@ -220,6 +220,8 @@ it("mantém o mesmo formulário e endereço no desafio, foca o código e permite
   );
   expect(code).toHaveFocus();
   expect(screen.queryByLabelText("Senha")).not.toBeInTheDocument();
+  // Passo seguinte depois de 1 s: o guarda de clique duplo ignora outro envio logo após o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
   fireEvent.change(code, { target: { value: "123456" } });
   fireEvent.submit(form!);
   await screen.findByRole("alert");
@@ -295,6 +297,8 @@ it("descarta o contexto de confirmação quando o email é alterado", async () =
 
 async function code(remember: boolean) {
   const input = await screen.findByLabelText("Código de seis dígitos");
+  // Passo seguinte depois de 1 s: o guarda de clique duplo ignora outro envio logo após o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
   const box = screen.getByRole("checkbox", { name: "Lembrar por 15 dias" });
   expect(box).not.toBeChecked();
   if (remember) fireEvent.click(box);

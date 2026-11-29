@@ -402,9 +402,6 @@ function LessonProgressAction({ children, run, complete, resume }: {
   complete?: boolean;
   resume?: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const lock = useRef(false);
   const focusBadge = useRef(false);
   const completionButton = useCallback((button: HTMLButtonElement | null) => {
     if (button) return () => { focusBadge.current = document.activeElement === button; };
@@ -424,56 +421,35 @@ function LessonProgressAction({ children, run, complete, resume }: {
 
   return (
     <span className={resume ? "action stitch-lesson-resume" : "action"}>
-      <button type="button" ref={resume ? undefined : completionButton}
-        className={resume ? undefined : "primary"} aria-disabled={busy || undefined}
-        aria-busy={busy || undefined}
-        onClick={async () => {
-          if (lock.current) return;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            await run();
-          } catch (err) {
-            setError(errorMessage(err));
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
-        }}
-      >
+      <Action bare keepFocus type="button" ref={resume ? undefined : completionButton} primary={!resume} busyLabel={children} run={run}>
         {children}
-      </button>
-      {error && <span role="alert">{error}</span>}
+      </Action>
     </span>
   );
 }
 
 function AutoAdvanceSwitch() {
   const bootstrap = useBootstrap();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!bootstrap.data) return null;
   const on = !!bootstrap.data.profile.auto_advance;
   return (
     <span className="stitch-auto-advance">
-      <button type="button" id="auto-advance" className="notification-switch" role="switch"
-        aria-checked={on} aria-labelledby="auto-advance-label" aria-disabled={busy || undefined}
-        onClick={async () => {
-          if (busy) return;
-          setBusy(true);
+      {/* O erro fica depois do rótulo, como antes: false libera nova tentativa na hora. */}
+      <Action bare keepFocus type="button" id="auto-advance" className="notification-switch" role="switch"
+        aria-checked={on} aria-labelledby="auto-advance-label" busyLabel={<span aria-hidden="true" />}
+        run={async () => {
           setError("");
           try {
             await rpc("app_profile", { p_data: { auto_advance: !on } });
             await bootstrap.refetch({ throwOnError: true });
           } catch (err) {
             setError(errorMessage(err));
-          } finally {
-            setBusy(false);
+            return false;
           }
         }}>
         <span aria-hidden="true" />
-      </button>
+      </Action>
       <label id="auto-advance-label" htmlFor="auto-advance">Avançar para a próxima aula automaticamente</label>
       {error && <span role="alert">{error}</span>}
     </span>

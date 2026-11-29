@@ -64,7 +64,11 @@ it("consulta somente após um código válido e remove a exportação de um cert
   mockCertificateFetch(fetch);
   mount("/verificar");
   const input = screen.getByRole("textbox", { name: "Código de verificação" });
-  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Verificar certificado" }));
+  const submit = () => {
+    // Passo seguinte depois de 1 s: o guarda de clique duplo ignora outro envio logo após o sucesso.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+    fireEvent.click(screen.getByRole("button", { name: "Verificar certificado" }));
+  };
   fireEvent.change(input, { target: { value: "código inválido" } });
   submit();
   expect(await screen.findByRole("alert")).toHaveTextContent("48 caracteres");

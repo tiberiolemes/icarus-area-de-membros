@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { FormEvent, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, FormEvent, InputHTMLAttributes, ReactNode, Ref } from "react";
 import { Link, UNSAFE_LocationContext, useLocation, useNavigationType } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertCircle, ArrowLeft, Check, Crown, Eye, EyeOff, Inbox, Search as SearchIcon, X } from "lucide-react";
@@ -355,6 +355,35 @@ export function DraftNotice({ draft, onRecover, onDiscard, ready = true }: {
   );
 }
 
+/** Janela do clique duplo: depois de um sucesso, nova ativação nesse intervalo é o segundo clique. */
+export const settleMs = 1000;
+/**
+ * Trava de envio de Form e Action: ignora nova ativação enquanto a anterior grava e por 1 s depois do sucesso,
+ * para o segundo clique de um clique duplo não gravar de novo com resposta rápida. Erro, ou tarefa que devolve
+ * false (falhou e já mostrou o erro), libera na hora. O ref barra até dois cliques no mesmo frame.
+ */
+export function useSingleSubmit() {
+  const until = useRef(0);
+  const [busy, setBusy] = useState(false);
+  return {
+    busy,
+    locked: () => until.current > Date.now(),
+    async run(task: () => Promise<unknown>) {
+      if (until.current > Date.now()) return;
+      until.current = Infinity;
+      setBusy(true);
+      try {
+        until.current = (await task()) === false ? 0 : Date.now() + settleMs;
+      } catch (error) {
+        until.current = 0;
+        throw error;
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+}
+
 export function Form({
   children,
   onSave,
@@ -383,13 +412,13 @@ export function Form({
   draftReady?: boolean;
 }) {
   const formId = useId();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+  const guard = useSingleSubmit(),
+    busy = guard.busy;
+  const [error, setError] = useState(""),
     [saved, setSaved] = useState(false),
     [fields, setFields] = useState<Record<string, string>>({}),
     [dirty, setDirty] = useState(false);
-  const lock = useRef(false),
-    summary = useRef<HTMLDivElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const restoring = useRef(false);
   const savingFields = useRef<SavedDraft["fields"] | null>(null);
@@ -397,9 +426,10 @@ export function Form({
   const canRecoverDraft = draftReady && draftFieldsReady;
   const readFields = useCallback(() => formRef.current ? savingFields.current ?? draftFields(formRef.current) : [], []);
   const localDraft = useDraft(label, draft, readFields, canRecoverDraft);
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (lock.current || disabled || submitDisabled) return;
+    // A trava vem antes da validação: o segundo clique depois do sucesso não acusa o campo que o envio limpou.
+    if (guard.locked() || disabled || submitDisabled) return;
     const form = e.currentTarget;
     setFields({});
     if (!form.checkValidity()) {
@@ -408,24 +438,23 @@ export function Form({
       return;
     }
     if (localDraft.enabled) savingFields.current = draftFields(form);
-    lock.current = true;
-    setBusy(true);
     setError("");
     setSaved(false);
-    try {
-      await onSave(new FormData(form), form);
-      localDraft.discard();
-      setDirty(false);
-      setSaved(true);
-      onDone?.();
-    } catch (err) {
-      setError(errorMessage(err));
-      requestAnimationFrame(() => summary.current?.focus());
-    } finally {
-      savingFields.current = null;
-      lock.current = false;
-      setBusy(false);
-    }
+    void guard.run(async () => {
+      try {
+        await onSave(new FormData(form), form);
+        localDraft.discard();
+        setDirty(false);
+        setSaved(true);
+        onDone?.();
+      } catch (err) {
+        setError(errorMessage(err));
+        requestAnimationFrame(() => summary.current?.focus());
+        return false;
+      } finally {
+        savingFields.current = null;
+      }
+    });
   }
   return (
     <FormErrors.Provider value={fields}>
@@ -618,47 +647,60 @@ export function Modal({
     </Dialog.Root>
   );
 }
+/**
+ * Botão que grava, com a trava de useSingleSubmit. Aceita os atributos do botão do lugar (classe, rótulos, ícone).
+ * `run` que devolve false já mostrou o próprio erro: libera na hora e não repete a mensagem aqui.
+ */
 export function Action({
   children,
   run,
   confirm,
   disabled = false,
   primary = false,
-}: {
+  busyLabel = "Aguarde…",
+  keepFocus = false,
+  bare = false,
+  className,
+  "aria-disabled": ariaDisabled,
+  "aria-busy": ariaBusy,
+  ...button
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "children"> & {
   children: ReactNode;
   run: () => Promise<unknown>;
   confirm?: string;
   disabled?: boolean;
   primary?: boolean;
+  /** Conteúdo enquanto grava; alternâncias e ícones repetem o próprio conteúdo. */
+  busyLabel?: ReactNode;
+  /** Enquanto grava, aria-disabled no lugar de disabled: o foco fica no controle. */
+  keepFocus?: boolean;
+  /** Sem o span.action, para quem já tem o próprio contêiner. */
+  bare?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const lock = useRef(false);
-  return (
-    <span className="action">
+  const [error, setError] = useState("");
+  const guard = useSingleSubmit();
+  const holding = keepFocus && guard.busy;
+  const content = (
+    <>
       <button
-        className={primary ? "primary" : undefined}
-        disabled={busy || disabled}
-        onClick={async () => {
-          if (lock.current || (confirm && !window.confirm(confirm))) return;
-          lock.current = true;
-          setBusy(true);
+        {...button}
+        className={primary ? ["primary", className].filter(Boolean).join(" ") : className}
+        disabled={disabled || (guard.busy && !keepFocus)}
+        aria-disabled={holding || ariaDisabled}
+        aria-busy={ariaBusy ?? (guard.busy || undefined)}
+        onClick={() => {
+          if (guard.locked() || ariaDisabled === true || ariaDisabled === "true" || (confirm && !window.confirm(confirm))) return;
           setError("");
-          try {
-            await run();
-          } catch (err) {
-            setError(errorMessage(err));
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
+          guard.run(run).catch((err) => setError(errorMessage(err)));
         }}
       >
-        {busy ? "Aguarde…" : children}
+        {guard.busy ? busyLabel : children}
       </button>
       {error && <span role="alert">{error}</span>}
-    </span>
+    </>
   );
+  return bare ? content : <span className="action">{content}</span>;
 }
 const scrollPositions = new Map<string, number>();
 export function RouteFocus({ name = "Icarus" }: { name?: string }) {

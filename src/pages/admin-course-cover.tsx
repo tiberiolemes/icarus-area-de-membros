@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { errorMessage, rpc, safeUrl } from "../api";
 import { usePrivateImageQuery } from "../media";
-import { Field, Notice, Unsaved } from "../ui";
+import { Action, Field, Notice, Unsaved } from "../ui";
 
 type Focus = [number, number];
 type CoverCourse = { id: string; cover_url?: unknown; cover_focus?: unknown };
@@ -31,7 +31,6 @@ function CoverFocusEditor({ course, onSaved }: { course: CoverCourse; onSaved: (
     [busy, setBusy] = useState(false),
     [state, setState] = useState(""),
     [error, setError] = useState(""),
-    lock = useRef(false),
     retried = useRef(false),
     value = css(focus),
     dirty = value !== saved;
@@ -40,9 +39,8 @@ function CoverFocusEditor({ course, onSaved }: { course: CoverCourse; onSaved: (
     setState("");
     setError("");
   }
+  // A trava do clique duplo é a da Action; busy só congela os controles do foco enquanto grava.
   async function save() {
-    if (lock.current) return;
-    lock.current = true;
     setBusy(true);
     setState("");
     setError("");
@@ -52,8 +50,8 @@ function CoverFocusEditor({ course, onSaved }: { course: CoverCourse; onSaved: (
       setState("Foco salvo.");
     } catch (err) {
       setError(errorMessage(err));
+      return false;
     } finally {
-      lock.current = false;
       setBusy(false);
     }
   }
@@ -116,9 +114,9 @@ function CoverFocusEditor({ course, onSaved }: { course: CoverCourse; onSaved: (
         <input type="range" min="0" max="100" value={focus[1]} disabled={busy} onChange={(event) => move([focus[0], Number(event.target.value)])} />
       </Field>
       <div className="actions">
-        <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>
+        <Action bare primary type="button" disabled={busy || !dirty} run={save}>
           Salvar foco
-        </button>
+        </Action>
       </div>
       {state && <p role="status">{state}</p>}
       {error && <Notice error>{error}</Notice>}

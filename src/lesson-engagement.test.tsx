@@ -120,6 +120,10 @@ it("confirma o favorito pelo servidor, bloqueia envio duplicado e mantém o esta
   await act(async () => { release(); });
   await waitFor(() => expect(favorite).toHaveAttribute("aria-pressed", "true"));
   await waitFor(() => expect(favorite).toHaveAttribute("aria-busy", "false"));
+  // Logo depois do sucesso, outro clique é o segundo de um clique duplo e não grava.
+  fireEvent.click(favorite);
+  expect(requests.filter(({ name }) => name === "app_lesson_favorite")).toHaveLength(1);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
   failures.add("app_lesson_favorite");
   fireEvent.click(favorite);
   expect(await screen.findByRole("alert")).toHaveTextContent(/permissão/);

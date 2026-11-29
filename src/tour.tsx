@@ -106,6 +106,16 @@ const steps = [
     body: "Filtre por tipo ou situação. Abra um cartão para ler a descrição, consultar o print e salvar a nova situação.",
   },
   {
+    target: "admin-ratings-period",
+    title: "Escolha o período das avaliações",
+    body: "Use um atalho ou selecione Personalizado, escolha as duas datas e clique em Aplicar. O período segue o horário de Brasília.",
+  },
+  {
+    target: "admin-ratings",
+    title: "Filtre as avaliações",
+    body: "Escolha o tipo e o curso para ver a média, o total e a distribuição das estrelas. Administradores ligam Mostrar como depoimento nos comentários de curso.",
+  },
+  {
     target: "notification-bell",
     title: "Veja seus avisos",
     body: "Abra o sino para ver avisos recentes e use Ver todas as notificações para abrir o histórico. Escape fecha o painel e retorna ao sino.",

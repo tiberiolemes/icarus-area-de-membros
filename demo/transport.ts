@@ -64,6 +64,17 @@ function token(profile: Profile) {
 }
 
 const progressOf = (profile: Profile) => state.progress[profile.id] ??= {};
+// Como no servidor: média, depoimentos e painel só de quem hoje é aluno e não está suspenso. Alunos fictícios não têm conta.
+const countsAsMember = (owner: unknown) => {
+  const member = state.profiles.find((profile) => profile.id === owner);
+  return !member || (member.role === "member" && !member.suspended);
+};
+const courseRatings = (courseId: unknown) => (state.ratings ?? [])
+  .filter((row) => row.target === "course" && row.target_id === courseId && countsAsMember(row.owner));
+function courseRating(courseId: unknown) {
+  const rows = courseRatings(courseId);
+  return rows.length < 5 ? null : { average: Math.round(rows.reduce((sum, row) => sum + Number(row.stars), 0) * 10 / rows.length) / 10, count: rows.length };
+}
 function courseDetail(course: Row, profile: Profile) {
   const canAccess = course.access_mode !== "plans" || profile.role === "admin" ||
     (Array.isArray(course.plan_ids) && course.plan_ids.includes(plans[0].id));
@@ -82,13 +93,18 @@ function courseDetail(course: Row, profile: Profile) {
   const done = lessons.filter((lesson) => lesson.completed).length;
   const dto = {
     ...course, can_access: canAccess, cover_url: course.cover_url ?? null, certificate_enabled: !!course.certificate_enabled, required_lessons: lessons.length,
-    total_lessons: lessons.length, completed_lessons: done,
+    completed_required_lessons: done, total_lessons: lessons.length, completed_lessons: done,
     progress_percent: lessons.length ? Math.floor(done * 100 / lessons.length) : 0,
     duration_seconds: lessons.reduce((total, lesson) => total + Number((lesson as Row).duration_seconds ?? 0), 0),
+    rating: courseRating(course.id),
   };
   return { course: dto, modules, lessons };
 }
 const publishedCourses = () => state.records.courses.filter((course) => course.status === "published");
+type CourseTotals = ReturnType<typeof courseDetail>["course"];
+// Como no servidor: conclusão é ter todas as obrigatórias concluídas, e o curso é avaliável aos 30% ou na conclusão.
+const concluded = (course: CourseTotals) => course.required_lessons > 0 && course.completed_required_lessons === course.required_lessons;
+const ratable = (course: CourseTotals) => course.total_lessons > 0 && course.completed_lessons * 10 >= course.total_lessons * 3 || concluded(course);
 const findLesson = (id: unknown, profile: Profile) => {
   for (const record of publishedCourses()) {
     const { course, modules } = courseDetail(record, profile);
@@ -232,6 +248,86 @@ function call(name: string, a: Args, profile: Profile) {
       return { ...current, course_progress_percent: after.course.progress_percent,
         certificate_code: a.p_complete ? earned(profile).find((item) => item.id === after.course.id)?.code : undefined };
     }
+    case "app_rate": {
+      const stars = Number(a.p_stars), comment = a.p_comment == null ? null : str(a.p_comment).trim();
+      if (profile.role !== "member") return fail("Somente alunos avaliam.");
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) return fail("Escolha de 1 a 5 estrelas.");
+      if ((comment?.length ?? 0) > 2000) return fail("Comentário com até 2.000 caracteres.");
+      // Sessões salvas antes das avaliações não têm a lista.
+      const ratings = state.ratings ??= [];
+      const found = ratings.find((row) => row.owner === profile.id && row.target === a.p_target && row.target_id === id);
+      const row = found ?? { id: crypto.randomUUID(), owner: profile.id, target: a.p_target, target_id: id, comment: "", featured: false, created_at: new Date().toISOString() };
+      if (!found) ratings.push(row);
+      // Como no servidor, comentário nulo mantém o atual e mudar o texto tira o depoimento.
+      row.featured = row.featured && (comment ?? row.comment) === row.comment;
+      Object.assign(row, { stars, comment: comment ?? row.comment, updated_at: new Date().toISOString() });
+      // O convite da conclusão usa a marca para não pedir de novo quem já avaliou o curso concluído.
+      if (row.target === "course") row.done = publishedCourses().some((course) => course.id === id && concluded(courseDetail(course, profile).course));
+      return { id: row.id, target: row.target, stars, comment: row.comment, featured: row.featured, first: !found };
+    }
+    case "app_my_rating": {
+      const row = state.ratings?.find((item) => item.owner === profile.id && item.target === a.p_target && item.target_id === id);
+      return row ? { stars: row.stars, comment: row.comment, featured: row.featured, updated_at: row.updated_at } : null;
+    }
+    case "app_admin_ratings": {
+      const day = (iso: unknown) => new Date(str(iso)).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const rows = (state.ratings ?? []).flatMap((row) => {
+        const lesson = row.target === "lesson" ? recordsFor("lessons").find((item) => item.id === row.target_id) : undefined;
+        const courseId = lesson ? recordsFor("modules").find((item) => item.id === lesson.module_id)?.course_id : row.target === "course" ? row.target_id : undefined;
+        const course = recordsFor("courses").find((item) => item.id === courseId);
+        const item = lesson ?? (row.target === "event" ? recordsFor("events").find((event) => event.id === row.target_id) : course);
+        // Período, ordem e data pela última edição, como no servidor.
+        const updated = str(row.updated_at), created = str(row.created_at ?? updated);
+        // Como a cascata do servidor: avaliação de item excluído não aparece; nem a de equipe ou aluno suspenso.
+        if (!item || !countsAsMember(row.owner) || (a.p_target && row.target !== a.p_target) || (a.p_course_id && courseId !== a.p_course_id)
+          || (a.p_from && day(updated) < str(a.p_from)) || (a.p_through && day(updated) > str(a.p_through))) return [];
+        return [{ id: row.id, target: row.target, target_title: str(item.title), course_title: course ? str(course.title) : null,
+          stars: Number(row.stars), comment: str(row.comment), featured: !!row.featured, created_at: created, updated_at: updated,
+          member_name: state.profiles.find((member) => member.id === row.owner)?.full_name ?? str(row.member_name) }];
+      }).sort((left, right) => right.updated_at.localeCompare(left.updated_at));
+      const sum = rows.reduce((total, row) => total + row.stars, 0);
+      return { ...page(rows), summary: { count: rows.length, average: rows.length ? Math.round(sum * 10 / rows.length) / 10 : null,
+        distribution: [1, 2, 3, 4, 5].map((stars) => rows.filter((row) => row.stars === stars).length) } };
+    }
+    case "app_admin_rating_feature": {
+      const row = state.ratings?.find((item) => item.id === a.p_id);
+      if (!row) return fail("Avaliação indisponível.");
+      if (a.p_featured && (row.target !== "course" || !row.comment)) return fail("Só comentários de curso viram depoimento.");
+      if (a.p_featured && a.p_updated_at !== row.updated_at) return fail("O comentário mudou. Confira o texto novo.");
+      row.featured = !!a.p_featured;
+      return { id: row.id, featured: row.featured };
+    }
+    case "app_course_testimonials": {
+      if (!publishedCourses().some((course) => course.id === a.p_course_id)) return fail("Curso indisponível.");
+      return courseRatings(a.p_course_id).filter((row) => row.featured)
+        .sort((left, right) => str(right.updated_at).localeCompare(str(left.updated_at))).slice(0, 6).map((row) => {
+          const parts = str(state.profiles.find((member) => member.id === row.owner)?.full_name ?? row.member_name).trim().split(/\s+/);
+          const name = parts.length > 1 ? `${parts[0]} ${parts.at(-1)!.charAt(0).toLocaleUpperCase("pt-BR")}.` : parts[0];
+          return { stars: Number(row.stars), comment: str(row.comment), name };
+        });
+    }
+    case "app_rating_prompt": {
+      if (profile.role !== "member") return null;
+      // Como no servidor, só cursos (o encontro da demonstração ainda não aconteceu): conclusão antes dos 30%,
+      // sem "Pular" do marco nem da conclusão; a conclusão volta preenchida para quem avaliou antes de terminar.
+      const skips = state.ratingSkips ??= [];
+      for (const kind of ["course_done", "course_30"]) {
+        for (const record of publishedCourses()) {
+          const { course } = courseDetail(record, profile);
+          const rated = state.ratings?.find((row) => row.owner === profile.id && row.target === "course" && row.target_id === course.id);
+          if (!course.can_access || !ratable(course) || concluded(course) !== (kind === "course_done") || skips.includes(`${kind}:${course.id}`)
+            || skips.includes(`course_done:${course.id}`) || (rated && (kind === "course_30" || rated.done))) continue;
+          return { kind, target: "course", id: course.id, title: str(record.title),
+            rating: rated ? { stars: rated.stars, comment: rated.comment, featured: rated.featured, updated_at: rated.updated_at } : null };
+        }
+      }
+      return null;
+    }
+    case "app_rating_prompt_dismiss":
+      if (profile.role !== "member") return fail("Somente alunos avaliam.");
+      if (!["course_30", "course_done", "event"].includes(str(a.p_kind)) || !a.p_id) return fail("Operação não permitida.");
+      (state.ratingSkips ??= []).push(`${a.p_kind}:${a.p_id}`);
+      return null;
     case "app_lesson_engagement": return { saved: !!state.favorites[lessonKey], notes_count: ownedNotes().length, comments_count: comments().length };
     case "app_lesson_favorite": return { saved: state.favorites[lessonKey] = !!a.p_saved };
     case "app_lesson_notes": return page(ownedNotes());
@@ -441,6 +537,7 @@ function call(name: string, a: Args, profile: Profile) {
         folders: scope.folders.filter((folder) => folder !== id).length,
         students: Object.values(state.progress).filter((rows) => scope.lessons.some((lesson) => lesson in rows)).length,
         comments: state.lessonComments.filter((row) => scope.lessons.includes(str(row.lesson_id))).length,
+        ratings: (state.ratings ?? []).filter((row) => row.target === "lesson" && scope.lessons.includes(str(row.target_id))).length,
         linked_materials: recordsFor("materials").filter((row) => scope.materials.includes(row.id) && lessonLinks(row).length).length,
         orphaned_materials: scope.orphans,
       };
@@ -557,7 +654,7 @@ function call(name: string, a: Args, profile: Profile) {
     case "app_ranking": {
       const items = [32, 24, 18].map((points, index) => ({ position: index + 1, points, tied: false, is_self: !admin && index === 1 }));
       return { ...page(items), starts_at: date, ends_at: futureDay, time_zone: "America/Sao_Paulo", prizes: null,
-        rules: { post: 5, reply: 3, like: 1, lesson: 2, certificate: 10 }, podium: items,
+        rules: { post: 5, reply: 3, like: 1, lesson: 8, certificate: 15, rating_lesson: 2, rating_event: 3, rating_course: 10 }, podium: items,
         own: admin ? { status: "excluded" } : { ...items[1], status: "ranked" } };
     }
     case "app_help_feedback": return { ok: true };

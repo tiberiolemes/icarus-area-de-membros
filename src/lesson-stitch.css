@@ -282,6 +282,35 @@
   color: var(--lesson-on-action);
 }
 
+/* Linha própria na contagem: rótulo, estrelas e o retorno do envio. */
+.stitch-auto-advance-rating {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--lesson-muted);
+}
+
+.stitch-auto-advance-rating .star-rating-input { margin-inline: -8px 0; }
+.stitch-auto-advance-rating [role="status"] { display: inline-flex; align-items: center; gap: 6px; }
+.stitch-auto-advance-rating [role="alert"] { color: var(--stitch-error); }
+
+.stitch-lesson-rating {
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+}
+
+.stitch-lesson-rating h2 {
+  margin: 0;
+  color: var(--lesson-text);
+  font: var(--stitch-type-headline-sm-weight) var(--stitch-type-headline-sm-size) / var(--stitch-type-headline-sm-line) var(--stitch-font-family);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+}
+
+.stitch-lesson-rating textarea { min-height: 88px; }
+
 @container lesson (min-width: 768px) {
   .stitch-lesson-context {
     gap: 12px;
@@ -409,6 +438,7 @@
 
 .stitch-lesson-media,
 .stitch-lesson-meta,
+.stitch-lesson-rating,
 .stitch-lesson-deck,
 .stitch-curriculum {
   min-width: 0;
@@ -418,7 +448,7 @@
   box-shadow: var(--lesson-card-shadow);
 }
 
-[data-theme="dark"] :is(.stitch-lesson-media, .stitch-lesson-meta, .stitch-lesson-deck, .stitch-curriculum) {
+[data-theme="dark"] :is(.stitch-lesson-media, .stitch-lesson-meta, .stitch-lesson-rating, .stitch-lesson-deck, .stitch-curriculum) {
   border: 0;
 }
 

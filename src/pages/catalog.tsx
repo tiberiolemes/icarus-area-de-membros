@@ -1,13 +1,15 @@
 import { useId } from "react";
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CirclePlay, Clock, Layers2, Lock, Play } from "lucide-react";
-import { rpc } from "../api";
+import { CirclePlay, Clock, Layers2, Lock, Play, Star } from "lucide-react";
+import { rpc, useRpc } from "../api";
 import type { Course, Module, Page } from "../api";
 import { courseLessonPath } from "../course-paths";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { PrivateImage } from "../media";
 import { RichContent } from "../rich";
+import { Stars } from "../rating";
 import { CatalogLaunches } from "./catalog-launches";
 import { Empty, Pager, Progress, QueryState, Search } from "../ui";
 import "../catalog.css";
@@ -25,6 +27,35 @@ function duration(seconds: number) {
   return hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}` : `${minutes} min`;
 }
 
+const averageFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// O servidor só manda a média com 5 avaliações ou mais.
+function RatingSummary({ rating }: { rating: Course["rating"] }) {
+  if (!rating) return null;
+  const average = averageFormat.format(rating.average);
+  const count = `${rating.count.toLocaleString("pt-BR")} avaliações`;
+  return <p className="catalog-rating">
+    <span aria-hidden="true"><Star size={16} fill="currentColor" />{average} · {count}</span>
+    <span className="sr-only">Nota {average} de 5, {count}</span>
+  </p>;
+}
+
+type Testimonial = { stars: number; comment: string; name: string };
+export function CourseTestimonials({ courseId }: { courseId: string }) {
+  const titleId = useId();
+  const items = useRpc<Testimonial[]>("app_course_testimonials", { p_course_id: courseId }).data;
+  // Seção complementar: sem depoimento, ou se a consulta falhar, a página do curso segue sem ela.
+  if (!items?.length) return null;
+  return <section className="catalog-testimonials" aria-labelledby={titleId}>
+    <h2 id={titleId}>O que dizem os alunos</h2>
+    <ul>{items.map((item, index) => <li key={index}><figure>
+      <Stars value={item.stars} label={`Nota ${item.stars} de 5`} />
+      <blockquote>{item.comment}</blockquote>
+      {item.name && <figcaption>{item.name}</figcaption>}
+    </figure></li>)}</ul>
+  </section>;
+}
+
 function CourseCover({ course, hasCover, featured = false }: { course: Pick<Course, "id" | "title" | "total_lessons">; hasCover: boolean; featured?: boolean }) {
   return hasCover ? (
     <div className="catalog-cover-media">
@@ -39,7 +70,8 @@ function CourseCover({ course, hasCover, featured = false }: { course: Pick<Cour
   );
 }
 
-export function CourseFeature({ course, modules }: {course: Course; modules: Module[]}) {
+/** `children` entra abaixo do botão principal, como a avaliação do curso. */
+export function CourseFeature({ course, modules, children }: {course: Course; modules: Module[]; children?: ReactNode}) {
   const titleId = useId();
   const lessons = modules.flatMap((module) => module.sections.flatMap((section) =>
     section.lessons.filter((lesson) => lesson.can_access).map((lesson) => ({ lesson, moduleSlug: module.slug })),
@@ -58,6 +90,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
       <div className="catalog-feature-copy">
         <h1 id={titleId} tabIndex={-1}>{course.title}</h1>
         {!course.can_access && <div className="catalog-tags"><span className="catalog-tag">Acesso restrito</span></div>}
+        <RatingSummary rating={course.rating} />
         <RichContent content={course.description} />
         <ul className="catalog-feature-meta">
           <li><Layers2 size={16} aria-hidden="true" />{modules.length} {modules.length === 1 ? "módulo" : "módulos"}</li>
@@ -73,6 +106,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
             <Play size={18} aria-hidden="true" /> {started ? "Continuar" : "Começar"}
           </Link>
         )}
+        {children}
       </div>
       <div className="catalog-feature-visual"><CourseCover course={course} hasCover={Boolean(course.cover_url)} featured /></div>
     </section>
@@ -81,7 +115,7 @@ export function CourseFeature({ course, modules }: {course: Course; modules: Mod
 
 type CatalogFilter = 'all' | 'ongoing' | 'completed' | 'restricted';
 type ShowcaseCourse = Pick<Course, 'id' | 'slug' | 'title' | 'description' | 'total_lessons'
-  | 'duration_seconds' | 'can_access' | 'progress_percent' | 'completed_lessons'> & {
+  | 'duration_seconds' | 'can_access' | 'progress_percent' | 'completed_lessons' | 'rating'> & {
   has_cover: boolean;
   module_count: number;
   state: Exclude<CatalogFilter, 'all'> | 'available';
@@ -130,6 +164,7 @@ function ShowcaseCard({ course }: { course: ShowcaseCourse }) {
     <div className="showcase-card-copy">
       <p className="catalog-meta">{course.module_count} {course.module_count === 1 ? 'módulo' : 'módulos'} · {lessonCount(course.total_lessons)}{course.duration_seconds > 0 && ` · ${duration(course.duration_seconds)}`}</p>
       <h3><Link to={outlinePath(course)}>{course.title}</Link></h3>
+      <RatingSummary rating={course.rating} />
       {description && <p className="catalog-description">{description}</p>}
       {target && ongoing && <p className="showcase-next"><CirclePlay size={16} />{target.title}</p>}
       {course.can_access && <Progress value={course.progress_percent} done={course.completed_lessons} total={course.total_lessons} />}

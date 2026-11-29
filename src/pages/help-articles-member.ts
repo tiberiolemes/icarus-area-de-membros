@@ -241,6 +241,8 @@ export const memberArticles: HelpArticle[] = [
         list: [
           "**Retomar aula**, no bloco do topo, volta direto à aula em que você parou. O bloco só aparece para quem já começou algum curso.",
           "**Ver ementa** abre a página do curso, com a lista de módulos e aulas.",
+          "Quando o curso tem 5 avaliações de alunos ou mais, o cartão e a página do curso mostram a nota média, de 1 a 5 estrelas, e quantas avaliações ele recebeu, como em 4,8 · 23 avaliações.",
+          "Na página do curso, a seção **O que dizem os alunos** reúne até seis comentários que a equipe escolheu, com o primeiro nome e a inicial do sobrenome de quem escreveu.",
           "Os cursos que o seu plano não inclui aparecem com cadeado e o selo **Acesso restrito**.",
           "A caixa de seleção ao lado da busca muda a ordem dos cartões. As opções são **Mais recentes**, **Maior progresso**, **Ordem alfabética** e **Carga horária**.",
         ],
@@ -279,6 +281,22 @@ export const memberArticles: HelpArticle[] = [
           "Clique em **Consultar acesso** no cartão, ou abra o conteúdo bloqueado.",
           "Clique em **Ver planos disponíveis** para conhecer as opções de assinatura.",
         ],
+      },
+      {
+        title: "Avaliar o curso",
+        intro: "A partir de 30% das aulas concluídas, ou quando você conclui todas as aulas obrigatórias, a página do curso mostra o botão **Avaliar curso**. Depois da primeira avaliação, ele vira **Editar avaliação** e abre com a sua nota e o seu comentário.",
+        steps: [
+          "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
+          "Se quiser, escreva um comentário de até 2.000 caracteres.",
+          "Clique em **Enviar avaliação**. Para mudar depois, use **Editar avaliação**.",
+        ],
+        list: [
+          "Ao passar de 30% das aulas e ao concluir todas as aulas obrigatórias do curso, aparece um convite para avaliar. Ele nunca abre no meio da aula. Aparece na tela seguinte, como **Cursos** ou a página do curso.",
+          "Na conclusão, quem já avaliou recebe o convite com a avaliação anterior, para atualizar.",
+          "**Pular** fecha o convite e ele não volta naquela etapa. Fechar pelo X deixa o convite para a próxima visita.",
+          "Cada visita mostra no máximo um convite de avaliação.",
+        ],
+        note: "O comentário do curso pode aparecer como depoimento na página do curso, com o seu primeiro nome e a inicial do sobrenome, quando a equipe escolhe. A primeira avaliação de cada curso vale pontos no [ranking](/ajuda/ranking).",
       },
       {
         title: "Ser avisado de um lançamento",
@@ -321,6 +339,16 @@ export const memberArticles: HelpArticle[] = [
           "Com ele desligado, o fim do vídeo não marca nada. A conclusão continua sendo pelo botão.",
         ],
         warn: "Com o interruptor ligado, chegar ao fim do vídeo conta como conclusão, e a conclusão não pode ser desfeita.",
+      },
+      {
+        title: "Avaliar a aula",
+        intro: "Depois que a aula está concluída, o bloco **Avalie esta aula** aparece abaixo do título. Quando você já avaliou, ele vem com a sua nota e o seu comentário.",
+        steps: [
+          "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
+          "Se quiser, escreva um comentário de até 2.000 caracteres. Só a equipe lê o comentário da aula.",
+          "Clique em **Enviar avaliação**. Para mudar depois, ajuste e envie de novo.",
+        ],
+        note: "Na contagem **Próxima aula em 5 segundos**, as estrelas aparecem também e gravam só a nota, sem parar a contagem. O comentário fica para quando você voltar à aula. A primeira avaliação de cada aula vale pontos no [ranking](/ajuda/ranking).",
       },
       {
         title: "Pular para um capítulo",
@@ -587,8 +615,11 @@ export const memberArticles: HelpArticle[] = [
           "Ter uma publicação aprovada na comunidade.",
           "Ter uma resposta aprovada.",
           "Receber um voto em uma publicação sua. O voto vem do botão **Votar** da comunidade e aparece nas regras como **Curtida recebida em post**.",
+          "Avaliar uma aula concluída. Aparece nas regras como **Avaliar uma aula** e vale 2 pontos.",
+          "Avaliar um encontro ao vivo. Aparece nas regras como **Avaliar um encontro** e vale 3 pontos.",
+          "Avaliar um curso. Aparece nas regras como **Avaliar um curso** e vale 10 pontos.",
         ],
-        note: "Os pontos de comunidade só existem quando a Comunidade está ativa na plataforma.",
+        note: "Cada avaliação pontua uma vez só, qualquer que seja a nota, e mudar a avaliação depois não soma pontos de novo. Os pontos de comunidade só existem quando a Comunidade está ativa na plataforma, e os de encontro, quando os Encontros ao vivo estão ativos.",
       },
       {
         title: "Mudar o período",
@@ -655,6 +686,16 @@ export const memberArticles: HelpArticle[] = [
           "Clique em **Gravações anteriores**.",
           "Escolha o encontro e clique em **Assistir gravação**.",
         ],
+      },
+      {
+        title: "Avaliar o encontro",
+        intro: "Depois que o encontro termina, quem confirmou presença ou clicou em **Entrar na sala** recebe um convite para avaliar. Ele aparece a cada visita à área de membros, fora da aula, por até 7 dias, até você avaliar ou pular.",
+        steps: [
+          "Escolha de 1 a 5 estrelas.",
+          "Se quiser, escreva um comentário. Só a equipe lê o comentário do encontro.",
+          "Clique em **Enviar avaliação**.",
+        ],
+        note: "**Pular** encerra o convite daquele encontro. Fechar pelo X deixa o convite para a próxima visita. A primeira avaliação de cada encontro vale pontos no [ranking](/ajuda/ranking).",
       },
     ],
     trouble: [

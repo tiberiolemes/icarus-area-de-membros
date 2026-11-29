@@ -13,7 +13,7 @@ const port = Number(process.env.STITCH_APP_PORT || 8279);
 assert(Number.isInteger(port) && port >= 1024 && port <= 65535);
 const origin = "http://127.0.0.1:" + port;
 const clock = "2026-11-24T12:01:00.000Z";
-const rules = { post: 5, reply: 3, like: 1, lesson: 8, certificate: 15 };
+const rules = { post: 5, reply: 3, like: 1, lesson: 8, certificate: 15, rating_lesson: 2, rating_event: 3, rating_course: 10 };
 const fixturePath = "/tests/fixtures/ranking.html";
 const podium = [
   { position: 1, points: 37, is_self: false, tied: false },

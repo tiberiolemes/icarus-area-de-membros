@@ -252,7 +252,7 @@ it.each([
 it.each([
   ["support", "/admin/suporte", "Suporte", ["/admin/suporte"]],
   ["moderator", "/admin/comunidade", "Moderador", ["/admin/comunidade", "/admin/comentarios-aula"]],
-  ["instructor", "/admin/cursos", "Instrutor", ["/admin/cursos", "/admin/materiais"]],
+  ["instructor", "/admin/cursos", "Instrutor", ["/admin/cursos", "/admin/materiais", "/admin/avaliacoes"]],
 ] as const)("mantém o menu e a identidade administrativos para %s", (role, path, label, destinations) => {
   profile.role = role;
   mount(path);

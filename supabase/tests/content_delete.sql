@@ -40,10 +40,11 @@ $$;
 create function pg_temp.paths(result jsonb) returns text[] language sql immutable as $$
  select array(select x from jsonb_array_elements_text(result->'paths') x order by x)
 $$;
+-- ratings é a contagem de avaliações das aulas apagadas (2.14.0); este arquivo não grava avaliações.
 create function pg_temp.preview(sections integer, lessons integer, materials integer, folders integer, students integer,
- comments integer, linked integer, orphaned integer) returns jsonb language sql immutable as $$
+ comments integer, linked integer, orphaned integer, ratings integer default 0) returns jsonb language sql immutable as $$
  select jsonb_build_object('sections',sections,'lessons',lessons,'materials',materials,'folders',folders,'students',students,
-  'comments',comments,'linked_materials',linked,'orphaned_materials',orphaned)
+  'comments',comments,'ratings',ratings,'linked_materials',linked,'orphaned_materials',orphaned)
 $$;
 
 -- 1 admin, 2 instrutor, 3 moderador, 4 e 5 alunos.

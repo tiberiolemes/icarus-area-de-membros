@@ -1,0 +1,154 @@
+/* Convite de avaliação no desenho da referência: cabeçalho escuro centralizado com a marca e o item, nos dois temas,
+   pergunta à esquerda, estrelas e legenda ao centro, Enviar avaliação na largura toda e Pular como link abaixo. */
+.dialog.rating-invite {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100% - 32px));
+  padding: 0;
+  font-family: var(--stitch-font-family);
+  --rating-invite-inline: var(--stitch-space-lg);
+}
+
+.rating-invite > :not(.rating-invite-head, .close) {
+  margin-inline: var(--rating-invite-inline);
+}
+
+/* O título e a descrição do Modal vêm antes no DOM; o cabeçalho aparece em cima, como na referência.
+   A folga lateral simétrica de 56 px deixa o X fora do texto centralizado. */
+.rating-invite-head {
+  order: -1;
+  display: grid;
+  justify-items: center;
+  gap: var(--stitch-space-sm);
+  margin-bottom: var(--stitch-space-lg);
+  padding: var(--stitch-space-lg) 56px;
+  background: var(--stitch-surface-inverse);
+  color: var(--stitch-text-inverse);
+  text-align: center;
+  --brand-logo-height: 28px;
+  --brand-logo-width: 140px;
+  --brand-logo-compact: 32px;
+}
+
+/* A logo padrão é preta; as enviadas pela instalação já trazem a versão do tema escuro. */
+.rating-invite-head img {
+  display: block;
+  width: 100px;
+  height: auto;
+  filter: invert(1);
+}
+
+.rating-invite-head p {
+  margin: 0;
+  font-size: var(--stitch-type-headline-sm-size);
+  line-height: var(--stitch-type-headline-sm-line);
+  font-weight: var(--stitch-type-headline-sm-weight);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+  overflow-wrap: anywhere;
+}
+
+.rating-invite > h2 {
+  margin-bottom: var(--stitch-space-xs);
+  padding-right: 0;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-md-size);
+  line-height: var(--stitch-type-headline-md-line);
+  letter-spacing: var(--stitch-type-headline-md-tracking);
+}
+
+.rating-invite > h2 + p {
+  margin-bottom: var(--stitch-space-md);
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+}
+
+/* O .form global afasta 24 px em cima e embaixo; aqui a descrição e as ações já dão o espaço. */
+.rating-invite > .rating-form {
+  margin-block: 0;
+}
+
+.rating-invite .star-rating-input {
+  justify-content: center;
+  margin-inline: 0;
+}
+
+.rating-invite .star-rating-hint {
+  text-align: center;
+}
+
+/* Enviar avaliação na largura toda e Pular centralizado abaixo, presos ao pé do diálogo se o conteúdo rolar. */
+.rating-invite .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--stitch-space-xs);
+  padding-bottom: var(--stitch-space-md);
+  background: var(--ic-surface);
+}
+
+.rating-invite .form-actions > .primary {
+  width: 100%;
+}
+
+.rating-invite .form-actions > button:not(.primary) {
+  align-self: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-secondary);
+  font-weight: 500;
+}
+
+.rating-invite .form-actions > button:not(.primary):hover {
+  color: var(--stitch-text-heading);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* O X do Modal fica sobre o cabeçalho escuro. */
+.rating-invite > .close {
+  top: 12px;
+  right: 12px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-inverse);
+}
+
+.rating-invite > .close:hover {
+  border-color: var(--stitch-text-inverse-muted);
+  background: transparent;
+  color: var(--stitch-text-inverse);
+}
+
+.rating-invite > .close:focus-visible {
+  outline-color: var(--stitch-text-inverse);
+}
+
+/* No celular, espaços menores para a pergunta, o comentário e as duas ações caberem a 360 × 760. */
+@media (max-width: 480px) {
+  .dialog.rating-invite {
+    --rating-invite-inline: 20px;
+  }
+
+  .rating-invite-head {
+    gap: var(--stitch-space-xs);
+    margin-bottom: var(--stitch-space-md);
+    padding-block: var(--stitch-space-md);
+  }
+
+  .rating-invite > h2 {
+    font-size: var(--stitch-type-headline-sm-size);
+    line-height: var(--stitch-type-headline-sm-line);
+    letter-spacing: var(--stitch-type-headline-sm-tracking);
+  }
+
+  .rating-invite > h2 + p {
+    margin-bottom: var(--stitch-space-sm);
+  }
+
+  .rating-invite .rating-form > fieldset {
+    gap: 12px;
+  }
+}

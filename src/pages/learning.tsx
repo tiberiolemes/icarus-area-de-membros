@@ -35,6 +35,7 @@ import {
   Back,
   Empty,
   Heading,
+  Modal,
   Notice,
   Progress,
   QueryState,
@@ -43,11 +44,13 @@ import { BunnyPlayer } from "../bunny";
 import { watchYouTubeEnded } from "../youtube-ended";
 import { LessonVideoControls } from "../lesson-video-controls";
 import { usePrivateImageQuery } from "../media";
-import { CourseFeature, curriculumPercent } from "./catalog";
+import { CourseFeature, CourseTestimonials, curriculumPercent } from "./catalog";
 import { CatalogLaunches } from "./catalog-launches";
 import { LessonComments, LessonEngagementActions, LessonEngagementTab, LessonNotes, useLessonEngagement } from "./lesson-engagement";
 import { LessonCta, LessonDescription, useLessonPresentation } from "./lesson-presentation";
 import { notificationListKey, reconcileNotificationQueries } from "./notifications";
+import { RatingForm, Stars } from "../rating";
+import type { Rating } from "../rating";
 import "../lesson-stitch.css";
 
 export { Catalog } from "./catalog";
@@ -89,8 +92,25 @@ export function Curriculum({course, modules, preferredModule, modulePage}: Cours
     })}
   </div>;
 }
+// Mesma regra de app_rate, com os totais da página: 30% das aulas do curso ou a conclusão, com todas as obrigatórias.
+const courseRatable = (course: Course) => course.total_lessons > 0 && course.completed_lessons * 10 >= course.total_lessons * 3
+  || course.required_lessons > 0 && course.completed_required_lessons === course.required_lessons;
+function CourseRating({ course }: { course: Course }) {
+  const queryClient = useQueryClient();
+  const args = { p_target: "course", p_id: course.id };
+  const mine = useRpc<{ stars: number; comment: string } | null>("app_my_rating", args);
+  if (mine.data === undefined) return null;
+  const label = mine.data ? "Editar avaliação" : "Avaliar curso";
+  // Título fixo: o botão muda para Editar avaliação ao salvar, e o diálogo aberto não troca de nome.
+  return <Modal title="Avaliação do curso" description={course.title}
+    trigger={<button type="button" className="catalog-feature-rate"><Star size={18} aria-hidden="true" /> {label}</button>}>
+    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice
+      onSaved={(saved) => queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment })} />
+  </Modal>;
+}
 export function CoursePage() {
   const [params] = useSearchParams();
+  const role = useBootstrap().data?.profile.role;
   const { curso, modulo } = useParams(),
     query = useRpc<CourseDetail>("app_course", { p_slug: curso }),
     data = query.data,
@@ -123,7 +143,9 @@ export function CoursePage() {
                     {Math.ceil(moduleStats.duration_seconds / 60)} minutos
                   </Heading>
                 ) : (
-                  <CourseFeature course={data.course} modules={data.modules} />
+                  <CourseFeature course={data.course} modules={data.modules}>
+                    {role === "member" && data.course.can_access && courseRatable(data.course) && <CourseRating course={data.course} />}
+                  </CourseFeature>
                 )}
                 {!data.course.can_access && <AccessRequired />}
                 {modulo && (
@@ -142,6 +164,7 @@ export function CoursePage() {
                     </Empty>
                   )}
                 </div>
+                {!modulo && <CourseTestimonials courseId={data.course.id} />}
                 {!modulo && data.course.can_access && <CatalogLaunches courseSlug={data.course.slug} />}
               </>
             )}
@@ -553,6 +576,12 @@ export function LessonPage() {
   const bootstrap = useBootstrap();
   const authorName = bootstrap.data?.profile.full_name;
   const autoAdvance = !!bootstrap.data?.profile.auto_advance;
+  // Só aluno avalia, e só a aula concluída: a equipe que visualiza a aula não vê as estrelas, que o servidor recusaria.
+  const rateable = !!data?.completed && bootstrap.data?.profile.role === "member";
+  const ratingArgs = { p_target: "lesson", p_id: lessonId };
+  const myRating = useRpc<{ stars: number; comment: string } | null>("app_my_rating", ratingArgs, rateable && !!lessonId);
+  const [countdownRating, setCountdownRating] = useState<{ stars?: number; saved?: boolean; error?: string }>();
+  const ratingQueue = useRef<Promise<unknown>>(Promise.resolve());
   shownLesson.current = found?.id;
   useEffect(() => {
     position.current = data?.position_seconds ?? 0;
@@ -568,6 +597,7 @@ export function LessonPage() {
     setPlaybackChapter(undefined);
     setAdvance(null);
     setFinishError("");
+    setCountdownRating(undefined);
   }, [found?.id]);
   useEffect(() => {
     if (!advance || advance.lessonId !== found?.id) return;
@@ -658,6 +688,21 @@ export function LessonPage() {
       .finally(() => { finishing.current = false; });
   };
   mediaEnded.current = onMediaEnded;
+  // Na contagem, só a nota: comentário nulo mantém o que o aluno já escreveu, e a contagem segue.
+  const rateInCountdown = (stars: number) => {
+    const id = lessonId;
+    setCountdownRating({ stars });
+    // Em fila, para cliques seguidos gravarem na ordem em que foram feitos.
+    ratingQueue.current = ratingQueue.current
+      .then(() => rpc<Rating>("app_rate", { ...ratingArgs, p_stars: stars, p_comment: null }))
+      .then((saved) => {
+        queryClient.setQueryData(["app_my_rating", ratingArgs], { stars: saved.stars, comment: saved.comment });
+        if (shownLesson.current === id) setCountdownRating((current) => current?.stars === stars ? { stars, saved: true } : current);
+      }, (error) => {
+        // Como no sucesso: só a resposta do último clique muda a tela, e nada muda depois que a aula ficou para trás.
+        if (shownLesson.current === id) setCountdownRating((current) => current?.stars === stars ? { error: errorMessage(error) } : current);
+      });
+  };
   const moduleLessons = module?.sections.flatMap((s) => s.lessons) ?? [];
   const moduleDone = moduleLessons.filter((lesson) => lesson.completed).length;
   const moduleProgress = moduleLessons.length
@@ -872,6 +917,12 @@ export function LessonPage() {
                         <p aria-live="polite">Próxima aula em {advance.left} {advance.left === 1 ? "segundo" : "segundos"}</p>
                         <button type="button" className="primary" onClick={() => navigate(advance.path)}>Ir agora</button>
                         <button type="button" onClick={() => setAdvance(null)}>Cancelar</button>
+                        {rateable && <div className="stitch-auto-advance-rating">
+                          <span aria-hidden="true">Avalie esta aula</span>
+                          <Stars value={countdownRating?.stars ?? myRating.data?.stars ?? 0} onChange={rateInCountdown} label="Avalie esta aula" />
+                          {countdownRating?.saved && <span role="status"><Check size={16} aria-hidden="true" /> Avaliação enviada.</span>}
+                          {countdownRating?.error && <span role="alert">{countdownRating.error}</span>}
+                        </div>}
                       </div>
                     )}
                     {data.can_access && media.data?.provider === "local-demo" && (
@@ -939,6 +990,16 @@ export function LessonPage() {
                         {progressFeedback && <Notice>{progressFeedback}</Notice>}
                         {finishError && (
                           <Notice error>A aula não foi marcada como concluída. {finishError} Use Marcar como concluída para tentar de novo.</Notice>
+                        )}
+                        {/* Durante a contagem, só as estrelas dela; o comentário fica para quando o aluno voltar à aula. */}
+                        {rateable && lessonId && advance?.lessonId !== found.id && (
+                          <section className="stitch-lesson-rating" aria-labelledby="lesson-rating-title">
+                            <h2 id="lesson-rating-title">Avalie esta aula</h2>
+                            <QueryState query={myRating}>
+                              <RatingForm key={lessonId} target="lesson" id={lessonId} initial={myRating.data}
+                                onSaved={(saved) => queryClient.setQueryData(["app_my_rating", ratingArgs], { stars: saved.stars, comment: saved.comment })} />
+                            </QueryState>
+                          </section>
                         )}
                         <div className="stitch-lesson-deck">
                           <div

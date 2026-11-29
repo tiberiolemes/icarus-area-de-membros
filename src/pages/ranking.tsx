@@ -1,18 +1,22 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, BookOpenCheck, Crown, Heart, MessageSquare, Reply, Timer, Trophy, UserRound } from "lucide-react";
+import { Award, BookOpenCheck, Crown, Heart, MessageSquare, Reply, Star, Timer, Trophy, UserRound } from "lucide-react";
 import { rpc } from "../api";
 import { Empty, Heading, Loading, Notice, Pager } from "../ui";
 import { periodArgs, ReportPeriodPicker, type ReportPeriod } from "../report-period";
 import { useModules, type ModuleKey } from "../modules";
 import "./ranking.css";
 
-const actions: Record<"post" | "reply" | "like" | "lesson" | "certificate", { label: string; Icon: typeof Award; module?: ModuleKey }> = {
+const actions: Record<"post" | "reply" | "like" | "lesson" | "certificate" | "rating_lesson" | "rating_event" | "rating_course",
+  { label: string; Icon: typeof Award; module?: ModuleKey }> = {
   post: { label: "Post aprovado", Icon: MessageSquare, module: "community" },
   reply: { label: "Resposta aprovada", Icon: Reply, module: "community" },
   like: { label: "Curtida recebida em post", Icon: Heart, module: "community" },
   lesson: { label: "Aula concluída", Icon: BookOpenCheck },
   certificate: { label: "Certificado emitido", Icon: Award },
+  rating_lesson: { label: "Avaliar uma aula", Icon: Star },
+  rating_event: { label: "Avaliar um encontro", Icon: Star, module: "live_events" },
+  rating_course: { label: "Avaliar um curso", Icon: Star },
 };
 type Placement = { position: number; points: number; tied: boolean };
 type Entry = Placement & { is_self: boolean };

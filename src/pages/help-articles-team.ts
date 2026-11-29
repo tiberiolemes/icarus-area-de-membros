@@ -29,7 +29,7 @@ export const teamArticles: HelpArticle[] = [
         title: "O que há em cada grupo do menu",
         list: [
           "**Visão geral** traz o **Dashboard** e o **Analytics**.",
-          "**Conteúdo** reúne **Cursos e aulas** e **Materiais**.",
+          "**Conteúdo** reúne **Cursos e aulas**, **Materiais** e **Avaliações**.",
           "**Alunos e vendas** tem **Membros**, **Planos** e **Pedidos**.",
           "**Engajamento** concentra **Encontros ao vivo**, **Podcasts**, **Comunidade** e **Comentários de aula**.",
           "**Operações** traz **Suporte** e **Feedbacks dos alunos**.",
@@ -97,7 +97,7 @@ export const teamArticles: HelpArticle[] = [
         title: "Os papéis",
         list: [
           "**Administrador** cuida de tudo, inclusive configurações, equipe, vendas e auditoria.",
-          "**Instrutor** cria e publica cursos, aulas e materiais.",
+          "**Instrutor** cria e publica cursos, aulas e materiais e acompanha as avaliações dos alunos.",
           "**Moderador** aprova publicações, respostas e comentários de aula e trata denúncias.",
           "**Suporte** responde aos chamados dos alunos.",
           "**Membro** é o aluno, sem acesso ao painel.",
@@ -559,7 +559,7 @@ export const teamArticles: HelpArticle[] = [
         steps: [
           "Abra o item no editor.",
           "No fim do editor, na caixa **Zona de perigo**, clique em **Excluir para sempre**.",
-          "Leia o resumo do que será apagado, como aulas, o progresso dos alunos e comentários.",
+          "Leia o resumo do que será apagado, como aulas, o progresso dos alunos, comentários e avaliações.",
           "Clique em **Excluir para sempre** de novo para confirmar. Não é preciso digitar a senha.",
           "O editor fecha, o item sai da lista e aparece a mensagem **Excluído**.",
         ],
@@ -567,7 +567,7 @@ export const teamArticles: HelpArticle[] = [
       {
         title: "O que se perde e o que fica",
         list: [
-          "A aula leva junto o progresso, os favoritos, as anotações e os comentários dos alunos, a apresentação, o checklist e os pontos de ranking que vieram dela.",
+          "A aula leva junto o progresso, os favoritos, as anotações, os comentários e as avaliações dos alunos, a apresentação, o checklist e os pontos de ranking que vieram dela, inclusive os das avaliações.",
           "A seção leva as aulas dela, com tudo o que cada aula leva.",
           "O módulo leva as seções e as aulas dele e o anúncio de lançamento ligado a ele.",
           "O material leva o arquivo e o vínculo com as aulas. A pasta leva as subpastas e os materiais dentro delas.",
@@ -686,6 +686,51 @@ export const teamArticles: HelpArticle[] = [
       ["Aparece o aviso de prazo do upload expirado", "O envio passou de 15 minutos, e o arquivo não foi associado ao material. Reduza o arquivo e envie de novo."],
     ],
     related: ["criar-curso", "arquivar-conteudo"],
+  },
+  {
+    slug: "avaliacoes",
+    category: "conteudo",
+    title: "Acompanhar as avaliações dos alunos",
+    summary: "Os alunos dão de 1 a 5 estrelas a cursos, aulas e encontros, com um comentário opcional. O painel reúne as notas e deixa o administrador escolher depoimentos.",
+    sections: [
+      {
+        title: "Abrir o painel de avaliações",
+        intro: "Administradores e instrutores veem esta tela. Só as avaliações de alunos entram, porque a equipe não avalia, e as de um aluno suspenso saem enquanto durar a suspensão.",
+        steps: [
+          "No painel, clique em **Avaliações**, no grupo **Conteúdo** do menu.",
+          "Em **Tipo**, escolha **Cursos**, **Aulas** ou **Encontros**, ou deixe **Todos os tipos**.",
+          "Em **Curso**, escolha um curso para ver as notas dele e das aulas dele. Encontros não pertencem a um curso, por isso o campo fica bloqueado quando o tipo é **Encontros**.",
+          "Clique no botão de período, que começa em **Todo o período**, e escolha um atalho. Para um intervalo próprio, escolha **Personalizado**, informe as datas e clique em **Aplicar**.",
+        ],
+        note: "O período segue o horário de Brasília e usa a data da última edição da avaliação. Quando o aluno muda a nota ou o comentário, a avaliação passa a contar na data nova, e é essa data que aparece nela.",
+      },
+      {
+        title: "Ler os números",
+        list: [
+          "**Média** mostra a nota média dos filtros escolhidos, com uma casa decimal. Sem avaliações, aparece **Sem nota**.",
+          "**Avaliações** conta quantas notas entraram na conta.",
+          "**Distribuição** mostra quantas avaliações tiveram cada número de estrelas.",
+          "Em **Notas e comentários**, cada avaliação traz o nome do aluno, a data, o item avaliado, as estrelas e o comentário, quando houver.",
+        ],
+      },
+      {
+        title: "Escolher depoimentos para a página do curso",
+        intro: "Só administradores escolhem depoimentos, e só entre comentários de curso. No formulário de avaliação do curso, o aluno lê que o comentário pode aparecer como depoimento, com o primeiro nome e a inicial do sobrenome.",
+        steps: [
+          "Em **Tipo**, escolha **Cursos**.",
+          "Na avaliação escolhida, ligue **Mostrar como depoimento**.",
+          "Para tirar o depoimento do ar, desligue o mesmo interruptor.",
+        ],
+        note: "A página do curso mostra até seis depoimentos. Instrutores veem o selo **Depoimento na página do curso** nas avaliações marcadas.",
+        warn: "Se o aluno mudar o comentário, o depoimento sai do ar até um administrador ligar de novo. Cada marcação e cada retirada ficam na auditoria.",
+      },
+    ],
+    trouble: [
+      ["O interruptor não aparece numa avaliação", "Ele só aparece para administradores, em avaliações de curso com comentário. Avaliação só com estrelas, de aula ou de encontro não vira depoimento."],
+      ["Aparece O comentário mudou. Confira o texto novo.", "O aluno editou a avaliação depois que você abriu a tela, e nada foi publicado. A lista já mostra o texto novo. Leia e ligue **Mostrar como depoimento** de novo se quiser publicá-lo."],
+      ["A conta da equipe não consegue avaliar", "Só alunos avaliam. Assim a média mostra a opinião de quem estuda."],
+    ],
+    related: ["criar-curso", "administracao-encontros", "privacidade-e-auditoria"],
   },
   {
     slug: "administracao-podcasts",

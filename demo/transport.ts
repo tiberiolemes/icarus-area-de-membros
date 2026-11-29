@@ -537,6 +537,7 @@ function call(name: string, a: Args, profile: Profile) {
         folders: scope.folders.filter((folder) => folder !== id).length,
         students: Object.values(state.progress).filter((rows) => scope.lessons.some((lesson) => lesson in rows)).length,
         comments: state.lessonComments.filter((row) => scope.lessons.includes(str(row.lesson_id))).length,
+        ratings: (state.ratings ?? []).filter((row) => row.target === "lesson" && scope.lessons.includes(str(row.target_id))).length,
         linked_materials: recordsFor("materials").filter((row) => scope.materials.includes(row.id) && lessonLinks(row).length).length,
         orphaned_materials: scope.orphans,
       };

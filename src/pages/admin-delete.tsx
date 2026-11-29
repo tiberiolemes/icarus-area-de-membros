@@ -6,7 +6,7 @@ import { Form, Modal, Notice, QueryState } from "../ui";
 import type { Row } from "./admin-data";
 
 export type DeletableEntity = "lessons" | "sections" | "modules" | "materials" | "material_folders";
-type Preview = Record<"sections" | "lessons" | "materials" | "folders" | "students" | "comments" | "linked_materials" | "orphaned_materials", number>;
+type Preview = Record<"sections" | "lessons" | "materials" | "folders" | "students" | "comments" | "ratings" | "linked_materials" | "orphaned_materials", number>;
 
 const titles: Record<DeletableEntity, string> = {
   lessons: "Excluir esta aula para sempre?",
@@ -27,6 +27,7 @@ function summary(entity: DeletableEntity, p: Preview) {
     p.materials && plural(p.materials, "material", "materiais"),
     p.students && `o progresso de ${plural(p.students, "aluno", "alunos")}`,
     p.comments && plural(p.comments, "comentário", "comentários"),
+    p.ratings && plural(p.ratings, "avaliação", "avaliações"),
   ].filter((part): part is string => !!part);
   const one = (count: number) => count === 1;
   return [

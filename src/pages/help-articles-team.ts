@@ -559,7 +559,7 @@ export const teamArticles: HelpArticle[] = [
         steps: [
           "Abra o item no editor.",
           "No fim do editor, na caixa **Zona de perigo**, clique em **Excluir para sempre**.",
-          "Leia o resumo do que será apagado, como aulas, o progresso dos alunos e comentários.",
+          "Leia o resumo do que será apagado, como aulas, o progresso dos alunos, comentários e avaliações.",
           "Clique em **Excluir para sempre** de novo para confirmar. Não é preciso digitar a senha.",
           "O editor fecha, o item sai da lista e aparece a mensagem **Excluído**.",
         ],
@@ -567,7 +567,7 @@ export const teamArticles: HelpArticle[] = [
       {
         title: "O que se perde e o que fica",
         list: [
-          "A aula leva junto o progresso, os favoritos, as anotações e os comentários dos alunos, a apresentação, o checklist e os pontos de ranking que vieram dela.",
+          "A aula leva junto o progresso, os favoritos, as anotações, os comentários e as avaliações dos alunos, a apresentação, o checklist e os pontos de ranking que vieram dela, inclusive os das avaliações.",
           "A seção leva as aulas dela, com tudo o que cada aula leva.",
           "O módulo leva as seções e as aulas dele e o anúncio de lançamento ligado a ele.",
           "O material leva o arquivo e o vínculo com as aulas. A pasta leva as subpastas e os materiais dentro delas.",

@@ -167,6 +167,26 @@ end $$;
 revoke all on function public.app_ranking(text, integer, date, date) from public, anon, authenticated, service_role;
 grant execute on function public.app_ranking(text, integer, date, date) to authenticated;
 
+-- Recriada a partir de 202611280002_content_delete.sql: o resumo conta também as avaliações das aulas, que saem com elas.
+create or replace function public.app_admin_delete_preview(p_entity text,p_id uuid) returns jsonb language plpgsql security definer set search_path='' as $$
+declare s record;present boolean;begin
+ if p_entity is null or p_entity not in ('lessons','sections','modules','materials','material_folders') then perform app_private.fail('Esta entidade não pode ser excluída.');end if;
+ perform app_private.require_role(app_private.entity_roles(p_entity));
+ execute format('select exists(select 1 from public.%I where id=$1)',p_entity) into present using p_id;
+ if not present then perform app_private.fail('Registro indisponível.');end if;
+ select * into s from app_private.delete_scope(p_entity,p_id);
+ -- A seção automática não aparece no painel; a exclusão a apaga, mas o resumo não a conta.
+ return jsonb_build_object('sections',(select count(*) from public.sections where id=any(s.section_ids) and not is_default),'lessons',cardinality(s.lesson_ids),'materials',cardinality(s.material_ids),
+  'folders',cardinality(array_remove(s.folder_ids,p_id)),
+  'students',(select count(distinct user_id) from public.lesson_progress where lesson_id=any(s.lesson_ids)),
+  'comments',(select count(*) from public.lesson_comments where lesson_id=any(s.lesson_ids)),
+  'ratings',(select count(*) from public.ratings where lesson_id=any(s.lesson_ids)),
+  'linked_materials',(select count(distinct material_id) from public.material_lessons where material_id=any(s.material_ids)),
+  'orphaned_materials',cardinality(s.orphan_ids));
+end $$;
+revoke execute on function public.app_admin_delete_preview(text,uuid) from public, anon, authenticated, service_role;
+grant execute on function public.app_admin_delete_preview(text,uuid) to authenticated;
+
 -- Recriada a partir de 202611280002_content_delete.sql: os pontos da avaliação da aula saem com ela.
 create or replace function public.app_admin_delete(p_actor_id uuid,p_entity text,p_id uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare item_name text;s record;paths text[];begin

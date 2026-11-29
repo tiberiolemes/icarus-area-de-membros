@@ -12,7 +12,7 @@ import { cache } from "./api";
 import { AdminMaterials, CourseEditor } from "./pages/admin";
 import { Archive, DangerZone, type DeletableEntity } from "./pages/admin-delete";
 
-const none = { sections: 0, lessons: 0, materials: 0, folders: 0, students: 0, comments: 0, linked_materials: 0, orphaned_materials: 0 };
+const none = { sections: 0, lessons: 0, materials: 0, folders: 0, students: 0, comments: 0, ratings: 0, linked_materials: 0, orphaned_materials: 0 };
 const warning = "O item foi excluído, mas alguns arquivos não foram apagados do armazenamento.";
 let rows: Record<string, Record<string, unknown>[]>;
 let calls: { name: string; body: Record<string, unknown> }[];
@@ -71,12 +71,12 @@ async function confirmDelete(dialog: HTMLElement) {
 const uploads = () => calls.filter(({ name }) => name === "upload");
 
 it("zona de perigo mostra o resumo do que será apagado", async () => {
-  preview = { ...none, lessons: 1, students: 12, comments: 4, orphaned_materials: 3 };
+  preview = { ...none, lessons: 1, students: 12, comments: 4, ratings: 5, orphaned_materials: 3 };
   zone();
   const box = screen.getByRole("region", { name: "Zona de perigo" });
   expect(box).toHaveTextContent("Excluir apaga este item e o que depende dele. Não dá para desfazer.");
   const dialog = await openDelete("Excluir esta aula para sempre?");
-  expect(await within(dialog).findByText("Serão apagados: 1 aula, o progresso de 12 alunos e 4 comentários.")).toBeInTheDocument();
+  expect(await within(dialog).findByText("Serão apagados: 1 aula, o progresso de 12 alunos, 4 comentários e 5 avaliações.")).toBeInTheDocument();
   expect(within(dialog).getByText("3 materiais ficam sem aula e voltam para rascunho.")).toBeInTheDocument();
   expect(within(dialog).getByText("Não dá para desfazer. Certificados já emitidos continuam válidos.")).toBeInTheDocument();
   expect(calls).toContainEqual({ name: "app_admin_delete_preview", body: { p_entity: "lessons", p_id: "alvo" } });

@@ -31,7 +31,10 @@ select pg_temp.ok(not has_function_privilege('anon','app_private.record_ranking_
  and not has_function_privilege('service_role','public.app_ranking(text,integer,date,date)','execute')
  and has_function_privilege('service_role','public.app_admin_delete(uuid,text,uuid)','execute')
  and not has_function_privilege('authenticated','public.app_admin_delete(uuid,text,uuid)','execute')
- and not has_function_privilege('anon','public.app_admin_delete(uuid,text,uuid)','execute'),'grants das funções recriadas');
+ and not has_function_privilege('anon','public.app_admin_delete(uuid,text,uuid)','execute')
+ and has_function_privilege('authenticated','public.app_admin_delete_preview(text,uuid)','execute')
+ and not has_function_privilege('anon','public.app_admin_delete_preview(text,uuid)','execute')
+ and not has_function_privilege('service_role','public.app_admin_delete_preview(text,uuid)','execute'),'grants das funções recriadas');
 
 -- 1 e 2 alunos, 3 admin.
 insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
@@ -97,6 +100,10 @@ delete from public.ratings where user_id=pg_temp.id(1) and event_id=pg_temp.id(2
 set local role authenticated;
 select pg_temp.ok(pg_temp.points()=20,'ponto de avaliação só conta com a avaliação existente');
 
+-- A prévia da exclusão conta todas as avaliações da aula, inclusive a do admin gravada direto.
+select pg_temp.login(3);
+select pg_temp.ok(public.app_admin_delete_preview('lessons',pg_temp.id(103))->'ratings'='3','prévia da exclusão da aula conta as avaliações dela');
+select pg_temp.login(1);
 -- Excluir a aula para sempre tira os pontos da conclusão e da avaliação dela.
 set local role service_role;
 select set_config('request.headers',jsonb_build_object('x-icarus-session-id',pg_temp.id(43),'x-icarus-aal','aal2')::text,true);

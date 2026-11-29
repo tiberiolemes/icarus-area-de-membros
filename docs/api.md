@@ -8,7 +8,7 @@ Contrato de `docs/CONTRACT.md`, sem escrita direta do browser. Todas as RPCs ret
 
 | Entidade | Campos aceitos em save | Papel |
 |---|---|---|
-| courses | slug,title,description,cover_url,status,access_mode,plan_ids,certificate_enabled,signer_name,signer_title,signature_url | admin/instructor |
+| courses | slug,title,description,cover_url,status,access_mode,plan_ids,certificate_enabled,signer_name,signer_title,signature_url,portal_hidden | admin/instructor |
 | modules | course_id,slug,title,order_index,status,access_mode,plan_ids | admin/instructor |
 | sections | module_id,title,order_index,is_bonus,status | admin/instructor |
 | lessons | section_id,slug,title,body,type,duration_seconds,video_id,storage_path,is_preview,is_required,order_index,status | admin/instructor |
@@ -27,6 +27,10 @@ Contrato de `docs/CONTRACT.md`, sem escrita direta do browser. Todas as RPCs ret
 ## Módulos da plataforma
 
 `app_admin_set_module(p_key text,p_enabled boolean)` → objeto com os oito módulos (`community`, `materials`, `podcasts`, `ranking`, `live_events`, `support`, `help`, `feedback`) como booleanos. Cursos e Certificados são núcleo e não aparecem. Exige admin e AAL2 quando o admin tem 2FA; audita `enable`/`disable` com alvo `module_<chave>` só quando o estado muda. `app_public_context().modules` e `app_bootstrap().settings.modules` devolvem o mesmo objeto. Com um módulo desligado, as RPCs do aluno recusam com `P0001` "Este recurso está desativado nesta plataforma." ou com a recusa de acesso da própria RPC, e a equipe do módulo continua passando. O [contrato](CONTRACT.md) lista as RPCs e as regras de cada módulo.
+
+## Portal público e cor da marca
+
+Desde a 2.17.0. `app_admin_save_brand_color(p_color text)` → `{brand_color}` e `app_admin_save_portal(p_enabled boolean=null,p_title text=null,p_subtitle text=null)` → `{enabled,title,subtitle}`, só admin e sem `anon`. A cor é aparada, passa a minúsculas e precisa do formato `#rrggbb` e de contraste do texto branco de pelo menos 4,5:1. No portal, nulo mantém o valor, o título tem de 1 a 80 pontos de código e a frase até 200, os dois aparados como o nome da instalação. A auditoria grava `save`/`installation_brand` quando a cor muda, `enable`/`disable`/`portal` quando o interruptor muda e `save`/`portal` quando um texto muda; o painel de auditoria rotula o alvo `portal` como "Portal público". `app_public_context()` devolve `brand_color` e `portal_enabled`; `app_bootstrap().settings` devolve também `portal_title` e `portal_subtitle`. Os padrões são `#000000`, desligado, "Cursos" e frase vazia. As recusas e as regras completas estão no [contrato](CONTRACT.md).
 
 ## Arquivamento próprio na comunidade
 

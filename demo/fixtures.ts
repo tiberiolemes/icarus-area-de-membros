@@ -130,7 +130,8 @@ export function seed() {
       },
     } as Record<string, unknown>,
     checklists: {} as Record<string, string[]>,
-    installation: { name: "Icarus", name_revision: 0, modules: {} as Record<string, boolean>, certificate: certificateModel() },
+    installation: { name: "Icarus", name_revision: 0, modules: {} as Record<string, boolean>, certificate: certificateModel(),
+      brand_color: "#000000", portal_enabled: false, portal_title: "Cursos", portal_subtitle: "" },
   };
 }
 

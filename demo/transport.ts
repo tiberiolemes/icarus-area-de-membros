@@ -52,6 +52,15 @@ const user = (profile: Profile) => ({
   factors: [], app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {},
   created_at: date, email_confirmed_at: date,
 });
+// Cópia de whiteContrast (src/brand.tsx), porque importar brand.tsx daqui fecharia um ciclo com o await import da demo em api.ts.
+function whiteContrast(color: string) {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const c = parseInt(color.slice(start, start + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
 function token(profile: Profile) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const encode = (part: unknown) => btoa(JSON.stringify(part)).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_");
@@ -591,6 +600,24 @@ function call(name: string, a: Args, profile: Profile) {
     case "app_admin_save_installation_name":
       state.installation.name = str(a.p_name);
       return { name: state.installation.name, revision: ++state.installation.name_revision, saved: true };
+    case "app_admin_save_brand_color": {
+      const color = str(a.p_color).trim().toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(color)) return fail("Use uma cor no formato #RRGGBB.");
+      if (whiteContrast(color) < 4.5) return fail("Escolha uma cor mais escura. O texto branco precisa de contraste de pelo menos 4,5:1.");
+      state.installation.brand_color = color;
+      return { brand_color: color };
+    }
+    case "app_admin_save_portal": {
+      // Nulo mantém o valor, como no servidor; os limites contam pontos de código.
+      const installation = state.installation;
+      const title = a.p_title == null ? null : str(a.p_title).trim(), subtitle = a.p_subtitle == null ? null : str(a.p_subtitle).trim();
+      if (title !== null && (!title || [...title].length > 80)) return fail("Informe o título do topo, com até 80 caracteres.");
+      if (subtitle !== null && [...subtitle].length > 200) return fail("A frase do topo tem até 200 caracteres.");
+      if (typeof a.p_enabled === "boolean") installation.portal_enabled = a.p_enabled;
+      if (title !== null) installation.portal_title = title;
+      if (subtitle !== null) installation.portal_subtitle = subtitle;
+      return { enabled: installation.portal_enabled ?? false, title: installation.portal_title ?? "Cursos", subtitle: installation.portal_subtitle ?? "" };
+    }
     case "app_admin_catalog_launch": return state.records.announcements?.find((row) => row.id === a.p_id) ?? null;
     case "app_admin_save_catalog_launch":
       return saveRow(state.records.announcements ??= [], { title: a.p_title, summary: a.p_summary, planned_on: a.p_planned_on, enabled: a.p_enabled }, id);
@@ -707,7 +734,8 @@ export const transport: typeof fetch = async (input, init) => {
   }
   if (path === "/auth/v1/user" && request.method === "GET" && profile) return Response.json(user(profile));
   if (path === "/rest/v1/rpc/app_public_context")
-    return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans: planList(false, a.p_plan), legal_versions: legalVersions, legal_ready: true, registration_enabled: false });
+    return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans: planList(false, a.p_plan), legal_versions: legalVersions, legal_ready: true, registration_enabled: false,
+      brand_color: state.installation.brand_color ?? "#000000", portal_enabled: state.installation.portal_enabled ?? false });
   if (path === "/rest/v1/rpc/app_certificate") {
     const item = state.profiles.flatMap(earned).find((certificate) => certificate.code === a.p_code);
     return item ? Response.json(item) : fail("Certificado não encontrado.");

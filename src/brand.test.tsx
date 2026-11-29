@@ -17,7 +17,7 @@ vi.mock("./auth", async () => {
 function createContextForTest(React: typeof import("react")) {
   return React.createContext<{ session: { user: { id: string } } | null }>({ session: null });
 }
-import { BrandLogo, brandAssetUrl, defaultIcon, defaultTouchIcon, InstallationIcon, logoBox } from "./brand";
+import { BrandLogo, brandAssetUrl, defaultIcon, defaultTouchIcon, InstallationIcon, logoBox, whiteContrast } from "./brand";
 
 const light = "logo/light-11111111-1111-4111-8111-111111111111.png";
 const dark = "logo/dark-22222222-2222-4222-8222-222222222222.webp";
@@ -73,6 +73,14 @@ it("encaixa a logo na área do certificado sem distorcer", () => {
   expect(logoBox(960, 240)).toEqual({ x: 100, y: 96, width: 305, height: 76.25 });
   expect(logoBox(240, 240)).toEqual({ x: 100, y: 96, width: 80, height: 80 });
   expect(logoBox(4096, 60)).toEqual({ x: 100, y: 96, width: 305, height: 305 * 60 / 4096 });
+});
+
+it("mede o contraste do texto branco sobre a cor da marca como o servidor", () => {
+  expect(whiteContrast("#000000")).toBe(21);
+  expect(whiteContrast("#767676")).toBeGreaterThanOrEqual(4.5);
+  expect(whiteContrast("#777777")).toBeLessThan(4.5);
+  expect(whiteContrast("#1d4ed8")).toBeCloseTo(6.7016, 4);
+  expect(whiteContrast("#ffffff")).toBe(1);
 });
 
 it("aplica o favicon da instalação nas abas e volta ao padrão do Icarus sem ele", async () => {

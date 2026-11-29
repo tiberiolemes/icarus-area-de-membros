@@ -1,8 +1,9 @@
-import { useId, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check } from "lucide-react";
-import { errorMessage, rpc } from "../api";
+import { rpc } from "../api";
 import { useAuth } from "../auth";
+import { Action } from "../ui";
 
 type Launch = {
   key: string;
@@ -16,28 +17,12 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZon
 const queryName = "app_catalog_launches";
 
 function LaunchSubscription({ item, subscribe }: { item: Launch; subscribe: () => Promise<void> }) {
-  const lock = useRef(false);
-  const mutation = useMutation({
-    mutationFn: subscribe,
-    networkMode: "always",
-    onSettled: () => { lock.current = false; },
-  });
   return (
-    <span className="action">
-      <button type="button" disabled={item.subscribed} aria-disabled={mutation.isPending || undefined}
-        onClick={() => {
-          if (item.subscribed || lock.current || mutation.isPending) return;
-          lock.current = true;
-          mutation.mutate();
-        }}>
-        {mutation.isPending ? "Aguarde…" : <>
-          {item.subscribed ? <Check size={16} aria-hidden="true" /> : <Bell size={16} aria-hidden="true" />}
-          {item.subscribed ? "Aviso ativado " : "Quero ser avisado "}
-          <span className="sr-only">sobre {item.title}</span>
-        </>}
-      </button>
-      {mutation.isError && <span role="alert">{errorMessage(mutation.error)}</span>}
-    </span>
+    <Action keepFocus type="button" disabled={item.subscribed} run={subscribe}>
+      {item.subscribed ? <Check size={16} aria-hidden="true" /> : <Bell size={16} aria-hidden="true" />}
+      {item.subscribed ? "Aviso ativado " : "Quero ser avisado "}
+      <span className="sr-only">sobre {item.title}</span>
+    </Action>
   );
 }
 

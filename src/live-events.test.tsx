@@ -104,6 +104,8 @@ it("apresenta o RSVP confirmado só depois de salvar e atualizar a agenda", asyn
   show(<Events />);
   fireEvent.click(await screen.findByRole("button", { name: "Confirmar presença" }));
   expect(await screen.findByText("Presença confirmada.")).toBeVisible();
+  // Passo seguinte depois de 1 s: o guarda de clique duplo ignora outro envio logo após o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
   fireEvent.click(screen.getByRole("button", { name: "Cancelar presença" }));
   expect(await screen.findByText("Confirme sua presença antes do início.")).toBeVisible();
   screen.getByText("Adicionar à agenda").closest("details")!.open = true;

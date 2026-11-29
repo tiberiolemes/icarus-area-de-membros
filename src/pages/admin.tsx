@@ -2633,14 +2633,13 @@ function AdminModules() {
                 <p id={`module-${key}-description`}>{description}</p>
               </div>
               <span className="settings-module-state" data-on={state[key]}>{state[key] ? "Ativo" : "Desativado"}</span>
-              <button type="button" className="notification-switch" role="switch" aria-checked={state[key]}
+              {/* O erro aparece abaixo da lista; false libera nova tentativa na hora. */}
+              <Action bare keepFocus type="button" className="notification-switch" role="switch" aria-checked={state[key]}
                 aria-labelledby={`module-${key}`} aria-describedby={`module-${key}-description`}
-                aria-disabled={toggle.isPending || boot.isFetching}
-                onClick={() => {
-                  if (!toggle.isPending && !boot.isFetching) toggle.mutate({ key, enabled: !state[key] });
-                }}>
+                aria-disabled={toggle.isPending || boot.isFetching} busyLabel={<span aria-hidden="true" />}
+                run={() => toggle.mutateAsync({ key, enabled: !state[key] }).then(() => true, () => false)}>
                 <span aria-hidden="true" />
-              </button>
+              </Action>
             </li>
           ))}
         </ul>
@@ -2774,10 +2773,11 @@ function AdminIntegrations({ provider }: { provider: "asaas" | "bunny" }) {
             {settings.isError && <p role="alert">A consulta falhou. Use Atualizar estado para tentar novamente.</p>}
             {settings.data?.error && <p role="alert">{settings.data.error}</p>}
             {asaas && settings.data?.checkout_allowed === false && <p>Cobranças em Produção aguardam ativação.</p>}
-            {settings.data && <button type="button" disabled={!settings.data.can_write || !settings.data.test_ready || settings.isFetching || test.isPending}
-              onClick={() => test.mutate()}>
-              {test.isPending ? "Testando conexão…" : "Testar conexão"}
-            </button>}
+            {/* O resultado e o erro aparecem na mensagem do teste; false libera nova tentativa na hora. */}
+            {settings.data && <Action bare type="button" disabled={!settings.data.can_write || !settings.data.test_ready || settings.isFetching || test.isPending}
+              busyLabel="Testando conexão…" run={() => test.mutateAsync().then(() => true, () => false)}>
+              Testar conexão
+            </Action>}
             <IntegrationTestMessage test={test} />
           </div>
         </section>

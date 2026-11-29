@@ -7,7 +7,7 @@ import { useAuth, useBootstrap } from "./auth";
 import { readModules, type Modules } from "./modules";
 import { HelpLink } from "./help-link";
 import { helpPathFor } from "./pages/help-paths";
-import { Action } from "./ui";
+import { Action, settleMs } from "./ui";
 
 const steps = [
   {
@@ -254,6 +254,7 @@ export function Tour() {
     step = available[Math.min(index, available.length - 1)];
   const launch = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null);
   const spotlight = useRef<HTMLDivElement>(null);
+  const finishedAt = useRef(0);
   const adminSettingsScreen = pathname === "/admin/configuracoes";
   const params = new URLSearchParams(search);
   const settingsTab = adminSettingsScreen || pathname === "/app/configuracoes" ? params.get("aba") : null;
@@ -342,6 +343,12 @@ export function Tour() {
       p_rating: rating,
     });
   }
+  // Com o painel no rodapé, o segundo clique de um clique duplo em Concluir cai em Sim ou Não: logo depois da troca, não vota.
+  async function vote(rating: boolean) {
+    if (Date.now() - finishedAt.current < settleMs) return false;
+    await track("rate", rating);
+    close();
+  }
   return (
     <>
       <div className="tour-launch" ref={launch}>
@@ -370,22 +377,8 @@ export function Tour() {
       <h2>{done ? "O guia ajudou?" : (step?.title ?? "Conheça esta tela")}</h2>
       {done ? (
         <div className="actions">
-          <Action
-            run={async () => {
-              await track("rate", true);
-              close();
-            }}
-          >
-            Sim
-          </Action>
-          <Action
-            run={async () => {
-              await track("rate", false);
-              close();
-            }}
-          >
-            Não
-          </Action>
+          <Action run={() => vote(true)}>Sim</Action>
+          <Action run={() => vote(false)}>Não</Action>
         </div>
       ) : (
         <>
@@ -403,6 +396,7 @@ export function Tour() {
               run={async () => {
                 if (index + 1 >= available.length) {
                   await track("complete");
+                  finishedAt.current = Date.now();
                   setActive(false);
                   setDone(true);
                 } else setIndex(index + 1);

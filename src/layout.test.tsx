@@ -80,6 +80,30 @@ it("alinha a abertura ao alvo após rolagem e a remove quando o alvo desaparece"
   expect(within(panel).getByRole("button", { name: "Concluir" })).toBeEnabled();
 });
 
+it("o segundo clique de um clique duplo em Concluir não vota Sim no painel que aparece no mesmo lugar", async () => {
+  const feedback: { action: unknown; rating: unknown }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/app_help_feedback")) {
+      const body = JSON.parse(String(init?.body));
+      feedback.push({ action: body.p_action, rating: body.p_rating });
+    }
+    return new Response("null", { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+  show(<Tour />);
+  fireEvent.click(screen.getByRole("button", { name: "Guia desta tela" }));
+  const panel = await screen.findByRole("complementary", { name: "Guia desta tela" });
+  fireEvent.click(within(panel).getByRole("button", { name: "Concluir" }));
+  // Resposta rápida: o painel já trocou quando chega o segundo clique, que cai em Sim.
+  fireEvent.click(await within(panel).findByRole("button", { name: "Sim" }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(feedback.map(({ action }) => action)).toEqual(["start", "complete"]);
+  expect(within(panel).getByRole("heading", { name: "O guia ajudou?" })).toBeVisible();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+  fireEvent.click(within(panel).getByRole("button", { name: "Sim" }));
+  await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+  expect(feedback.at(-1)).toEqual({ action: "rate", rating: true });
+});
+
 it("o guia mantém o erro de leitura visível e não abre um painel fictício", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "Indisponível" }), { status: 503, headers: { "Content-Type": "application/json" } })));
   show(<Tour />);

@@ -122,6 +122,20 @@ it("só o admin liga Mostrar como depoimento, e só no comentário de curso", as
   expect(requests).toContainEqual({ name: "app_admin_rating_feature", args: { p_id: "r1", p_featured: true, p_updated_at: "2026-11-27T15:00:00Z" } });
 });
 
+it("clique duplo em Mostrar como depoimento grava uma vez, mesmo com a resposta chegando antes do segundo clique", async () => {
+  const requests = show("admin");
+  await screen.findByText("Curso ótimo.");
+  const toggle = screen.getByRole("switch", { name: "Mostrar como depoimento" });
+  toggle.focus();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Mostrar como depoimento" })).toHaveAttribute("aria-checked", "true"));
+  expect(screen.getByRole("switch", { name: "Mostrar como depoimento" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("switch", { name: "Mostrar como depoimento" }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(requests.filter(({ name }) => name === "app_admin_rating_feature")).toHaveLength(1);
+  expect(screen.getByRole("switch", { name: "Mostrar como depoimento" })).toHaveAttribute("aria-checked", "true");
+});
+
 it("comentário editado depois da leitura: mostra a recusa e o texto novo, sem ligar", async () => {
   const requests = show("admin", "O comentário mudou. Confira o texto novo.");
   fireEvent.click(await screen.findByRole("switch", { name: "Mostrar como depoimento" }));

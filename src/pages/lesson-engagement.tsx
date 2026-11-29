@@ -73,7 +73,6 @@ export function LessonEngagementActions({
 export function LessonFavorite({ lessonId }: LessonProps) {
   const query = useLessonEngagement(lessonId);
   const client = useQueryClient();
-  const lock = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const key = [engagementRpc, { p_lesson_id: lessonId }];
   const mutation = useMutation({
@@ -92,30 +91,26 @@ export function LessonFavorite({ lessonId }: LessonProps) {
   const saved = query.data?.saved;
   const unavailable = saved === undefined || !!query.error;
   const label = saved ? "Remover dos favoritos" : "Favoritar aula";
+  const icon = <Bookmark size={20} fill={saved && !unavailable ? "currentColor" : "none"} aria-hidden="true" />;
   return (
     <div className="lesson-engagement-favorite">
-      <button
-        ref={button}
-        type="button" className="lesson-engagement-icon"
+      {/* O erro da gravação fica no aviso abaixo, como antes: false libera nova tentativa na hora. */}
+      <Action bare keepFocus ref={button} type="button" className="lesson-engagement-icon"
         aria-label="Favoritar aula" title={label}
         aria-pressed={unavailable ? undefined : saved}
         aria-busy={query.isPending || mutation.isPending}
         aria-disabled={unavailable || mutation.isPending}
-        onClick={() => {
-          if (unavailable || lock.current) return;
-          lock.current = true;
-          mutation.mutate(!saved, { onSettled: () => { lock.current = false; } });
-        }}
+        busyLabel={icon}
+        run={() => mutation.mutateAsync(!saved).then(() => true, () => false)}
       >
-        <Bookmark size={20} fill={saved && !unavailable ? "currentColor" : "none"} aria-hidden="true" />
-      </button>
+        {icon}
+      </Action>
       {query.error && (
         <div className="lesson-engagement-favorite-feedback">
           <span role="alert">{errorMessage(query.error)}</span>{" "}
-          <button type="button" onClick={async () => {
-            const result = await query.refetch();
+          <button type="button" onClick={() => void query.refetch().then((result) => {
             if (!result.error) button.current?.focus();
-          }}>Tentar novamente</button>
+          })}>Tentar novamente</button>
         </div>
       )}
       {mutation.error && (

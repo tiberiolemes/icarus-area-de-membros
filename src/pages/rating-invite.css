@@ -1,4 +1,4 @@
-/* Convite de avaliação no desenho da referência: cabeçalho escuro centralizado com a marca e o item, nos dois temas,
+/* Convite de avaliação no desenho da referência: cabeçalho escuro centralizado com o ícone e o item, nos dois temas,
    pergunta à esquerda, estrelas e legenda ao centro, Enviar avaliação na largura toda e Pular como link abaixo. */
 .dialog.rating-invite {
   display: flex;
@@ -36,6 +36,24 @@
   width: 100px;
   height: auto;
   filter: invert(1);
+}
+
+/* Ícone da instalação num quadrado de cantos arredondados, como na referência; a imagem enviada não é invertida. */
+.rating-invite-head .rating-invite-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: var(--stitch-space-sm);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-card);
+}
+
+.rating-invite-head .rating-invite-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: none;
 }
 
 .rating-invite-head p {
@@ -101,6 +119,17 @@
   color: var(--stitch-text-heading);
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* O sucesso segue o eixo do convite: nota e mensagem ao centro, Fechar na largura toda. */
+.rating-invite > .rating-summary {
+  justify-items: center;
+  text-align: center;
+  padding-bottom: var(--stitch-space-md);
+}
+
+.rating-invite > .rating-summary .form-actions {
+  justify-self: stretch;
 }
 
 /* O X do Modal fica sobre o cabeçalho escuro. */

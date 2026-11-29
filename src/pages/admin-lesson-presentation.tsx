@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { errorMessage, rpc, useRpc } from "../api";
 import { RoleGate, useAuth } from "../auth";
-import { DraftNotice, Loading, Notice, QueryState, SubmitInHeading, Unsaved, useDraft } from "../ui";
+import { DraftNotice, Loading, Notice, QueryState, SubmitInHeading, Unsaved, useDraft, useSingleSubmit } from "../ui";
 import type { SavedDraft } from "../draft";
 import { AdminSurface } from "./admin-surface";
 import "./admin-lesson-presentation.css";
@@ -386,8 +386,8 @@ function PresentationForm({ lessonId, initial, onSave, onClose }: {
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [recoveryError, setRecoveryError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
+  // Formulário próprio (estado controlado e validação por bloco), com a mesma trava do Form.
+  const guard = useSingleSubmit(), busy = guard.busy;
   const feedback = useRef<HTMLDivElement>(null);
   const readSaved = useCallback(() => presentationFields(saved), [saved]);
   const localDraft = useDraft("Salvar apresentação", lessonId, readSaved);
@@ -401,10 +401,10 @@ function PresentationForm({ lessonId, initial, onSave, onClose }: {
     setErrors({});
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (lock.current || !dirty) return;
+    if (guard.locked() || !dirty) return;
     const next = prepare(draft);
     const invalid = Object.keys(next.errors)[0];
     if (invalid) {
@@ -417,22 +417,20 @@ function PresentationForm({ lessonId, initial, onSave, onClose }: {
     if (saved.checklist.some(({ id }) => !retained.has(id)) &&
       !window.confirm("Salvar a remoção? As marcações dos alunos nos itens removidos serão apagadas.")) return;
 
-    lock.current = true;
-    setBusy(true);
     setMessage(undefined);
-    try {
-      await onSave(next.presentation);
-      localDraft.discard();
-      setSaved(draft);
-      setMessage({ text: "Apresentação salva." });
-      focusAfterRender(() => feedback.current);
-    } catch (error) {
-      setMessage({ text: errorMessage(error), error: true });
-      focusAfterRender(() => feedback.current);
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
+    void guard.run(async () => {
+      try {
+        await onSave(next.presentation);
+        localDraft.discard();
+        setSaved(draft);
+        setMessage({ text: "Apresentação salva." });
+      } catch (error) {
+        setMessage({ text: errorMessage(error), error: true });
+        return false;
+      } finally {
+        focusAfterRender(() => feedback.current);
+      }
+    });
   }
 
   return (

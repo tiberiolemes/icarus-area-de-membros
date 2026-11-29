@@ -54,15 +54,17 @@ function IntegrationField({ name, label, field, secret = false }: {
 
 function CopyValue({ label, value }: { label: string; value: string }) {
   const [message, setMessage] = useState("");
+  // Só a área de transferência local: nada grava no servidor, então não passa pela trava de envio.
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage("Copiado.");
+    } catch { setMessage("Selecione o campo e copie manualmente."); }
+  }
   return (
     <div className="settings-copy">
       <Field label={label}><input value={value} readOnly autoComplete="off" onFocus={(e) => e.currentTarget.select()} /></Field>
-      <button type="button" onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setMessage("Copiado.");
-        } catch { setMessage("Selecione o campo e copie manualmente."); }
-      }}>Copiar {label}</button>
+      <button type="button" onClick={copy}>Copiar {label}</button>
       <span role="status">{message}</span>
     </div>
   );

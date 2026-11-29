@@ -222,16 +222,34 @@ it("conclusão que emite certificado avisa a emissão e fica na aula", async () 
 const ratingArgs = (requests: { name: string; args: Record<string, unknown> }[]) =>
   requests.filter(({ name }) => name === "app_rate").map(({ args }) => args);
 
-it("aula concluída mostra Avalie esta aula com a nota e o comentário atuais e grava pelo formulário", async () => {
+it("aula já avaliada mostra o resumo com Editar avaliação; o envio pelo formulário grava uma vez e volta ao resumo com a mensagem de sucesso", async () => {
   const requests = mount({ done: true, rating: { stars: 4, comment: "Gostei do exemplo" } });
   const block = await screen.findByRole("region", { name: "Avalie esta aula" });
-  expect(await within(block).findByRole("radio", { name: "4 estrelas" })).toBeChecked();
-  expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Gostei do exemplo");
+  expect(await within(block).findByText("Sua avaliação")).toBeVisible();
+  expect(within(block).getByRole("img", { name: "Nota 4 de 5" })).toBeVisible();
+  expect(within(block).getByText("Gostei do exemplo")).toBeVisible();
+  expect(within(block).queryByRole("textbox")).toBeNull();
   expect(requests.filter(({ name }) => name === "app_my_rating").map(({ args }) => args)).toEqual([{ p_target: "lesson", p_id: current.id }]);
+  fireEvent.click(within(block).getByRole("button", { name: "Editar avaliação" }));
+  expect(within(block).getByRole("radio", { name: "4 estrelas" })).toBeChecked();
+  expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Gostei do exemplo");
   fireEvent.click(within(block).getByRole("radio", { name: "5 estrelas" }));
-  fireEvent.click(within(block).getByRole("button", { name: "Enviar avaliação" }));
-  expect(await within(block).findByText("Avaliação enviada.")).toBeVisible();
+  const submit = within(block).getByRole("button", { name: "Enviar avaliação" });
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  expect(await within(block).findByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
+  expect(within(block).getByRole("img", { name: "Nota 5 de 5" })).toBeVisible();
+  expect(within(block).queryByRole("textbox")).toBeNull();
+  expect(within(block).getByRole("button", { name: "Editar avaliação" })).toBeVisible();
   expect(ratingArgs(requests)).toEqual([{ p_target: "lesson", p_id: current.id, p_stars: 5, p_comment: "Gostei do exemplo" }]);
+});
+
+it("aula concluída sem avaliação abre direto no formulário", async () => {
+  mount({ done: true });
+  const block = await screen.findByRole("region", { name: "Avalie esta aula" });
+  expect(await within(block).findByRole("radiogroup", { name: "Sua nota" })).toBeVisible();
+  expect(within(block).getByRole("button", { name: "Enviar avaliação" })).toBeDisabled();
+  expect(within(block).queryByRole("button", { name: "Editar avaliação" })).toBeNull();
 });
 
 it.each([
@@ -278,6 +296,9 @@ it("Cancelar depois de avaliar na contagem mostra o bloco com a nota nova e o co
   await screen.findByText("Avaliação enviada.");
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   const block = await screen.findByRole("region", { name: "Avalie esta aula" });
+  expect(within(block).getByRole("img", { name: "Nota 3 de 5" })).toBeVisible();
+  expect(within(block).getByText("Comentário já escrito")).toBeVisible();
+  fireEvent.click(within(block).getByRole("button", { name: "Editar avaliação" }));
   expect(within(block).getByRole("radio", { name: "3 estrelas" })).toBeChecked();
   expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Comentário já escrito");
 });

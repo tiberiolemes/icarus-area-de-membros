@@ -9,7 +9,7 @@ import { date, internalPath, rpc } from "../api";
 import type { Page } from "../api";
 import { StitchIcon } from "../stitch-icon";
 import { pathOpen, useModules } from "../modules";
-import { Empty, Heading, Loading, Notice } from "../ui";
+import { Action, Empty, Heading, Loading, Notice } from "../ui";
 import "./notifications.css";
 
 type NotificationItem = {
@@ -116,6 +116,7 @@ function NotificationRow({ item, busy, markRead }: {
   const Icon = destination?.icon ?? Bell;
   const navigate = useNavigate();
   const row = useRef<HTMLLIElement>(null);
+  const markButton = useRef<HTMLButtonElement>(null);
   const validDate = Number.isFinite(Date.parse(item.created_at));
 
   return (
@@ -134,7 +135,8 @@ function NotificationRow({ item, busy, markRead }: {
               to={target}
               aria-label={`${destination?.label ?? "Abrir notificação"}: ${item.title}`}
               aria-disabled={item.unread && busy ? true : undefined}
-              onClick={async (event) => {
+              // Continua link (abre em nova aba); a trava é a da marcação compartilhada, e o sucesso sai da tela.
+              onClick={(event) => {
                 if (!item.unread || event.defaultPrevented || event.button !== 0) return;
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
                   if (!event.altKey && (event.metaKey || event.ctrlKey)) void markRead(item.id, true);
@@ -143,7 +145,7 @@ function NotificationRow({ item, busy, markRead }: {
                 event.preventDefault();
                 if (busy) return;
                 const link = event.currentTarget;
-                if (await markRead(item.id) && link.isConnected) navigate(target);
+                void markRead(item.id).then((done) => { if (done && link.isConnected) navigate(target); });
               }}
               onAuxClick={(event) => {
                 if (!event.defaultPrevented && event.button === 1 && item.unread) void markRead(item.id, true);
@@ -152,16 +154,15 @@ function NotificationRow({ item, busy, markRead }: {
               {destination?.label ?? "Abrir notificação"} <ArrowRight size={15} aria-hidden="true" />
             </Link>
           ) : item.unread && (
-            <button
-              className="notification-action"
-              type="button"
-              aria-disabled={busy}
-              aria-label={`Marcar como lida: ${item.title}`}
-              onClick={async (event) => {
-                const button = event.currentTarget;
-                if (!busy && await markRead(item.id) && document.activeElement === button) row.current?.focus();
+            // O erro aparece na lista; false libera nova tentativa na hora.
+            <Action bare keepFocus ref={markButton} className="notification-action" type="button" aria-disabled={busy}
+              aria-label={`Marcar como lida: ${item.title}`} busyLabel="Marcar como lida"
+              run={async () => {
+                const done = await markRead(item.id);
+                if (done && document.activeElement === markButton.current) row.current?.focus();
+                return done;
               }}
-            >Marcar como lida</button>
+            >Marcar como lida</Action>
           )}
         </div>
       </div>
@@ -172,11 +173,12 @@ function NotificationRow({ item, busy, markRead }: {
 
 function MarkAll({ count, reader }: { count?: number; reader: ReturnType<typeof useMarkRead> }) {
   const unavailable = count === undefined || count === 0 || reader.busy;
+  const label = <><Check size={16} aria-hidden="true" /> Marcar todas como lidas</>;
   return (
-    <button className="notification-action" type="button" aria-disabled={unavailable}
-      onClick={() => { if (!unavailable) void reader.markRead(null); }}>
-      <Check size={16} aria-hidden="true" /> Marcar todas como lidas
-    </button>
+    <Action bare keepFocus className="notification-action" type="button" aria-disabled={unavailable} busyLabel={label}
+      run={() => reader.markRead(null)}>
+      {label}
+    </Action>
   );
 }
 
@@ -344,13 +346,14 @@ export function NotificationPreferences({ memberId }: MemberProps) {
                   <tr key={item.event_key}>
                     <th scope="row">{item.label}</th>
                     <td>
-                      <button type="button" className="notification-switch" role="switch"
+                      {/* O erro aparece abaixo da tabela; false libera nova tentativa na hora. */}
+                      <Action bare keepFocus type="button" className="notification-switch" role="switch"
                         aria-label={`${item.label} na plataforma`} aria-checked={item.in_app} aria-disabled={busy || query.isError}
-                        onClick={() => {
-                          if (!query.isError && !cache.isMutating({ mutationKey, exact: true })) mutation.mutate(item);
-                        }}>
+                        busyLabel={<span aria-hidden="true" />}
+                        run={() => cache.isMutating({ mutationKey, exact: true }) ? Promise.resolve(false)
+                          : mutation.mutateAsync(item).then(() => true, () => false)}>
                         <span aria-hidden="true" />
-                      </button>
+                      </Action>
                     </td>
                     {showEmail && <td>{item.email_available ? (item.email ? "Ativado" : "Desativado") : "Indisponível"}</td>}
                   </tr>

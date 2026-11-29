@@ -39,6 +39,7 @@ import {
   Notice,
   Progress,
   QueryState,
+  settleMs,
 } from "../ui";
 import { BunnyPlayer } from "../bunny";
 import { watchYouTubeEnded } from "../youtube-ended";
@@ -99,13 +100,20 @@ function CourseRating({ course }: { course: Course }) {
   const queryClient = useQueryClient();
   const args = { p_target: "course", p_id: course.id };
   const mine = useRpc<{ stars: number; comment: string } | null>("app_my_rating", args);
+  const [open, setOpen] = useState(false);
+  const savedAt = useRef(0);
   if (mine.data === undefined) return null;
   const label = mine.data ? "Editar avaliação" : "Avaliar curso";
   // Título fixo: o botão muda para Editar avaliação ao salvar, e o diálogo aberto não troca de nome.
-  return <Modal title="Avaliação do curso" description={course.title}
+  // Logo depois do envio, o segundo clique de um clique duplo que cai no fundo não fecha o sucesso.
+  return <Modal title="Avaliação do curso" description={course.title} open={open}
+    onOpenChange={(next) => { if (next || Date.now() - savedAt.current >= settleMs) setOpen(next); }}
     trigger={<button type="button" className="catalog-feature-rate"><Star size={18} aria-hidden="true" /> {label}</button>}>
-    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice
-      onSaved={(saved) => queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment })} />
+    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice inDialog
+      onSaved={(saved) => {
+        savedAt.current = Date.now();
+        queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment });
+      }} />
   </Modal>;
 }
 export function CoursePage() {
@@ -402,9 +410,6 @@ function LessonProgressAction({ children, run, complete, resume }: {
   complete?: boolean;
   resume?: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const lock = useRef(false);
   const focusBadge = useRef(false);
   const completionButton = useCallback((button: HTMLButtonElement | null) => {
     if (button) return () => { focusBadge.current = document.activeElement === button; };
@@ -424,56 +429,35 @@ function LessonProgressAction({ children, run, complete, resume }: {
 
   return (
     <span className={resume ? "action stitch-lesson-resume" : "action"}>
-      <button type="button" ref={resume ? undefined : completionButton}
-        className={resume ? undefined : "primary"} aria-disabled={busy || undefined}
-        aria-busy={busy || undefined}
-        onClick={async () => {
-          if (lock.current) return;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            await run();
-          } catch (err) {
-            setError(errorMessage(err));
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
-        }}
-      >
+      <Action bare keepFocus type="button" ref={resume ? undefined : completionButton} primary={!resume} busyLabel={children} run={run}>
         {children}
-      </button>
-      {error && <span role="alert">{error}</span>}
+      </Action>
     </span>
   );
 }
 
 function AutoAdvanceSwitch() {
   const bootstrap = useBootstrap();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!bootstrap.data) return null;
   const on = !!bootstrap.data.profile.auto_advance;
   return (
     <span className="stitch-auto-advance">
-      <button type="button" id="auto-advance" className="notification-switch" role="switch"
-        aria-checked={on} aria-labelledby="auto-advance-label" aria-disabled={busy || undefined}
-        onClick={async () => {
-          if (busy) return;
-          setBusy(true);
+      {/* O erro fica depois do rótulo, como antes: false libera nova tentativa na hora. */}
+      <Action bare keepFocus type="button" id="auto-advance" className="notification-switch" role="switch"
+        aria-checked={on} aria-labelledby="auto-advance-label" busyLabel={<span aria-hidden="true" />}
+        run={async () => {
           setError("");
           try {
             await rpc("app_profile", { p_data: { auto_advance: !on } });
             await bootstrap.refetch({ throwOnError: true });
           } catch (err) {
             setError(errorMessage(err));
-          } finally {
-            setBusy(false);
+            return false;
           }
         }}>
         <span aria-hidden="true" />
-      </button>
+      </Action>
       <label id="auto-advance-label" htmlFor="auto-advance">Avançar para a próxima aula automaticamente</label>
       {error && <span role="alert">{error}</span>}
     </span>

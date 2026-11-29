@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { client, edge, errorMessage, uploadStorage } from "./api";
 import { Dropzone } from "./dropzone";
 import { finalLimit, limits, optimizeFile, overLimit } from "./optimize";
-import { Field, Notice, Unsaved } from "./ui";
+import { Action, Field, Notice, Unsaved } from "./ui";
 
 export type UploadKind = "course-cover" | "material" | "post-image" | "ticket-attachment" | "avatar";
 
@@ -140,8 +140,9 @@ export function Upload({
     },
     [preview],
   );
+  /** Devolve se o arquivo subiu; a falha já aparece no aviso abaixo. */
   async function upload(selected: File) {
-    if (lock.current) return;
+    if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -176,6 +177,7 @@ export function Upload({
       setChosen(undefined);
       setPreview("");
       onUploaded?.(selected);
+      return true;
     } catch (err) {
       setState("");
       setError(
@@ -188,6 +190,7 @@ export function Upload({
         if (file.current) file.current.value = "";
         setChosen(undefined);
       }
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -277,14 +280,10 @@ export function Upload({
       )}
       <div className="actions">
         {kind === "avatar" && (
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || !preview}
-            onClick={() => picked.current && void upload(picked.current)}
-          >
+          <Action bare primary type="button" disabled={busy || !preview}
+            run={async () => picked.current ? upload(picked.current) : false}>
             Salvar foto
-          </button>
+          </Action>
         )}
         {busy && (
           <button type="button" onClick={() => controller.current?.abort()}>

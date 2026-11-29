@@ -75,6 +75,34 @@ end $$;
 revoke execute on function public.app_rating_prompt(),public.app_rating_prompt_dismiss(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.app_rating_prompt(),public.app_rating_prompt_dismiss(text,uuid) to authenticated;
 
+-- Recriada a partir de 202611290001_ratings.sql. O export do titular ganha as dispensas de convite.
+create or replace function public.app_export_data() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  data jsonb := app_private.export_data_before_ranking();
+  viewer uuid := auth.uid();
+begin
+  return data || jsonb_build_object('ranking_events', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', e.kind, 'occurred_at', e.occurred_at,
+      'relation', case when e.recipient_id = viewer then 'recipient' else 'actor' end)
+      order by e.occurred_at, e.kind, e.recipient_id = viewer desc)
+    from app_private.ranking_events e where e.recipient_id = viewer or e.actor_id = viewer
+  ), '[]'::jsonb), 'ratings', coalesce((
+    select jsonb_agg(jsonb_build_object('target', case when r.lesson_id is not null then 'lesson' when r.course_id is not null then 'course' else 'event' end,
+      'target_id', coalesce(r.lesson_id, r.course_id, r.event_id), 'stars', r.stars, 'comment', r.comment, 'featured', r.featured,
+      'created_at', r.created_at, 'updated_at', r.updated_at) order by r.created_at, r.id)
+    from public.ratings r where r.user_id = viewer
+  ), '[]'::jsonb), 'live_event_joins', coalesce((
+    select jsonb_agg(jsonb_build_object('event_id', j.event_id, 'first_at', j.first_at) order by j.first_at, j.event_id)
+    from public.live_event_joins j where j.user_id = viewer
+  ), '[]'::jsonb), 'rating_prompt_dismissals', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', d.kind, 'target_id', d.target_id, 'created_at', d.created_at) order by d.created_at, d.kind, d.target_id)
+    from public.rating_prompt_dismissals d where d.user_id = viewer
+  ), '[]'::jsonb));
+end $$;
+revoke execute on function public.app_export_data() from public,anon,authenticated,service_role;
+grant execute on function public.app_export_data() to authenticated;
+
 notify pgrst, 'reload schema';
 
 commit;

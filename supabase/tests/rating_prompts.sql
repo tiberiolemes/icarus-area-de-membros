@@ -201,6 +201,20 @@ select pg_temp.ok(pg_temp.prompt()='course_done:'||pg_temp.id(300),'dispensa de 
 reset role;
 select pg_temp.ok((select count(*) from public.rating_prompt_dismissals where user_id=pg_temp.id(1))=5,'uma linha por aluno, tipo e alvo');
 
+-- Export LGPD traz só as dispensas do titular, com tipo, alvo e data; a do admin fica de fora.
+set local role authenticated;
+select pg_temp.login(1);
+select public.app_export_data() as exported \gset
+reset role;
+select pg_temp.ok(jsonb_array_length(:'exported'::jsonb->'rating_prompt_dismissals')=5
+ and (:'exported'::jsonb->'rating_prompt_dismissals') @> jsonb_build_array(jsonb_build_object('kind','course_30','target_id',pg_temp.id(100)),
+  jsonb_build_object('kind','event','target_id',pg_temp.id(200)),jsonb_build_object('kind','course_done','target_id',pg_temp.id(160)))
+ and not ((:'exported'::jsonb->'rating_prompt_dismissals') @> jsonb_build_array(jsonb_build_object('kind','course_done','target_id',pg_temp.id(300))))
+ and not exists(select 1 from jsonb_array_elements(:'exported'::jsonb->'rating_prompt_dismissals') x
+  where (select array_agg(k order by k) from jsonb_object_keys(x) k)<>array['created_at','kind','target_id']),
+ 'export traz só as dispensas do titular, com kind, target_id e created_at');
+select pg_temp.ok(:'exported'::jsonb ?& array['ratings','live_event_joins','ranking_events'],'export mantém as avaliações, as entradas e o ranking');
+
 -- Conclusão é a contagem exata das obrigatórias, não o progresso arredondado, e também libera avaliar o curso.
 -- Outro aluno; curso G com 10 aulas e só 2 obrigatórias, curso H com 200 obrigatórias.
 insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values

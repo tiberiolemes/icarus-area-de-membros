@@ -197,7 +197,7 @@ select pg_temp.login(1);
 insert into previous_export select app_private.export_data_before_ranking();
 set local role authenticated;
 with exported as materialized (select public.app_export_data() data)
-select pg_temp.ok(data - array['ranking_events', 'ratings', 'live_event_joins'] = (select data from previous_export)
+select pg_temp.ok(data - array['ranking_events', 'ratings', 'live_event_joins', 'rating_prompt_dismissals'] = (select data from previous_export)
   and data ? 'podcast_watches' and (to_regclass('public.feedbacks') is null or data ? 'feedbacks'),
   'export conserva integralmente o contrato anterior'),
   pg_temp.ok(data->'ranking_events' = (

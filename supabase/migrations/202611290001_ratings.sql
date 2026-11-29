@@ -19,6 +19,8 @@ create table public.ratings (
 create unique index ratings_lesson on public.ratings(lesson_id, user_id) where lesson_id is not null;
 create unique index ratings_course on public.ratings(course_id, user_id) where course_id is not null;
 create unique index ratings_event on public.ratings(event_id, user_id) where event_id is not null;
+-- Por aluno: cascata da exclusão da conta, export do titular, app_my_rating e o convite.
+create index ratings_user on public.ratings(user_id);
 
 -- Quem pediu o link da sala, para saber quem pode avaliar o encontro. O Icarus não sabe quando a pessoa sai da sala.
 create table public.live_event_joins (
@@ -27,6 +29,7 @@ create table public.live_event_joins (
  first_at timestamptz not null default now(),
  primary key(event_id, user_id)
 );
+create index live_event_joins_user on public.live_event_joins(user_id);
 alter table public.ratings enable row level security;
 alter table public.live_event_joins enable row level security;
 revoke all on public.ratings, public.live_event_joins from public, anon, authenticated, service_role;

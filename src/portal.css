@@ -91,6 +91,9 @@ html:has(.portal) { background: var(--stitch-canvas-catalog); }
   object-fit: cover;
   background: linear-gradient(125deg, #131313 45%, #404040);
 }
+/* No HTML estático, a capa que não carrega não mostra o ícone de imagem quebrada: a camada repete o fundo escuro. */
+img.portal-cover { position: relative; }
+img.portal-cover::before { content: ""; position: absolute; inset: 0; background: inherit; border-radius: inherit; }
 /* O nome fica num span interno: o corte em 4 linhas só esconde o resto com a altura automática. */
 .portal-cover-type {
   overflow: hidden;
@@ -138,11 +141,243 @@ html:has(.portal) { background: var(--stitch-canvas-catalog); }
 .portal-empty { margin: var(--stitch-space-lg) 0 0; padding: var(--stitch-space-xl) 0; color: var(--stitch-text-secondary); }
 .portal-pager { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--stitch-space-sm); margin-top: var(--stitch-space-xl); }
 
+/* Página do curso e aula de prévia: a mesma marcação no HTML da Edge (coursePage e lessonPage) e no React.
+   Os seletores não dependem dos invólucros que só o React tem (módulo, seção e .prose). */
+.portal-course > .portal-hero { max-width: none; margin-bottom: 0; }
+.portal-course .portal-cover { border-radius: var(--stitch-radius-lg); }
+.portal-course .portal-cover-type { font-size: clamp(26px, 3vw, 40px); padding: var(--stitch-space-lg); }
+.portal-course > .portal-hero > .portal-cover { margin-bottom: var(--stitch-space-lg); }
+.portal-course > .portal-hero > .portal-rating { margin: var(--stitch-space-sm) 0 0; }
+.portal-description {
+  max-width: 70ch;
+  margin-top: var(--stitch-space-md);
+  color: var(--stitch-text-body);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-leading-relaxed);
+  overflow-wrap: anywhere;
+}
+.portal-description > .prose { margin: 0; white-space: normal; }
+.portal-description p { margin: 0 0 var(--stitch-space-sm); }
+.portal-description p:last-child { margin-bottom: 0; }
+.portal-course > .portal-hero > .portal-meta { margin: var(--stitch-space-md) 0 0; }
+.portal-cta { margin: var(--stitch-space-lg) 0 0; }
+
+.portal-course > section,
+.portal-lesson > .portal-signup { margin-top: var(--stitch-space-xl); min-width: 0; }
+:is(.portal-plans, .portal-syllabus, .portal-testimonials, .portal-signup) h2 {
+  margin: 0 0 var(--stitch-space-md);
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-md-size);
+  line-height: var(--stitch-type-headline-md-line);
+  font-weight: 700;
+  letter-spacing: var(--stitch-type-headline-md-tracking);
+}
+
+/* Planos: os cartões do React (PlanCard) e a lista do HTML estático; assinatura e membros num cartão só. */
+.portal-plans > ul { display: grid; gap: var(--stitch-space-md); margin: 0; padding: 0; list-style: none; }
+.portal-plans > ul > li,
+.portal-plans:not([aria-labelledby]) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--stitch-space-sm);
+  padding: var(--stitch-space-lg);
+  background: var(--stitch-surface-card);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-lg);
+}
+.portal-plans > ul > li :is(h3, p),
+.portal-plans > p { margin: 0; }
+.portal-plans > ul > li h3 { font-size: var(--stitch-type-headline-sm-size); line-height: var(--stitch-type-headline-sm-line); }
+.portal-plans > ul > li .button,
+.portal-plans .plan-card .button { width: 100%; }
+.portal-plans > p { color: var(--stitch-text-body); font-size: var(--stitch-type-body-lg-size); line-height: var(--stitch-type-body-lg-line); }
+
+.portal-syllabus h3 {
+  margin: var(--stitch-space-lg) 0 var(--stitch-space-sm);
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-sm-size);
+  line-height: var(--stitch-type-headline-sm-line);
+  font-weight: var(--stitch-type-headline-sm-weight);
+  overflow-wrap: anywhere;
+}
+.portal-syllabus h2 + h3,
+.portal-syllabus h2 + div > h3:first-child { margin-top: 0; }
+.portal-syllabus h4 {
+  margin: var(--stitch-space-md) 0 var(--stitch-space-sm);
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+  font-weight: 600;
+}
+.portal-syllabus ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--stitch-surface-card);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+}
+.portal-syllabus li + li { border-top: var(--stitch-border-width) solid var(--stitch-border-subtle); }
+/* Sem overflow na lista: o foco de cada aula aparece inteiro; o fundo do hover acompanha os cantos. */
+.portal-syllabus li > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px var(--stitch-space-md);
+  color: var(--stitch-text-primary);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+  text-decoration: none;
+}
+.portal-syllabus li:first-child > a { border-radius: calc(var(--stitch-radius-md) - 1px) calc(var(--stitch-radius-md) - 1px) 0 0; }
+.portal-syllabus li:last-child > a { border-radius: 0 0 calc(var(--stitch-radius-md) - 1px) calc(var(--stitch-radius-md) - 1px); }
+.portal-syllabus li:only-child > a { border-radius: calc(var(--stitch-radius-md) - 1px); }
+.portal-syllabus li > a:hover { background: var(--stitch-surface-hover); }
+.portal-syllabus li > a:hover > span:not(.portal-lesson-state) { text-decoration: underline; }
+.portal-syllabus li > a > svg { flex: none; color: var(--stitch-text-heading); }
+.portal-syllabus li > a[href^="/entrar"] > svg { color: var(--stitch-text-muted); }
+.portal-syllabus li > a > span:not(.portal-lesson-state) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.portal-syllabus li > a > small {
+  flex: none;
+  color: var(--stitch-text-muted);
+  font-size: var(--stitch-type-body-md-size);
+  font-variant-numeric: tabular-nums;
+}
+.portal-lesson-state {
+  flex: none;
+  padding: 2px 10px;
+  color: var(--stitch-on-action);
+  background: var(--stitch-action);
+  border-radius: var(--stitch-radius-full);
+  font-size: var(--stitch-type-label-md-size);
+  line-height: var(--stitch-type-label-md-line);
+  font-weight: var(--stitch-type-label-md-weight);
+}
+/* O HTML estático escreve "Fechada"; o React troca pelo cadeado. */
+a[href^="/entrar"] > .portal-lesson-state { color: var(--stitch-text-secondary); background: var(--stitch-surface-control); }
+
+.portal-testimonials ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--stitch-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-testimonials figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stitch-space-sm);
+  height: 100%;
+  margin: 0;
+  padding: var(--stitch-space-lg);
+  background: var(--stitch-surface-card);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+}
+.portal-testimonials blockquote {
+  margin: 0;
+  color: var(--stitch-text-body);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.portal-testimonials figcaption {
+  margin-top: auto;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  font-weight: 600;
+}
+
+/* Computador: capa à direita do texto e, havendo planos, a coluna de compra ao lado da ementa. */
+@media (min-width: 960px) {
+  .portal-course > .portal-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    /* A última linha flexível recebe a altura que sobra da capa; as do texto ficam do tamanho do conteúdo. */
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: var(--stitch-space-xl);
+    align-items: start;
+  }
+  .portal-course > .portal-hero > * { grid-column: 1; }
+  .portal-course > .portal-hero > .portal-cover { grid-column: 2; grid-row: 1 / -1; margin: 0; }
+  .portal-course:has(> .portal-plans) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    column-gap: var(--stitch-space-xl);
+    align-items: start;
+  }
+  .portal-course:has(> .portal-plans) > .portal-hero { grid-column: 1 / -1; }
+  .portal-course:has(> .portal-plans) > :is(.portal-syllabus, .portal-testimonials) { grid-column: 1; }
+  .portal-course > .portal-plans { grid-column: 2; grid-row: 2 / span 2; position: sticky; top: var(--stitch-space-lg); }
+  .portal-course > .portal-plans .plan-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+.portal-lesson { max-width: 960px; }
+.portal-trail {
+  margin: 0 0 var(--stitch-space-sm);
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+  overflow-wrap: anywhere;
+}
+.portal-trail a { color: var(--stitch-text-heading); }
+.portal-lesson h1 {
+  margin: 0;
+  color: var(--stitch-text-heading);
+  font-size: clamp(var(--stitch-type-headline-lg-mobile-size), 3vw, var(--stitch-type-headline-lg-size));
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: var(--stitch-type-headline-lg-tracking);
+  overflow-wrap: anywhere;
+}
+/* Até a mídia chegar (e no HTML estático, vazio), o player é o bloco escuro da capa. */
+.portal-player {
+  display: grid;
+  place-items: center;
+  margin-top: var(--stitch-space-lg);
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(125deg, #131313 45%, #404040);
+  border-radius: var(--stitch-radius-lg);
+  color: var(--stitch-text-inverse);
+}
+.portal-player > :is(iframe, video) { width: 100%; height: 100%; border: 0; border-radius: inherit; background: #000; }
+.portal-player > p { margin: 0; }
+.portal-player.is-audio { aspect-ratio: auto; padding: var(--stitch-space-lg); }
+.portal-player > audio { width: 100%; }
+/* Recusa ou falha: um painel claro, para o texto de erro ter contraste. */
+.portal-player:has(> .portal-player-error, > .notice) {
+  aspect-ratio: auto;
+  justify-items: start;
+  padding: var(--stitch-space-lg);
+  background: var(--stitch-surface-control);
+  color: var(--stitch-text-primary);
+}
+.portal-player-error .notice { margin: 0 0 var(--stitch-space-md); background: var(--stitch-surface-card); }
+.portal-lesson > .portal-description { margin-top: var(--stitch-space-lg); }
+.portal-signup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-sm);
+  padding: var(--stitch-space-lg);
+  background: var(--stitch-surface-control);
+  border-radius: var(--stitch-radius-lg);
+}
+.portal-signup > :is(h2, p) { flex-basis: 100%; }
+.portal-signup h2 { margin-bottom: 0; }
+.portal-signup > p { margin: 0 0 var(--stitch-space-sm); color: var(--stitch-text-secondary); font-size: var(--stitch-type-body-lg-size); line-height: var(--stitch-type-body-lg-line); }
+
 @media (max-width: 1100px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 699px) {
   .portal-grid { grid-template-columns: minmax(0, 1fr); }
   .portal-tools > :is(.search, input[type="search"]) { flex-basis: 100%; max-width: none; }
   .portal-tools select { flex: 1; }
+  .portal-cta > .button { width: 100%; }
+  .portal-signup > .button { flex: 1 1 100%; }
 }
 @media (max-width: 479px) {
   .portal-top { gap: var(--stitch-space-sm); }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormBusy } from "./ui";
-import DOMPurify from "dompurify";
+import { sanitizeRich } from "./rich-content";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
@@ -13,36 +13,7 @@ import {
   Redo,
 } from "lucide-react";
 
-export const sanitizeRich = (content: string) =>
-  DOMPurify.sanitize(content, {
-    ALLOWED_TAGS: [
-      "p",
-      "br",
-      "strong",
-      "b",
-      "em",
-      "i",
-      "ul",
-      "ol",
-      "li",
-      "h2",
-      "h3",
-      "blockquote",
-      "a",
-      "code",
-      "pre",
-    ],
-    ALLOWED_ATTR: ["href", "title"],
-    ALLOW_DATA_ATTR: false,
-  });
-export function RichContent({ content }: { content: string }) {
-  return (
-    <div
-      className="prose"
-      dangerouslySetInnerHTML={{ __html: sanitizeRich(content) }}
-    />
-  );
-}
+export { sanitizeRich, RichContent } from "./rich-content";
 export function RichEditor({
   name = "description",
   initial = "",

@@ -31,6 +31,8 @@ function MemberRanking() {
 }
 
 const PortalHome = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalHome })));
+const PortalCourse = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalCourse })));
+const PortalLesson = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalLesson })));
 // A ajuda carrega o texto de todos os artigos: só entra quando alguém abre a Central.
 const Help = lazy(() => import("./pages/help").then((m) => ({ default: m.Help })));
 const Ranking = lazy(() => import("./pages/ranking").then((m) => ({ default: m.Ranking })));
@@ -168,6 +170,8 @@ function App() {
             <Suspense fallback={<Loading />}>
               <Routes>
                 <Route path="/" element={<PortalHome />} />
+                <Route path="/cursos/:curso" element={<PortalCourse />} />
+                <Route path="/cursos/:curso/:modulo/:aula" element={<PortalLesson />} />
                 <Route path="/entrar" element={<Access mode="login" />} />
                 <Route path="/cadastro" element={<Access mode="register" />} />
                 <Route path="/recuperar" element={<Access mode="forgot" />} />

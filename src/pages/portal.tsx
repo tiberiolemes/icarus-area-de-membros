@@ -1,14 +1,18 @@
 import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { rpc } from "../api";
-import type { PortalCard, PortalCatalog } from "../api";
+import { Lock, Play } from "lucide-react";
+import { edge, errorMessage, rpc, safeUrl, useRpc } from "../api";
+import type { PortalCard, PortalCatalog, PortalCourseDetail, PortalLessonDetail } from "../api";
 import { useAuth } from "../auth";
 import { courseDuration, lessonCount, ratingText } from "../course-format";
-import { publicCoursePath } from "../course-paths";
+import { courseLessonPath, publicCoursePath, publicLessonPath } from "../course-paths";
+import { PlanCard } from "../plan-price";
 import { dropPortalStatic, memberPath } from "../portal-data";
-import { Empty, NotFound, Pager, QueryState, Search } from "../ui";
+import { Stars } from "../rating";
+import { RichContent } from "../rich-content";
+import { Empty, NotFound, Notice, Pager, QueryState, Search } from "../ui";
 import { PublicFrame } from "./access";
 
 /**
@@ -114,4 +118,144 @@ export function PortalHome() {
       {data.total > data.page_size && <Pager page={data.page} total={data.total} onChange={(page) => change("page", String(page))} />}
     </>}</PortalRoute>
   );
+}
+
+const signIn = (back: string) => "/entrar?returnTo=" + encodeURIComponent(back);
+/** Cadastro aberto na instalação; a mesma consulta da moldura do visitante. */
+const useRegistration = () => !!useRpc<{ registration_enabled?: boolean }>("app_public_context").data?.registration_enabled;
+/** "Criar conta" só com o cadastro aberto; sem ele, "Entrar". Os dois voltam a `back`. */
+function SignupLink({ back }: { back: string }) {
+  return useRegistration() ? <Link className="button primary" to={"/cadastro?returnTo=" + encodeURIComponent(back)}>Criar conta</Link>
+    : <Link className="button primary" to={signIn(back)}>Entrar</Link>;
+}
+
+function PortalPlans({ course }: { course: PortalCourseDetail["course"] }) {
+  if (course.access_mode === "subscribers") return <section className="portal-plans">
+    <p>Este curso faz parte da assinatura da plataforma.</p><Link className="button primary" to="/checkout">Ver planos</Link>
+  </section>;
+  if (course.access_mode === "members") return <section className="portal-plans">
+    <p>Este curso é liberado para quem tem conta.</p><SignupLink back={"/app" + publicCoursePath(course.slug)} />
+  </section>;
+  if (!course.unlock_plans.length) return null;
+  const single = course.unlock_plans.length === 1;
+  return <section className="portal-plans" aria-labelledby="portal-plans-title">
+    <h2 id="portal-plans-title">Planos que liberam este curso</h2>
+    <div className="plan-cards">{course.unlock_plans.map((plan) => <PlanCard plan={plan} key={plan.id}>
+      <Link className="button primary" to={"/checkout?plano=" + encodeURIComponent(plan.slug)} aria-label={single ? undefined : "Comprar " + plan.name}>
+        {single ? "Comprar este curso" : "Comprar"}
+      </Link>
+    </PlanCard>)}</div>
+  </section>;
+}
+
+/** A página do curso na marcação de coursePage (supabase/functions/portal/html.ts), para a troca do HTML estático não mexer no layout. */
+function PortalCourseView({ data }: { data: PortalCourseDetail }) {
+  const { course, modules, testimonials } = data;
+  const preview = modules.flatMap((m) => m.sections.flatMap((s) => s.lessons.filter((lesson) => lesson.preview).map((lesson) => publicLessonPath(course.slug, m.slug, lesson.id))))[0];
+  return <article className="portal-course">
+    <header className="portal-hero">
+      <PortalCover course={course} />
+      <h1>{course.title}</h1>
+      <PortalRating rating={course.rating} />
+      <div className="portal-description"><RichContent content={course.description} /></div>
+      <PortalMeta course={course} />
+      {preview && <p className="portal-cta"><Link className="button primary" to={preview}><Play size={18} aria-hidden="true" />Assistir à prévia</Link></p>}
+    </header>
+    <PortalPlans course={course} />
+    <section className="portal-syllabus" aria-labelledby="portal-syllabus-title">
+      <h2 id="portal-syllabus-title">Conteúdo do curso</h2>
+      {modules.map((m) => <div key={m.slug}>
+        <h3>{m.title}</h3>
+        {m.sections.filter((section) => section.lessons.length).map((section, index) => <div key={index}>
+          {!section.is_default && <h4>{section.title}</h4>}
+          <ol>{section.lessons.map((lesson) => <li key={lesson.id}>
+            {/* A aula fechada leva a entrar e, depois, à mesma aula na área de membros. */}
+            <Link to={lesson.preview ? publicLessonPath(course.slug, m.slug, lesson.id) : signIn(courseLessonPath(course.slug, m.slug, lesson.id))}>
+              {lesson.preview ? <Play size={18} aria-hidden="true" /> : <Lock size={18} aria-label="Aula fechada" />}
+              <span>{lesson.title}</span>
+              {lesson.duration_seconds > 0 && <small>{Math.ceil(lesson.duration_seconds / 60)} min</small>}
+              {lesson.preview && <span className="portal-lesson-state">Prévia</span>}
+            </Link>
+          </li>)}</ol>
+        </div>)}
+      </div>)}
+    </section>
+    {testimonials.length > 0 && <section className="portal-testimonials" aria-labelledby="portal-testimonials-title">
+      <h2 id="portal-testimonials-title">O que dizem os alunos</h2>
+      <ul>{testimonials.map((item, index) => <li key={index}><figure>
+        <Stars value={item.stars} label={`Nota ${item.stars} de 5`} />
+        <blockquote>{item.comment}</blockquote>
+        {item.name && <figcaption>{item.name}</figcaption>}
+      </figure></li>)}</ul>
+    </section>}
+  </article>;
+}
+
+export function PortalCourse() {
+  const { curso = "" } = useParams();
+  // A chave troca a página ao mudar de curso: a consulta guarda os dados anteriores, que seriam de outro curso.
+  return <PortalRoute<PortalCourseDetail> key={curso} name="app_portal_course" args={{ p_slug: curso }}>
+    {(data) => <PortalCourseView data={data} />}
+  </PortalRoute>;
+}
+
+const embedHosts: Record<string, string[]> = { youtube: ["www.youtube-nocookie.com"], bunny: ["iframe.mediadelivery.net", "player.mediadelivery.net"] };
+/** Mídia da prévia sem conta. Como o player do membro, YouTube e Bunny no iframe e todo outro provedor como arquivo. */
+function PreviewPlayer({ lesson }: { lesson: PortalLessonDetail["lesson"] }) {
+  const { pathname } = useLocation();
+  const media = useQuery({
+    queryKey: ["media", "preview", lesson.id],
+    queryFn: () => edge<{ url: string; expires_at: string; provider: string }>("media", { kind: "preview", id: lesson.id }),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  // Pela mensagem, nunca pelo código: a demo recusa com 400 P0001 e a Edge, com 404 FILE_UNAVAILABLE, nos mesmos textos.
+  if (media.error?.message === "Portal indisponível.") return <Navigate replace to={memberPath(pathname)} />;
+  const audio = lesson.type === "audio", url = safeUrl(media.data?.url);
+  const embed = !audio && url && embedHosts[media.data?.provider ?? ""]?.includes(new URL(url).hostname);
+  const file = {
+    controls: true, controlsList: "nodownload", src: url, "aria-label": lesson.title,
+    // A URL vale 120 s: vencida, o erro pede outra.
+    onError: () => { if (media.data && Date.now() > new Date(media.data.expires_at).getTime()) void media.refetch(); },
+  };
+  return <div className={`portal-player${audio ? " is-audio" : ""}`}>
+    {media.isPending ? <p role="status">Preparando a prévia…</p>
+      : media.error ? <div className="portal-player-error">
+        <Notice error>{errorMessage(media.error)}</Notice>
+        <button type="button" onClick={() => media.refetch()}>Tentar de novo</button>
+      </div>
+      : !url ? <Notice error>Não foi possível abrir a prévia agora. Tente de novo mais tarde.</Notice>
+      : embed ? <iframe src={url} title={lesson.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      : audio ? <audio {...file} /> : <video {...file} playsInline />}
+  </div>;
+}
+
+/** A aula de prévia na marcação de lessonPage (html.ts): sem comentários, notas, materiais, progresso nem avaliação. */
+function PortalLessonView({ data }: { data: PortalLessonDetail }) {
+  const { lesson, course, module } = data;
+  const registration = useRegistration();
+  return <article className="portal-lesson">
+    <p className="portal-trail"><Link to={publicCoursePath(course.slug)}>{course.title}</Link> · {module.title}</p>
+    <h1>{lesson.title}</h1>
+    {lesson.has_media && <PreviewPlayer lesson={lesson} />}
+    <div className="portal-description"><RichContent content={lesson.body} /></div>
+    <aside className="portal-signup" aria-labelledby="portal-signup-title">
+      <h2 id="portal-signup-title">Continue o curso</h2>
+      <p>{registration ? "Crie sua conta ou entre" : "Entre"} para assistir às aulas fechadas.</p>
+      <SignupLink back={courseLessonPath(course.slug, module.slug, lesson.id)} />
+      <Link className="button" to={publicCoursePath(course.slug)}>Ver o curso</Link>
+    </aside>
+  </article>;
+}
+
+export function PortalLesson() {
+  const { aula = "" } = useParams();
+  const { pathname } = useLocation();
+  // O endereço público da aula é sempre pelo id (~); outro formato não é página do portal.
+  if (!aula.startsWith("~")) return <PublicFrame portal={{ returnTo: memberPath(pathname) }}>
+    <div className="access"><NotFound to="/" label="Ver todos os cursos" /></div>
+  </PublicFrame>;
+  return <PortalRoute<PortalLessonDetail> key={aula} name="app_portal_lesson" args={{ p_id: aula.slice(1) }}>
+    {(data) => <PortalLessonView data={data} />}
+  </PortalRoute>;
 }

@@ -9,7 +9,7 @@ import { courseDuration, lessonCount, ratingText } from "../course-format";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { PrivateImage } from "../media";
-import { RichContent } from "../rich";
+import { RichContent } from "../rich-content";
 import { Stars } from "../rating";
 import { CatalogLaunches } from "./catalog-launches";
 import { Empty, Pager, Progress, QueryState, Search } from "../ui";

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { rpc } from "../api";
+import { useBootstrap } from "../auth";
 import { RatingForm } from "../rating";
 import { Modal, settleMs } from "../ui";
 import "./rating-invite.css";
@@ -22,6 +23,7 @@ export function RatingInvite({ memberId, brand }: { memberId: string; brand: Rea
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [closed, setClosed] = useState(false);
   const savedAt = useRef(0);
+  const portal = useBootstrap().data?.settings.portal_enabled;
   // Consulta nova a cada montagem fora da aula até um cartão aparecer: o marco costuma ser cruzado na aula anterior.
   useEffect(() => {
     if (shown.has(memberId)) return;
@@ -51,7 +53,7 @@ export function RatingInvite({ memberId, brand }: { memberId: string; brand: Rea
         <p>{prompt.title}</p>
       </div>
       {/* O sucesso fica no diálogo, com Fechar; a visita já foi gasta ao aparecer, então fechar não dispensa o marco. */}
-      <RatingForm target={prompt.target} id={prompt.id} initial={prompt.rating} testimonialNotice={prompt.target === "course"} inDialog
+      <RatingForm target={prompt.target} id={prompt.id} initial={prompt.rating} testimonialNotice={prompt.target === "course" && (portal ? "public" : true)} inDialog
         starsHint="Toque nas estrelas para dar sua nota."
         onSaved={(saved) => {
           savedAt.current = Date.now();

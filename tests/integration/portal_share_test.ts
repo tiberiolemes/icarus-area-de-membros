@@ -111,15 +111,60 @@ Deno.test("share: fontes vêm do app uma vez e falham com 503", async () => {
   assertEquals((await shareFonts(deps().d, new URL("http://127.0.0.1:8091"))).length, 2);
 });
 
-Deno.test("share: logo só em SVG ou PNG do caminho da marca", async () => {
-  const { admin, requests } = deps((url) => url.pathname.endsWith(".svg") ? new Response("<svg/>") : url.pathname.endsWith(".png") ? json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400) : undefined);
+Deno.test("share: busca das fontes não segue redirecionamento, tem prazo e uma falha não fica no cache", async () => {
+  const seen: RequestInit[] = [];
+  let fail = true;
+  const fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+    seen.push(init);
+    if (fail) throw new DOMException("prazo esgotado", "TimeoutError");
+    return new Response(files[new URL(String(input)).pathname].slice());
+  }) as typeof globalThis.fetch;
+  const d: Dependencies = { env: () => undefined, fetch, client: createClient };
+  const error = await assertRejects(() => shareFonts(d, new URL("http://127.0.0.1:8092")), HttpError);
+  assertEquals(error.status, 503);
+  assert(seen.every((init) => init.redirect === "error" && init.signal instanceof AbortSignal && !init.signal.aborted));
+  fail = false;
+  assertEquals((await shareFonts(d, new URL("http://127.0.0.1:8092"))).length, 2);
+  assertEquals(seen.length, 4);
+});
+
+// Só o cabeçalho: assinatura e IHDR com largura e altura, o que imageSize lê.
+function pngHeader(width: number, height: number) {
+  const bytes = new Uint8Array(33);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  return bytes;
+}
+
+Deno.test("share: logo só em SVG ou PNG do caminho da marca e dentro dos limites do desenho", async () => {
+  const dark = (n: number, ext: string) => `logo/dark-${String(n).repeat(8)}-1111-4111-8111-111111111111.${ext}`;
+  const stored: Record<string, BodyInit> = {
+    [dark(1, "svg")]: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#fff"/><script>alert(1)</script></svg>',
+    [dark(2, "svg")]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10">${'<rect width="1" height="1"/>'.repeat(1800)}</svg>`,
+    [dark(3, "svg")]: "<svg/>",
+    [dark(1, "png")]: pngHeader(4096, 1024),
+    [dark(2, "png")]: pngHeader(4097, 1024),
+    [dark(3, "png")]: pngHeader(4096, 4096),
+    [dark(4, "png")]: "não é PNG, mas tem mais de trinta bytes de conteúdo",
+  };
+  const { admin, requests } = deps((url) => {
+    const path = url.pathname.replace("/storage/v1/object/icarus-brand/", "");
+    return stored[path] ? new Response(stored[path]) : url.pathname.includes("/logo/") ? json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400) : undefined;
+  });
   for (const path of [null, `${logo}.webp`, "logo/light-11111111-1111-4111-8111-111111111111.svg", "share/catalogo-0000000000000000.png", `${logo}.svg/../x.svg`]) assertEquals(await shareLogo(admin, path), null);
   assertEquals(requests.length, 0);
-  const svg = await shareLogo(admin, `${logo}.svg`);
+  // O SVG passa pela mesma normalização do envio: sai sem script e recortado.
+  const svg = await shareLogo(admin, dark(1, "svg"));
   assertEquals(svg?.type, "image/svg+xml");
-  assertEquals(new TextDecoder().decode(svg?.bytes), "<svg/>");
-  assertEquals(requests[0].url.pathname, `/storage/v1/object/icarus-brand/${logo}.svg`);
-  assertEquals(await shareLogo(admin, `${logo}.png`), null);
+  const text = new TextDecoder().decode(svg?.bytes);
+  assert(text.startsWith('<svg xmlns="http://www.w3.org/2000/svg"') && !text.includes("script"), text);
+  assertEquals(requests[0].url.pathname, `/storage/v1/object/icarus-brand/${dark(1, "svg")}`);
+  assertEquals(await shareLogo(admin, dark(2, "svg")), null);
+  assertEquals(await shareLogo(admin, dark(3, "svg")), null);
+  assertEquals(await shareLogo(admin, dark(1, "png")), { type: "image/png", bytes: pngHeader(4096, 1024) });
+  for (const n of [2, 3, 4]) assertEquals(await shareLogo(admin, dark(n, "png")), null, String(n));
+  assertEquals(await shareLogo(admin, dark(5, "png")), null);
 });
 
 Deno.test("share: imagem guardada é servida sem gerar; ausente é gerada, guardada e as antigas saem", async () => {

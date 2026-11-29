@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import type { Dependencies } from "../_shared/client.ts";
+import { imageSize, matchesSignature } from "../_shared/files.ts";
 import { HttpError, sha256 } from "../_shared/http.ts";
+import { normalizeBrandSvg } from "../upload/svg.ts";
 
 export type ShareCard = { name: string; title: string; description: string; facts: string[]; color: string; logo: { type: "image/png" | "image/svg+xml"; bytes: Uint8Array } | null };
 const bucket = "icarus-brand";
@@ -75,17 +77,20 @@ export function shareSvg(card: ShareCard) {
 
 let fonts: { href: string; files: Promise<Uint8Array[]> } | undefined;
 export function shareFonts(d: Dependencies, base: URL) {
-  if (fonts?.href !== base.href) {
-    const files = Promise.all(["Inter-Regular", "Inter-SemiBold"].map(async (name) => {
-      const response = await d.fetch(new URL(`/brand/${name}.ttf`, base));
+  if (fonts?.href === base.href) return fonts.files;
+  const entry = {
+    href: base.href,
+    files: Promise.all(["Inter-Regular", "Inter-SemiBold"].map(async (name) => {
+      const response = await d.fetch(new URL(`/brand/${name}.ttf`, base), { redirect: "error", signal: AbortSignal.timeout(10_000) });
       const bytes = new Uint8Array(await response.arrayBuffer());
       // O app responde 200 com o index.html para arquivo ausente; sem fonte, o PNG sairia sem texto e ficaria guardado.
       if (!response.ok || bytes[0] !== 0 || bytes[1] !== 1 || bytes[2] !== 0 || bytes[3] !== 0) throw unavailable();
       return bytes;
-    })).catch(() => { fonts = undefined; throw unavailable(); });
-    fonts = { href: base.href, files };
-  }
-  return fonts.files;
+    // A falha sai do cache para o próximo pedido tentar de novo.
+    })).catch(() => { if (fonts === entry) fonts = undefined; throw unavailable(); }),
+  };
+  fonts = entry;
+  return entry.files;
 }
 
 export async function renderShare(card: ShareCard, fontBuffers: Uint8Array[]) {
@@ -98,13 +103,21 @@ export async function renderShare(card: ShareCard, fontBuffers: Uint8Array[]) {
 }
 
 const logoPath = /^logo\/dark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(svg|png)$/;
-/** Logo branca da marca. WebP fica de fora (o desenho não lê WebP); sem logo ou com falha, a imagem usa o nome. */
+/** Logo branca da marca. WebP fica de fora (o desenho não lê WebP); sem logo, com falha ou acima dos limites, a imagem usa o nome. */
 export async function shareLogo(admin: SupabaseClient, path: string | null): Promise<ShareCard["logo"]> {
   const match = path?.match(logoPath);
   if (!path || !match) return null;
   const { data, error } = await admin.storage.from(bucket).download(path);
   if (error || !data) return null;
-  return { type: match[1] === "svg" ? "image/svg+xml" : "image/png", bytes: new Uint8Array(await data.arrayBuffer()) };
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  if (match[1] === "png") {
+    // O resvg decodifica o PNG inteiro: acima de 4096 × 1024 px, a memória da Edge não comporta.
+    const size = matchesSignature("image/png", bytes) ? imageSize("image/png", bytes) : null;
+    return size && size.width * size.height <= 4_194_304 ? { type: "image/png", bytes } : null;
+  }
+  // Os mesmos limites do envio (nós, custo, camadas, tamanho e o desenho de conferência), também para SVG que chegou ao bucket por outro caminho.
+  try { return { type: "image/svg+xml", bytes: new TextEncoder().encode((await normalizeBrandSvg(bytes, "dark")).svg) }; }
+  catch { return null; }
 }
 
 /** `key` é `catalogo` ou `curso-<slug>`; a versão vem de shareVersion, então o mesmo nome guarda sempre o mesmo conteúdo. */

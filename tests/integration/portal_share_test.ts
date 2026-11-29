@@ -143,8 +143,8 @@ Deno.test("share: logo só em SVG ou PNG do caminho da marca e dentro dos limite
     [dark(1, "svg")]: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#fff"/><script>alert(1)</script></svg>',
     [dark(2, "svg")]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10">${'<rect width="1" height="1"/>'.repeat(1800)}</svg>`,
     [dark(3, "svg")]: "<svg/>",
-    [dark(1, "png")]: pngHeader(4096, 1024),
-    [dark(2, "png")]: pngHeader(4097, 1024),
+    [dark(1, "png")]: pngHeader(2048, 512),
+    [dark(2, "png")]: pngHeader(2049, 512),
     [dark(3, "png")]: pngHeader(4096, 4096),
     [dark(4, "png")]: "não é PNG, mas tem mais de trinta bytes de conteúdo",
   };
@@ -162,7 +162,7 @@ Deno.test("share: logo só em SVG ou PNG do caminho da marca e dentro dos limite
   assertEquals(requests[0].url.pathname, `/storage/v1/object/icarus-brand/${dark(1, "svg")}`);
   assertEquals(await shareLogo(admin, dark(2, "svg")), null);
   assertEquals(await shareLogo(admin, dark(3, "svg")), null);
-  assertEquals(await shareLogo(admin, dark(1, "png")), { type: "image/png", bytes: pngHeader(4096, 1024) });
+  assertEquals(await shareLogo(admin, dark(1, "png")), { type: "image/png", bytes: pngHeader(2048, 512) });
   for (const n of [2, 3, 4]) assertEquals(await shareLogo(admin, dark(n, "png")), null, String(n));
   assertEquals(await shareLogo(admin, dark(5, "png")), null);
 });

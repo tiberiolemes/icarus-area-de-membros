@@ -1253,6 +1253,7 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "São aceitos SVG, PNG e WebP de até 500 KB.",
           "PNG e WebP precisam de pelo menos 240 × 60 px e de no máximo 4096 px de cada lado.",
+          "Na [imagem de compartilhamento](/ajuda/portal-publico) do portal público, a logo branca entra em SVG ou em PNG de até 2048 × 512 px, ou outra medida com a mesma área. Fora disso, a imagem mostra o nome da instalação.",
           "Em SVG, converta os textos em curvas no programa de desenho antes de enviar. A plataforma limpa o arquivo e recorta as margens vazias.",
         ],
         note: "Sem a logo branca, a colorida aparece nos dois temas. Em arquivos SVG, a prévia avisa quando a proporção é extrema e, na logo branca e no ícone, quando falta contraste no escuro. Em PNG e WebP não há aviso, então confira a prévia com atenção.",
@@ -1403,7 +1404,7 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "O fundo é a **Cor da marca**, escolhida em [Plataforma e marca](/ajuda/marca-da-plataforma).",
           "Por cima, em branco, vão a **Logo branca**, o nome do curso, uma linha da descrição e os números de aulas, duração e nota.",
-          "Sem logo branca em SVG ou PNG, a imagem mostra o nome da instalação no lugar da logo.",
+          "A logo branca entra em SVG ou em PNG de até 2048 × 512 px, ou outra medida com a mesma área. Em WebP, em PNG maior ou sem logo branca, a imagem mostra o nome da instalação no lugar da logo.",
           "Na imagem do catálogo, o título é o **Título do topo**.",
           "A imagem é refeita sozinha quando o que ela mostra muda.",
         ],

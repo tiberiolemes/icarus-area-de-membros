@@ -111,9 +111,9 @@ export async function shareLogo(admin: SupabaseClient, path: string | null): Pro
   if (error || !data) return null;
   const bytes = new Uint8Array(await data.arrayBuffer());
   if (match[1] === "png") {
-    // O resvg decodifica o PNG inteiro: acima de 4096 × 1024 px, a memória da Edge não comporta.
+    // O resvg decodifica o PNG inteiro e a logo sai em 240 × 64: acima de 2048 × 512 px só gasta memória do worker, que também serve o HTML.
     const size = matchesSignature("image/png", bytes) ? imageSize("image/png", bytes) : null;
-    return size && size.width * size.height <= 4_194_304 ? { type: "image/png", bytes } : null;
+    return size && size.width * size.height <= 1_048_576 ? { type: "image/png", bytes } : null;
   }
   // Os mesmos limites do envio (nós, custo, camadas, tamanho e o desenho de conferência), também para SVG que chegou ao bucket por outro caminho.
   try { return { type: "image/svg+xml", bytes: new TextEncoder().encode((await normalizeBrandSvg(bytes, "dark")).svg) }; }

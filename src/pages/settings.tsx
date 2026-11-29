@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Bell, Building2, Camera, Check, CreditCard, LockKeyhole, Shield, UserRound } from "lucide-react";
-import { cache, downloadBlob, client, date, edge, money, rpc } from "../api";
+import { Bell, Building2, Camera, CreditCard, LockKeyhole, Shield, UserRound } from "lucide-react";
+import { cache, downloadBlob, client, date, edge, rpc } from "../api";
 import type { Profile } from "../api";
 import { useAuth, useBootstrap } from "../auth";
 import {
@@ -18,7 +18,7 @@ import {
 import { Upload } from "../upload";
 import { PrivateImage } from "../media";
 import { FallbackAvatar } from "../avatar-fallback";
-import { installmentOffer } from "../plan-price";
+import { PlanCard } from "../plan-price";
 import { CompanyFields, companyData, companyKeys } from "./access";
 import type { OnboardingQuestion } from "./access";
 import { NotificationPreferences } from "./notifications";
@@ -172,6 +172,8 @@ function CompanyOverview({
 export function Settings() {
   const boot = useBootstrap(),
     p = boot.data!.profile,
+    // A equipe recebe também os planos fora da lista, para as regras de acesso; aqui ficam só os da lista.
+    offers = boot.data!.plans.filter((plan) => plan.active && plan.listed !== false),
     [params] = useSearchParams(),
     tab =
       settingsTabs.find(([id]) => id === params.get("aba"))?.[0] ?? "perfil",
@@ -381,44 +383,17 @@ export function Settings() {
               </p>
               <h2 className="student-account-plans">Planos disponíveis</h2>
               <div className="plan-cards">
-                {boot
-                  .data!.plans.filter((plan) => plan.active)
-                  .map((plan) => {
-                    const offer = installmentOffer(plan.price_cents);
-                    return (
-                      <article className="plan-card" key={plan.id}>
-                        <h3>{plan.name}</h3>
-                        <p className="plan-card-duration">
-                          {plan.access_months === 1 ? "1 mês de acesso" : `${plan.access_months} meses de acesso`}
-                        </p>
-                        {offer ? (
-                          <div className="plan-card-price">
-                            <p className="plan-card-installment">
-                              {plan.interest_free ? "" : "em até "}{offer.count}x de{" "}
-                              <strong>{money(offer.installmentCents)}</strong>{" "}
-                              {plan.interest_free ? "sem juros" : "no cartão"}
-                            </p>
-                            <p>ou {money(plan.price_cents)} à vista</p>
-                            {!plan.interest_free && <p className="plan-card-note">Valor final da parcela confirmado no pagamento.</p>}
-                          </div>
-                        ) : (
-                          <p className="plan-card-installment"><strong>Gratuito</strong></p>
-                        )}
-                        <ul>
-                          {plan.benefits.map((b) => (
-                            <li key={b}><Check size={18} aria-hidden="true" />{b}</li>
-                          ))}
-                        </ul>
-                        {p.current_plan_id === plan.id ? <span className="badge">Seu plano atual</span> : (
-                          <Link className="button primary" to={"/checkout?plano=" + encodeURIComponent(plan.slug)}>
-                            Assinar
-                          </Link>
-                        )}
-                      </article>
-                    );
-                  })}
+                {offers.map((plan) => (
+                  <PlanCard plan={plan} key={plan.id}>
+                    {p.current_plan_id === plan.id ? <span className="badge">Seu plano atual</span> : (
+                      <Link className="button primary" to={"/checkout?plano=" + encodeURIComponent(plan.slug)}>
+                        Assinar
+                      </Link>
+                    )}
+                  </PlanCard>
+                ))}
               </div>
-              {!boot.data!.plans.some((plan) => plan.active) && (
+              {!offers.length && (
                 <Notice>
                   Assinaturas indisponíveis no momento. Nenhum plano ativo foi
                   publicado.

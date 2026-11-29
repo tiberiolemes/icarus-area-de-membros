@@ -2016,6 +2016,7 @@ export function AdminPlans() {
                   .filter(Boolean),
                 active: check(data, "active"),
                 interest_free: check(data, "interest_free"),
+                listed: check(data, "listed"),
               });
             }}
           >
@@ -2071,6 +2072,18 @@ export function AdminPlans() {
             <small className="check-hint" id="plan-interest-free-hint">
               Ligue só se a sua conta do Asaas não repassa juros do parcelamento ao aluno.
             </small>
+            <label className="check">
+              <input
+                type="checkbox"
+                name="listed"
+                defaultChecked={editing?.listed !== false}
+                aria-describedby="plan-listed-hint"
+              />
+              Mostrar na lista de planos
+            </label>
+            <small className="check-hint" id="plan-listed-hint">
+              Desligado, o plano sai da lista de planos e só é vendido pelo link dele e pelo curso ou módulo que ele libera.
+            </small>
           </Form>
           </FormHeadingTarget.Provider>
         </section>
@@ -2096,12 +2109,15 @@ export function AdminPlans() {
                 className="commercial-panel commercial-plan"
                 key={plan.id}
               >
-                <span
-                  className="badge"
-                  data-tone={plan.active ? "success" : undefined}
-                >
-                  {plan.active ? "Ativo" : "Inativo"}
-                </span>
+                <div className="commercial-plan-badges">
+                  <span
+                    className="badge"
+                    data-tone={plan.active ? "success" : undefined}
+                  >
+                    {plan.active ? "Ativo" : "Inativo"}
+                  </span>
+                  {plan.listed === false && <span className="badge">Fora da lista</span>}
+                </div>
                 <h3>{text(plan, "name")}</h3>
                 <p className="commercial-price">
                   {money(Number(plan.price_cents))}

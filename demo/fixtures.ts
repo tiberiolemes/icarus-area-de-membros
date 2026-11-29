@@ -25,7 +25,10 @@ const profiles: Profile[] = demoAccounts.map((account, index) => ({
 }));
 export const plans: Plan[] = [
   { id: demoId(21), name: "Membro Pro · Demonstração", slug: "pro-demo", price_cents: 0, access_months: 12,
-    benefits: ["Cursos, materiais e comunidade de demonstração"], active: true, interest_free: false },
+    benefits: ["Cursos, materiais e comunidade de demonstração"], active: true, interest_free: false, listed: true },
+  // Plano avulso do curso Design System, o único com Planos selecionados, para a página do curso mostrar Comprar este curso.
+  { id: demoId(22), name: "Design System · Demonstração", slug: "design-system-demo", price_cents: 9900, access_months: 12,
+    benefits: ["Curso Design System para produtos"], active: true, interest_free: false, listed: true },
 ];
 export const spaces = [
   { id: demoId(31), name: "Geral", description: "Conversas e apresentações da comunidade de demonstração.", can_post: true },

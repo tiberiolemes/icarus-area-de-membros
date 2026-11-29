@@ -208,3 +208,39 @@ it("preserva o endereço do pedido no link de entrada sem recibo", async () => {
   expect(await screen.findByRole("link", { name: /^Entrar$/ }))
     .toHaveAttribute("href", "/entrar?returnTo=" + encodeURIComponent("/pedido/" + order));
 });
+
+function publicPlans(path: string) {
+  const listed = { id: "listed-id", slug: "assinatura", name: "Assinatura", price_cents: 58800, access_months: 12, benefits: [], active: true, listed: true };
+  const unlisted = { id: "avulso-id", slug: "curso-avulso", name: "Curso avulso", price_cents: 19700, access_months: 12, benefits: [], active: true, listed: false };
+  const bodies: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (url.includes("app_public_context")) {
+      bodies.push(body);
+      // Como o servidor: o plano fora da lista só volta quando o link pede por ele.
+      return Response.json({ plans: body.p_plan === unlisted.slug ? [listed, unlisted] : [listed], legal_ready: true, legal_versions: [] });
+    }
+    if (url.includes("capabilities")) return Response.json({ asaas: false });
+    throw new Error("Endpoint fora da fixture");
+  }));
+  render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}>
+    <Routes><Route path="/checkout" element={<Checkout />} /></Routes>
+  </MemoryRouter></QueryClientProvider>);
+  return bodies;
+}
+
+it("o link de um plano fora da lista pede esse plano ao servidor e mostra só ele", async () => {
+  const bodies = publicPlans("/checkout?plano=curso-avulso");
+  expect(await screen.findByRole("heading", { level: 1, name: "Curso avulso" })).toBeVisible();
+  expect(bodies).toContainEqual({ p_plan: "curso-avulso" });
+  expect(screen.queryByRole("link", { name: /Assinar/ })).toBeNull();
+  expect(screen.queryByText("Assinatura")).toBeNull();
+});
+
+it("sem plano no link, o checkout lista só os planos da lista", async () => {
+  const bodies = publicPlans("/checkout");
+  expect(await screen.findByRole("link", { name: "Assinar Assinatura" })).toHaveAttribute("href", "/checkout?plano=assinatura");
+  expect(screen.queryByText("Curso avulso")).toBeNull();
+  expect(bodies.every((body) => !("p_plan" in body))).toBe(true);
+});

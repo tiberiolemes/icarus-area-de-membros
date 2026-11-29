@@ -86,3 +86,15 @@ it("benefícios aparecem com ícone de check", () => {
   expect(items.map((item) => item.textContent)).toEqual(plan.benefits);
   for (const item of items) expect(item.querySelector("svg.lucide-check[aria-hidden='true']")).not.toBeNull();
 });
+
+it("plano fora da lista não aparece entre os planos disponíveis, mesmo quando o bootstrap da equipe o traz", () => {
+  mount([plan, { ...plan, id: "avulso", name: "Avulso", slug: "avulso", listed: false }]);
+  expect(card("PRO")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Avulso" })).toBeNull();
+});
+
+it("só com planos fora da lista, a aba avisa que não há assinaturas", () => {
+  mount([{ ...plan, listed: false }]);
+  expect(screen.queryByRole("heading", { name: "PRO" })).toBeNull();
+  expect(screen.getByText(/Assinaturas indisponíveis no momento/)).toBeVisible();
+});

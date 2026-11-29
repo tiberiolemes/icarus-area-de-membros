@@ -279,7 +279,8 @@ export const memberArticles: HelpArticle[] = [
         intro: "O cadeado e o selo **Acesso restrito** aparecem quando o seu plano não inclui aquele conteúdo ou quando a validade do plano terminou.",
         steps: [
           "Clique em **Consultar acesso** no cartão, ou abra o conteúdo bloqueado.",
-          "Clique em **Ver planos disponíveis** para conhecer as opções de assinatura.",
+          "Se o curso ou o módulo pode ser comprado, a página mostra o plano que o libera, com a parcela e o valor à vista. Clique em **Comprar este curso** ou **Comprar este módulo** para ir ao pagamento. Quando mais de um plano libera o conteúdo, escolha um e clique em **Comprar**.",
+          "Se não aparece botão de compra, clique em **Ver planos disponíveis** para conhecer as opções de assinatura.",
         ],
       },
       {

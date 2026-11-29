@@ -896,6 +896,7 @@ RLS ativada.
 | `active` | `boolean` | Não | `false` |
 | `created_at` | `timestamp with time zone` | Não | `now()` |
 | `interest_free` | `boolean` | Não | `false` |
+| `listed` | `boolean` | Não | `true` |
 
 **Chaves e restrições**
 

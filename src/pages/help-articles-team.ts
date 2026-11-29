@@ -205,7 +205,7 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "**Todos os membros** libera o curso para qualquer conta ativa.",
           "**Assinatura ativa** exige um plano em vigor, seja qual for.",
-          "**Planos selecionados** exige um dos planos marcados em **Planos permitidos quando restrito**.",
+          "**Planos selecionados** exige um dos planos marcados em **Planos permitidos quando restrito**. O aluno sem acesso vê na página do curso os planos marcados que estão ativos e têm preço, cada um com o botão **Comprar**, que leva ao pagamento daquele plano. Com um plano só, o botão é **Comprar este curso**, e no módulo com regra própria, **Comprar este módulo**.",
           "**Herdar do curso** aparece só no módulo e é o padrão dele. Se você escolher outra opção no módulo, o aluno precisa atender à regra do curso e também à do módulo. Seções e aulas não têm regra própria.",
         ],
         warn: "Escolheu **Planos selecionados**? Marque pelo menos um plano. Sem nenhum marcado, nenhum aluno consegue entrar.",
@@ -935,13 +935,35 @@ export const teamArticles: HelpArticle[] = [
             text: "Marque **Parcelamento sem juros no cartão** só se a sua conta do Asaas não repassa juros do parcelamento ao aluno.",
             note: "Com a marcação, o cartão do plano diz, por exemplo, **12x de R$ 49,00 sem juros**. Sem ela, diz **em até 12x de R$ 49,00 no cartão** e avisa que o valor final da parcela é confirmado no pagamento. A marcação muda só o texto. Quem decide os juros é a configuração da conta do Asaas.",
           },
+          {
+            text: "Deixe **Mostrar na lista de planos** marcado para o plano aparecer junto dos planos da assinatura. Desmarque para vender um curso avulso sem misturá-lo a eles.",
+            note: "Fora da lista, o plano sai da aba **Assinatura** do aluno e do checkout aberto sem plano escolhido. Ele continua à venda pelo link dele e pelo botão **Comprar** do curso ou do módulo que ele libera. Na lista de **Planos**, ele aparece com o selo **Fora da lista**. Fora da lista não esconde o plano de quem tem o link, então não use o recurso para um preço exclusivo.",
+          },
           "Mantenha **Plano ativo** marcado e clique em **Salvar plano**.",
+        ],
+      },
+      {
+        title: "Vender um curso avulso",
+        intro: "Um curso avulso é um plano com o nome e o preço do curso, ligado só a ele pela regra de acesso.",
+        steps: [
+          "Crie um plano com o nome do curso, o **Preço em reais** e os **Meses de acesso**.",
+          "Desmarque **Mostrar na lista de planos**, para o plano não aparecer entre os planos da assinatura, e clique em **Salvar plano**.",
+          "Em **Cursos e aulas**, abra o curso e escolha **Planos selecionados** em **Regra de acesso**.",
+          "Em **Planos permitidos quando restrito**, marque o plano do curso. Marque também os planos de assinatura que continuam liberando o curso.",
+          "Clique em **Salvar curso**.",
+        ],
+        list: [
+          "O aluno que abre o curso sem acesso vê o plano com a parcela, o valor à vista e o botão **Comprar este curso**, que leva direto ao pagamento.",
+          "Se mais de um plano libera o curso, cada um aparece com o botão **Comprar**, do mais barato ao mais caro.",
+          "Plano inativo ou com preço zero não aparece para compra. Quem já tem acesso e a equipe não veem os botões.",
+          "Para vender só um módulo, faça o mesmo na regra de acesso do módulo. O botão vira **Comprar este módulo**.",
         ],
       },
       {
         title: "Onde o plano aparece",
         list: [
-          "Na aba **Assinatura** das configurações do aluno, em um cartão com a parcela de 12 vezes em destaque, o valor à vista e o botão **Assinar**.",
+          "Na aba **Assinatura** das configurações do aluno, em um cartão com a parcela de 12 vezes em destaque, o valor à vista e o botão **Assinar**, quando **Mostrar na lista de planos** está marcado.",
+          "Na página do curso ou do módulo que ele libera, para o aluno que ainda não tem acesso, com o botão **Comprar**. Vale também para o plano fora da lista.",
           "No checkout, que é a página de pagamento. O link é o endereço da sua plataforma seguido de `/checkout?plano=` e do endereço do plano, como em `https://membros.seudominio.com.br/checkout?plano=plano-anual`. É esse link que você divulga.",
           "Nas regras de acesso de cursos, materiais, espaços da comunidade e encontros.",
         ],
@@ -949,7 +971,7 @@ export const teamArticles: HelpArticle[] = [
       },
       {
         title: "Pausar um plano",
-        intro: "Planos não são excluídos. Um plano inativo deixa de aparecer para assinatura e no checkout. Quem já assinou continua com o acesso até o fim da vigência.",
+        intro: "Planos não são excluídos. Um plano inativo deixa de aparecer para assinatura, no checkout e nos cursos que ele libera. Quem já assinou continua com o acesso até o fim da vigência.",
         steps: [
           "Clique em **Editar plano**.",
           "Desmarque **Plano ativo** e clique em **Salvar plano**.",

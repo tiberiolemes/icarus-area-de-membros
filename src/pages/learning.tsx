@@ -27,7 +27,7 @@ import {
   Check,
 } from "lucide-react";
 import { AppError, cache, edge, errorMessage, rpc, safeUrl, useRpc } from "../api";
-import type { Course, Lesson, Material, Module } from "../api";
+import type { Course, Lesson, Material, Module, UnlockPlan } from "../api";
 import { courseLessonPath } from "../course-paths";
 import { useAuth, useBootstrap } from "../auth";
 import {
@@ -51,6 +51,7 @@ import { LessonComments, LessonEngagementActions, LessonEngagementTab, LessonNot
 import { LessonCta, LessonDescription, useLessonPresentation } from "./lesson-presentation";
 import { notificationListKey, reconcileNotificationQueries } from "./notifications";
 import { RatingForm, Stars } from "../rating";
+import { PlanCard } from "../plan-price";
 import type { Rating } from "../rating";
 import "../lesson-stitch.css";
 
@@ -155,7 +156,8 @@ export function CoursePage() {
                     {role === "member" && data.course.can_access && courseRatable(data.course) && <CourseRating course={data.course} />}
                   </CourseFeature>
                 )}
-                {!data.course.can_access && <AccessRequired />}
+                {!data.course.can_access ? <AccessRequired plans={data.course.unlock_plans} />
+                  : modulo && modules?.[0] && !modules[0].can_access && <AccessRequired plans={modules[0].unlock_plans} module />}
                 {modulo && (
                   <Progress
                     value={curriculumPercent(moduleStats)}
@@ -182,8 +184,10 @@ export function CoursePage() {
     </>
   );
 }
-export function AccessRequired({ reason }: { reason?: string }) {
-  return (
+// Sem plano para comprar (assinatura, equipe ou nenhum plano ativo), fica o aviso com a lista geral de planos.
+export function AccessRequired({ reason, plans = [], module = false }: { reason?: string; plans?: UnlockPlan[]; module?: boolean }) {
+  const item = module ? "este módulo" : "este curso";
+  if (!plans.length) return (
     <Notice>
       <strong>Conteúdo com acesso restrito</strong>
       <p>
@@ -192,6 +196,25 @@ export function AccessRequired({ reason }: { reason?: string }) {
       </p>
       <Link className="text-action" to="/app/configuracoes?aba=assinatura">Ver planos disponíveis</Link>
     </Notice>
+  );
+  const single = plans.length === 1;
+  return (
+    <section className="access-plans" aria-labelledby="access-plans-title">
+      <Notice>
+        <h2 id="access-plans-title">Conteúdo com acesso restrito</h2>
+        <p>{reason ?? (single ? `Compre o plano abaixo para liberar ${item}.` : `Escolha um dos planos abaixo para liberar ${item}.`)}</p>
+      </Notice>
+      <div className="plan-cards">
+        {plans.map((plan) => (
+          <PlanCard plan={plan} key={plan.id}>
+            <Link className="button primary" to={"/checkout?plano=" + encodeURIComponent(plan.slug)}
+              aria-label={single ? undefined : "Comprar " + plan.name}>
+              {single ? "Comprar " + item : "Comprar"}
+            </Link>
+          </PlanCard>
+        ))}
+      </div>
+    </section>
   );
 }
 type LessonDetail = {
@@ -966,7 +989,9 @@ export function LessonPage() {
                         </div>
                       )}
                     </section>
-                    {!data.can_access ? <AccessRequired reason={data.reason} /> : (
+                    {!data.can_access ? (course.data!.course.can_access
+                      ? <AccessRequired reason={data.reason} plans={module?.unlock_plans} module />
+                      : <AccessRequired reason={data.reason} plans={course.data!.course.unlock_plans} />) : (
                       <>
                         {progressError && (
                           <Notice error>Ponto de retomada não confirmado. {progressError} Use Salvar ponto de retomada para tentar novamente.</Notice>

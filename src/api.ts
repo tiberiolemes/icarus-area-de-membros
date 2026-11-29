@@ -273,7 +273,11 @@ export type Plan = {
   benefits: string[];
   active: boolean;
   interest_free?: boolean;
+  /** Fora da lista, o plano só é vendido pelo link /checkout?plano= e pelo curso ou módulo que libera. */
+  listed?: boolean;
 };
+/** Plano ativo e com preço que libera um curso ou módulo bloqueado; o servidor manda só para o aluno sem acesso. */
+export type UnlockPlan = Pick<Plan, "id" | "slug" | "name" | "price_cents" | "access_months" | "interest_free">;
 export type Bootstrap = {
   profile: Profile;
   plans: Plan[];
@@ -299,6 +303,7 @@ export type Course = {
   can_access: boolean;
   /** Média pública de uma casa; null abaixo de 5 avaliações de alunos. */
   rating: { average: number; count: number } | null;
+  unlock_plans?: UnlockPlan[];
 };
 export type Lesson = {
   id: string;
@@ -330,6 +335,7 @@ export type Module = {
   title: string;
   order_index: number;
   can_access: boolean;
+  unlock_plans?: UnlockPlan[];
   sections: Section[];
 };
 export type Material = {

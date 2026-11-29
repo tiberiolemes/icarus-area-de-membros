@@ -263,7 +263,7 @@ header {
 
 Com o **Portal público** ligado, o catálogo (`/`), as páginas de curso e de aula de prévia (`/cursos/...`), o `sitemap.xml`, o `robots.txt` e os arquivos em `/portal-arquivos/` vêm da Edge `portal`. Ela devolve o `index.html` publicado com título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo visível já no HTML, para o Google e as prévias de link do WhatsApp, LinkedIn e Facebook. Com o portal desligado, ela devolve o mesmo `index.html` sem alteração (com `noindex,nofollow`) e 404 nos arquivos, então o trecho abaixo pode entrar antes de ligar o portal.
 
-Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge.
+Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página.
 
 ```caddyfile
 dominio.com.br {
@@ -303,7 +303,7 @@ dominio.com.br {
 
 O Supabase hospedado entrega o HTML das Edge Functions como texto puro no domínio dele, por isso o Caddy fixa o `Content-Type` das páginas e remove a CSP da resposta, para valer só a do site. Numa instalação Docker, a origem do `reverse_proxy` é a da API local.
 
-- A Edge lê o `index.html` em `APP_ORIGIN/index.html` ou no endereço de `PORTAL_SHELL_URL`, com prazo de 5 segundos e sem seguir redirecionamento, e o revalida com `If-None-Match` a cada pedido. Se ele estiver fora do ar, redirecionado ou sem `<div id="root"></div>` e o `meta robots` com `noindex,nofollow` (deploy em andamento, servidor mal configurado), a Edge responde 503 e o `handle_response` entrega o `index.html` estático.
+- A Edge lê o `index.html` em `APP_ORIGIN/index.html` ou no endereço de `PORTAL_SHELL_URL`, com prazo de 5 segundos e sem seguir redirecionamento, e o revalida com `If-None-Match` a cada pedido. Se ele estiver fora do ar, redirecionado ou sem `<div id="root"></div>` e o `meta robots` com `noindex,nofollow` (deploy em andamento, servidor mal configurado), a Edge responde 503 e o `handle_response` entrega o `index.html` estático. O pedido do `index.html` leva o cabeçalho `X-Icarus-Portal-Shell: 1`, e a Edge que o recebe responde 503 na hora, então uma origem que aponte de volta para a própria Edge não entra em laço.
 - As fontes da imagem de compartilhamento vêm de `/brand/Inter-Regular.ttf` e `/brand/Inter-SemiBold.ttf` na mesma origem do `index.html`.
 - Imagens de compartilhamento e capas saem com `Cache-Control: public, max-age=31536000, immutable`, porque o endereço muda com o conteúdo. As páginas, o `sitemap.xml` e o `robots.txt` saem com `no-cache`.
 - Ao desligar o portal, esconder ou despublicar um curso, a próxima resposta da Edge já é a página de hoje ou 404 com `noindex`, e a imagem e a capa deixam de ser servidas pela origem. Cópias em cache (navegador, CDN e prévias de link já geradas nas redes) e a imagem guardada no bucket `icarus-brand` podem continuar existindo até expirarem ou serem removidas.

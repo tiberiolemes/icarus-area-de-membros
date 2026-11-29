@@ -8,7 +8,8 @@ const slug = "[a-z0-9]+(?:-[a-z0-9]+)*", uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f
 const route = (pattern: string) => new RegExp(`^${pattern}$`);
 const routes = {
   course: route(`/cursos/(${slug})/?`),
-  lesson: route(`/cursos/(${slug})/(${slug})/~(${uuid})`),
+  // O `~` pode chegar codificado (%7E) de quem normaliza o endereço.
+  lesson: route(`/cursos/(${slug})/(${slug})/(?:~|%7[Ee])(${uuid})`),
   cover: route(`/portal-arquivos/capa/(${slug})/(${uuid})`),
   catalogImage: route(`/portal-arquivos/imagem/catalogo/(${version})\\.png`),
   courseImage: route(`/portal-arquivos/imagem/curso/(${slug})/(${version})\\.png`),
@@ -34,12 +35,15 @@ async function call<T>(client: SupabaseClient, name: string, args?: Record<strin
 const shellUrl = (d: Dependencies) => d.env("PORTAL_SHELL_URL") || `${new URL(appOrigin(d.env)).origin}/index.html`;
 const robotsMarker = /<meta name="robots" content="noindex,nofollow"\s*\/?>/;
 let shellCache: { url: string; etag: string; html: string } | undefined;
+// Marca o pedido do shell: se a origem do index.html apontar de volta para esta Edge, ela responde 503 na hora, sem laço.
+const shellHeader = "X-Icarus-Portal-Shell";
 /** index.html publicado, sem seguir redirecionamento: fora do ar, redirecionado ou sem os marcadores, 503 e o Caddy serve o estático. */
-export async function loadShell(d: Dependencies): Promise<string> {
+export async function loadShell(d: Dependencies, signal?: AbortSignal): Promise<string> {
   const url = shellUrl(d), cached = shellCache?.url === url ? shellCache : undefined;
   let response: Response;
   try {
-    response = await d.fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5_000), headers: cached ? { "If-None-Match": cached.etag } : {} });
+    const timeout = AbortSignal.timeout(5_000);
+    response = await d.fetch(url, { redirect: "manual", signal: signal ? AbortSignal.any([timeout, signal]) : timeout, headers: { [shellHeader]: "1", ...cached ? { "If-None-Match": cached.etag } : {} } });
   } catch { throw unavailable(); }
   if (cached && response.status === 304) return cached.html;
   if (response.status !== 200) { await response.body?.cancel(); throw unavailable(); }
@@ -82,8 +86,8 @@ async function shareResponse(d: Dependencies, admin: SupabaseClient, origin: str
 const html = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
 const text = (body: string, type: string) => new Response(body, { headers: { "Content-Type": type, "Cache-Control": "no-cache" } });
 /** Página pública: o index.html com a página montada; desligado, o index.html sem alteração; curso ou aula indisponível, ele com 404. */
-async function page(d: Dependencies, build: () => Promise<PortalPage | Response>) {
-  const [shell, result] = await Promise.allSettled([loadShell(d), build()]);
+async function page(d: Dependencies, signal: AbortSignal, build: () => Promise<PortalPage | Response>) {
+  const [shell, result] = await Promise.allSettled([loadShell(d, signal), build()]);
   if (result.status === "fulfilled" && result.value instanceof Response) return result.value;
   if (shell.status === "rejected") throw shell.reason;
   if (result.status === "rejected") {
@@ -107,8 +111,8 @@ function catalogArgs(params: URLSearchParams): CatalogArgs {
   };
 }
 
-async function respond(d: Dependencies, url: URL): Promise<Response> {
-  const path = publicPath(url), origin = new URL(appOrigin(d.env)).origin, c = clients(d);
+async function respond(d: Dependencies, req: Request): Promise<Response> {
+  const url = new URL(req.url), path = publicPath(url), origin = new URL(appOrigin(d.env)).origin, c = clients(d);
   const context = () => call<PortalContext>(c.user, "app_public_context");
   let m: RegExpMatchArray | null;
   if (path === "/sitemap.xml" || path === "/robots.txt") {
@@ -132,7 +136,7 @@ async function respond(d: Dependencies, url: URL): Promise<Response> {
     const [ctx, data] = await file(Promise.all([context(), call<PortalCourse>(c.user, "app_portal_course", { p_slug: m[1] })]));
     return shareResponse(d, c.admin, origin, `curso-${m[1]}`, await courseShare(ctx, data.course), m[2], ctx.logo_dark ?? null);
   }
-  if (path === "/") return page(d, async () => {
+  if (path === "/") return page(d, req.signal, async () => {
     const args = catalogArgs(url.searchParams);
     const [ctx, data, all] = await Promise.all([context(), call<PortalCatalog>(c.user, "app_portal_catalog", args), args.p_query ? call<PortalCatalog>(c.user, "app_portal_catalog") : null]);
     const image = await catalogShare(ctx, all ?? data);
@@ -140,7 +144,7 @@ async function respond(d: Dependencies, url: URL): Promise<Response> {
   });
   if ((m = path.match(routes.course))) {
     const courseSlug = m[1];
-    return page(d, async () => {
+    return page(d, req.signal, async () => {
       const [ctx, data] = await Promise.all([context(), call<PortalCourse>(c.user, "app_portal_course", { p_slug: courseSlug })]);
       const image = await courseShare(ctx, data.course);
       return coursePage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, logoUrl(d.env, ctx.logo_light));
@@ -148,7 +152,7 @@ async function respond(d: Dependencies, url: URL): Promise<Response> {
   }
   if ((m = path.match(routes.lesson))) {
     const [, courseSlug, moduleSlug, id] = m;
-    return page(d, async () => {
+    return page(d, req.signal, async () => {
       const [ctx, data] = await Promise.all([context(), call<PortalLesson>(c.user, "app_portal_lesson", { p_id: id })]);
       const canonical = `${origin}/cursos/${data.course.slug}/${data.module.slug}/~${data.lesson.id}`;
       if (data.course.slug !== courseSlug || data.module.slug !== moduleSlug) return new Response(null, { status: 301, headers: { Location: canonical, "Cache-Control": "no-cache" } });
@@ -158,14 +162,15 @@ async function respond(d: Dependencies, url: URL): Promise<Response> {
       return lessonPage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, logoUrl(d.env, ctx.logo_light));
     });
   }
-  return html(await loadShell(d), 404);
+  return html(await loadShell(d, req.signal), 404);
 }
 
 export function createHandler(d: Dependencies = defaults) {
   return async (req: Request): Promise<Response> => {
+    if (req.headers.has(shellHeader)) return new Response("Shell do portal indisponível.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método não permitido.", { status: 405, headers: { Allow: "GET, HEAD", "Content-Type": "text/plain; charset=utf-8" } });
     let res: Response;
-    try { res = await respond(d, new URL(req.url)); }
+    try { res = await respond(d, req); }
     catch (error) {
       const e = error instanceof HttpError ? error : unavailable();
       res = new Response(e.message, { status: e.status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });

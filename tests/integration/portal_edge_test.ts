@@ -32,14 +32,14 @@ function fixtures() {
   };
 }
 type Data = ReturnType<typeof fixtures>;
-type Route = (url: URL, init: RequestInit) => Response | undefined;
+type Route = (url: URL, init: RequestInit) => Response | Promise<Response> | undefined;
 function deps({ data = fixtures(), refusal = {}, route = () => undefined, env = {} }: { data?: Data; refusal?: Record<string, string>; route?: Route; env?: Record<string, string> } = {}) {
   const requests: { url: URL; method: string; headers: Headers; body: unknown; init: RequestInit }[] = [];
   const values: Record<string, string> = { SUPABASE_URL: "http://127.0.0.1:58521", SUPABASE_ANON_KEY: "local-public", SUPABASE_SERVICE_ROLE_KEY: "local-test-secret", APP_ORIGIN: "http://127.0.0.1:8088", ICARUS_MODE: "local", ...env };
   const fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     requests.push({ url, method: init.method ?? "GET", headers: new Headers(init.headers), body: typeof init.body === "string" ? JSON.parse(init.body) : init.body, init });
-    const routed = route(url, init); if (routed) return routed;
+    const routed = await route(url, init); if (routed) return routed;
     if (url.href === "http://127.0.0.1:8088/index.html") return new Response(shell, { headers: { "content-type": "text/html" } });
     if (fonts[url.pathname]) return new Response(fonts[url.pathname].slice());
     const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
@@ -184,7 +184,7 @@ Deno.test("portal: regras de acesso sem plano, sem nota, sem duração e sem cad
   data.app_portal_course.testimonials = [];
   let html = await (await get(deps({ data }).handler, "/cursos/estrategia")).text();
   const ld = JSON.parse(between(html, '<script type="application/ld+json">', "</script>"));
-  assertEquals([ld.offers, ld.aggregateRating, ld.hasCourseInstance], [undefined, undefined, { "@type": "CourseInstance", courseMode: "Online" }]);
+  assertEquals([ld.offers, ld.aggregateRating, ld.hasCourseInstance], [undefined, undefined, undefined]);
   assertStringIncludes(html, '<meta name="description" content="Curso de Escola."/>');
   assertStringIncludes(html, "Este curso faz parte da assinatura da plataforma.");
   assertStringIncludes(html, 'href="/checkout">Ver planos</a>');
@@ -234,6 +234,17 @@ Deno.test("portal: aula de prévia com trilha, player, chamada e BreadcrumbList"
   const plain = await (await get(deps({ data: text }).handler, `/cursos/estrategia/modulo-1/~${preview}`)).text();
   assert(!plain.includes("portal-player") && !plain.includes("portal-description"));
   assertStringIncludes(plain, '<meta name="description" content="Aula de prévia do curso Estratégia."/>');
+  // Sem cadastro aberto, só "Entrar" (ruling 11) e o texto sem "Crie sua conta".
+  const closedSignup = fixtures();
+  closedSignup.app_public_context = { ...closedSignup.app_public_context, registration_enabled: false };
+  const entrar = await (await get(deps({ data: closedSignup }).handler, `/cursos/estrategia/modulo-1/~${preview}`)).text();
+  assertStringIncludes(entrar, `<p>Entre para assistir às aulas fechadas.</p><a class="button primary" href="/entrar?returnTo=%2Fapp%2Fcursos%2Festrategia%2Fmodulo-1%2F~${preview}">Entrar</a>`);
+  assert(!entrar.includes("Crie sua conta") && !entrar.includes("Criar conta"));
+  // O `~` codificado também abre a aula, com o canônico em `~`.
+  const encoded = await get(deps().handler, `/cursos/estrategia/modulo-1/%7E${preview}`);
+  assertEquals(encoded.status, 200);
+  assertStringIncludes(await encoded.text(), `<link rel="canonical" href="http://127.0.0.1:8088/cursos/estrategia/modulo-1/~${preview}"/>`);
+  assertEquals((await get(deps().handler, `/cursos/estrategia/modulo-1/%7e${preview}`)).status, 200);
 });
 
 Deno.test("portal: aula com slug antigo responde 301 para o endereço canônico", async () => {
@@ -295,16 +306,52 @@ Deno.test("portal: título, nome e topo com marcação saem escapados no HTML, n
   data.app_portal_catalog = { ...data.app_portal_catalog, title: evil, subtitle: evil, items: [{ ...card, title: evil, summary: evil }] };
   data.app_portal_course.course = { ...data.app_portal_course.course, title: evil, summary: evil, description: `<p>${escapeHtml(evil)}</p>` };
   data.app_portal_course.testimonials = [{ stars: 5, comment: evil, name: evil }];
-  for (const path of ["/", "/cursos/estrategia"]) {
+  data.app_portal_lesson = { ...data.app_portal_lesson, lesson: { id: preview, title: evil, body: `<p>${escapeHtml(evil)}</p>`, type: "text", duration_seconds: 0, has_media: false }, course: { slug: "estrategia", title: evil }, module: { slug: "modulo-1", title: evil } };
+  for (const path of ["/", "/cursos/estrategia", `/cursos/estrategia/modulo-1/~${preview}`]) {
     const html = await (await get(deps({ data }).handler, path)).text();
     assert(!html.includes("<script>alert(1)"), path);
     assertStringIncludes(between(html, '<script type="application/json" id="portal-data">', "</script>"), "\\u003c/script");
-    // O ItemList do catálogo leva só endereços; o Course leva o nome.
+    // O ItemList do catálogo leva só endereços; o Course e o BreadcrumbList levam os nomes.
     if (path !== "/") assertStringIncludes(between(html, '<script type="application/ld+json">', "</script>"), "\\u003c/script");
     assertStringIncludes(html, "<h1>&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;</h1>");
     assertStringIncludes(html, "<title>&lt;/script&gt;");
     assertEquals(JSON.parse(between(html, '<script type="application/json" id="portal-data">', "</script>")).queries[0][1].name, evil);
   }
+});
+
+Deno.test("portal: busca com marcação sai escapada no campo, na ilha e na paginação", async () => {
+  const data = fixtures(), query = '"><script>alert(1)</script>';
+  data.app_portal_catalog = { ...data.app_portal_catalog, items: [], total: 45, page: 2 };
+  const html = await (await get(deps({ data }).handler, `/?q=${encodeURIComponent(query)}&page=2`)).text();
+  assert(!html.includes("<script>alert(1)") && !html.includes('"><script'));
+  assertStringIncludes(html, 'name="q" value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"');
+  assertStringIncludes(between(html, '<script type="application/json" id="portal-data">', "</script>"), '{"p_query":"\\">\\u003cscript>alert(1)\\u003c/script>","p_page":2,"p_sort":"recent"}');
+  assertStringIncludes(html, `href="/?q=${new URLSearchParams({ q: query }).toString().slice(2)}&amp;page=1" rel="prev">Página anterior</a>`);
+  assertStringIncludes(html, "Nenhum curso corresponde à busca.");
+});
+
+Deno.test("portal: origem do index.html que volta para a própria Edge não entra em laço", async () => {
+  let runs = 0;
+  const loop = deps({ env: { PORTAL_SHELL_URL: "http://127.0.0.1:58521/functions/v1/portal/" }, route: (url, init) =>
+    url.href === "http://127.0.0.1:58521/functions/v1/portal/" ? counted(new Request(url, { headers: init.headers, signal: init.signal })) : undefined });
+  const counted = (req: Request) => { runs++; return loop.handler(req); };
+  const res = await counted(new Request("http://127.0.0.1:58521/functions/v1/portal/"));
+  assertEquals(res.status, 503);
+  await res.body?.cancel();
+  assertEquals(runs, 2);
+  const inner = loop.requests.find((r) => r.url.pathname === "/functions/v1/portal/")!;
+  assertEquals(inner.headers.get("x-icarus-portal-shell"), "1");
+  // O pedido do shell segue o cancelamento do pedido original.
+  const aborted = new AbortController();
+  const seen: RequestInit[] = [];
+  const slow = deps({ route: (url, init) => url.pathname === "/index.html" ? (seen.push(init), new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)))) : undefined });
+  const pending = slow.handler(new Request("http://127.0.0.1:58521/functions/v1/portal/", { signal: aborted.signal }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  aborted.abort();
+  const cancelled = await pending;
+  assertEquals(cancelled.status, 503);
+  await cancelled.body?.cancel();
+  assertEquals(seen.length, 1);
 });
 
 Deno.test("portal: sitemap.xml e robots.txt com o portal ligado", async () => {

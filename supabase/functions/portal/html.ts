@@ -139,7 +139,7 @@ export function coursePage(ctx: PortalContext, data: PortalCourse, origin: strin
     jsonLd: {
       "@context": "https://schema.org", "@type": "Course", name: course.title, description, url: `${origin}${path}`, image: imageUrl, inLanguage: "pt-BR",
       provider: { "@type": "Organization", name: ctx.name, url: `${origin}/` },
-      hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", ...(course.duration_seconds > 0 ? { courseWorkload: workload(course.duration_seconds) } : {}) },
+      ...(course.duration_seconds > 0 ? { hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: workload(course.duration_seconds) } } : {}),
       ...(course.rating ? { aggregateRating: { "@type": "AggregateRating", ratingValue: course.rating.average, ratingCount: course.rating.count, bestRating: 5, worstRating: 1 } } : {}),
       ...(course.unlock_plans.length ? { offers: course.unlock_plans.map((plan) => ({ "@type": "Offer", category: "Paid", price: (plan.price_cents / 100).toFixed(2), priceCurrency: "BRL", url: `${origin}/checkout?plano=${enc(plan.slug)}` })) } : {}),
     },
@@ -151,7 +151,7 @@ export function lessonPage(ctx: PortalContext, data: PortalLesson, origin: strin
   const { lesson, course, module } = data, path = lessonPath(course.slug, module.slug, lesson.id), back = `/app${path}`;
   const body = `<article class="portal-lesson"><p class="portal-trail"><a href="${coursePath(course.slug)}">${escapeHtml(course.title)}</a> · ${escapeHtml(module.title)}</p><h1>${escapeHtml(lesson.title)}</h1>`
     + `${lesson.has_media ? '<div class="portal-player"></div>' : ""}${paragraphs(lesson.body)}`
-    + `<aside class="portal-signup" aria-labelledby="portal-signup-title"><h2 id="portal-signup-title">Continue o curso</h2><p>Crie sua conta ou entre para assistir às aulas fechadas.</p>${signup(ctx, back)}<a class="button" href="${coursePath(course.slug)}">Ver o curso</a></aside></article>`;
+    + `<aside class="portal-signup" aria-labelledby="portal-signup-title"><h2 id="portal-signup-title">Continue o curso</h2><p>${ctx.registration_enabled ? "Crie sua conta ou entre" : "Entre"} para assistir às aulas fechadas.</p>${signup(ctx, back)}<a class="button" href="${coursePath(course.slug)}">Ver o curso</a></aside></article>`;
   return {
     status: 200, title: `${lesson.title} · ${course.title} · ${ctx.name}`, description: cut(plainParagraphs(lesson.body).join(" ") || `Aula de prévia do curso ${course.title}.`),
     canonical: `${origin}${path}`, site: ctx.name, image: { url: imageUrl, alt: course.title },

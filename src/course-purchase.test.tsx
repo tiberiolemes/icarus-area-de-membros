@@ -6,6 +6,11 @@ vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
 });
+const viewer = vi.hoisted(() => ({ role: "member" }));
+vi.mock("./auth", async (original) => ({
+  ...await original<typeof import("./auth")>(),
+  useBootstrap: () => ({ data: { profile: { role: viewer.role }, plans: [], settings: {} } }),
+}));
 import { cache } from "./api";
 import type { Course, UnlockPlan } from "./api";
 import { CoursePage } from "./pages/learning";
@@ -37,7 +42,7 @@ function mount(url: string, detail: { course: Course; modules: ReturnType<typeof
   </MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => { cache.clear(); vi.stubGlobal("scrollTo", vi.fn()); });
-afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); viewer.role = "member"; });
 
 it("com um plano, o curso bloqueado mostra o preço e Comprar este curso, que leva ao checkout do plano", async () => {
   mount("/app/cursos/curso", { course: course({ unlock_plans: [avulso] }), modules: [module()] });
@@ -87,4 +92,17 @@ it("o módulo bloqueado sem plano para comprar mostra o aviso de hoje, e o módu
   mount("/app/cursos/curso/modulo", { course: course({ access_mode: "members", can_access: true }), modules: [module({ can_access: true })] });
   await screen.findByRole("heading", { name: "Módulo pago" });
   expect(screen.queryByText("Conteúdo com acesso restrito")).toBeNull();
+});
+
+it("admin na página de um módulo com planos próprios abre as aulas e não vê aviso de acesso restrito", async () => {
+  viewer.role = "admin";
+  // Como app_course depois da 202611290006: a equipe abre o módulo, como abre as aulas, e não recebe planos.
+  const open = { ...lesson, can_access: true };
+  mount("/app/cursos/curso/modulo", { course: course({ access_mode: "members", can_access: true }),
+    modules: [module({ can_access: true, sections: [{ id: "s1", title: "Seção", order_index: 0, is_bonus: false, lessons: [open] }] })] });
+  expect(await screen.findByRole("heading", { name: "Módulo pago" })).toBeVisible();
+  expect(screen.queryByText("Conteúdo com acesso restrito")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Ver planos disponíveis" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Comprar/ })).toBeNull();
+  expect(screen.queryByLabelText("Acesso restrito")).toBeNull();
 });

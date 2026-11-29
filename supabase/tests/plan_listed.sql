@@ -30,6 +30,9 @@ create function pg_temp.course(slug text) returns jsonb language sql as $$ selec
 create function pg_temp.module_plans(slug text,module_slug text) returns jsonb language sql as $$
  select m->'unlock_plans' from jsonb_array_elements(public.app_course(slug)->'modules') m where m->>'slug'=module_slug
 $$;
+create function pg_temp.module_open(slug text,module_slug text) returns boolean language sql as $$
+ select (m->>'can_access')::boolean from jsonb_array_elements(public.app_course(slug)->'modules') m where m->>'slug'=module_slug
+$$;
 
 -- 1 admin, 2 aluno sem plano, 3 aluno com o plano avulso, 4 instrutor, 5 moderador.
 insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
@@ -63,6 +66,8 @@ insert into public.modules(id,course_id,slug,title,status,access_mode,plan_ids) 
  (pg_temp.id(30),pg_temp.id(20),'modulo','Módulo herdado','published','inherit','{}'),
  (pg_temp.id(31),pg_temp.id(22),'livre','Módulo livre','published','inherit','{}'),
  (pg_temp.id(32),pg_temp.id(22),'extra','Módulo extra','published','plans',array[pg_temp.id(11)]);
+insert into public.sections(id,module_id,title,status) values(pg_temp.id(51),pg_temp.id(32),'Seção extra','published');
+insert into public.lessons(id,section_id,slug,title,status) values(pg_temp.id(52),pg_temp.id(51),'aula-extra','Aula extra','published');
 
 select pg_temp.ok(has_function_privilege('anon','public.app_public_context(text)','execute')
  and has_function_privilege('authenticated','public.app_public_context(text)','execute')
@@ -118,6 +123,8 @@ select pg_temp.login(5);
 set local role authenticated;
 select pg_temp.ok((select (c->'course'->>'can_access')::boolean=false and c->'course'->'unlock_plans'='[]'::jsonb from pg_temp.course('curso-avulso-listed') c)
  and pg_temp.module_plans('curso-aberto-listed','extra')='[]'::jsonb,'equipe sem acesso não recebe planos para comprar');
+select pg_temp.ok(pg_temp.module_open('curso-aberto-listed','extra') is false
+ and not public.app_lesson(pg_temp.id(52)) @> '{"can_access":true}','moderador sem plano segue sem o módulo, como nas aulas dele');
 select pg_temp.ok(pg_temp.ids(public.app_bootstrap()->'plans') @> array[pg_temp.id(10),pg_temp.id(11),pg_temp.id(12),pg_temp.id(15)]
  and not pg_temp.ids(public.app_bootstrap()->'plans') && array[pg_temp.id(13),pg_temp.id(14)],'moderador escolhe planos fora da lista nas regras de acesso');
 reset role;
@@ -126,6 +133,8 @@ select pg_temp.login(4);
 set local role authenticated;
 select pg_temp.ok(pg_temp.course('curso-avulso-listed')->'course'->'unlock_plans'='[]'::jsonb
  and pg_temp.module_plans('curso-aberto-listed','extra')='[]'::jsonb,'instrutor não recebe planos para comprar');
+select pg_temp.ok(pg_temp.module_open('curso-aberto-listed','extra') and pg_temp.module_plans('curso-aberto-listed','extra')='[]'::jsonb
+ and public.app_lesson(pg_temp.id(52)) @> '{"can_access":true}','instrutor abre o módulo com planos próprios, como abre as aulas, sem planos para comprar');
 select pg_temp.ok(pg_temp.ids(public.app_bootstrap()->'plans') @> array[pg_temp.id(11),pg_temp.id(12)],'instrutor escolhe planos fora da lista nas regras de acesso');
 reset role;
 
@@ -133,6 +142,8 @@ select pg_temp.login(1);
 set local role authenticated;
 select pg_temp.ok(pg_temp.course('curso-avulso-listed')->'course'->'unlock_plans'='[]'::jsonb
  and pg_temp.module_plans('curso-aberto-listed','extra')='[]'::jsonb,'admin não recebe planos para comprar');
+select pg_temp.ok(pg_temp.module_open('curso-aberto-listed','extra') and pg_temp.module_plans('curso-aberto-listed','extra')='[]'::jsonb
+ and public.app_lesson(pg_temp.id(52)) @> '{"can_access":true}','admin abre o módulo com planos próprios, como abre as aulas, sem planos para comprar');
 select pg_temp.ok(pg_temp.ids(public.app_public_context()->'plans')=array[pg_temp.id(10)],'contexto público do admin também sem o plano fora da lista');
 select pg_temp.ok((public.app_admin_save('plans',null,'{"name":"Plano novo","slug":"plano-novo-listed","price_cents":10000,"access_months":12,"benefits":[],"active":true}')->>'id') is not null,'admin cria plano sem informar a lista');
 select pg_temp.ok(public.app_admin_save('plans',pg_temp.id(10),'{"listed":false}') is not null,'admin tira o plano da lista');

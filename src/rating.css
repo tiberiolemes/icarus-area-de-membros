@@ -78,3 +78,43 @@
   font-size: var(--stitch-type-body-md-size);
   line-height: var(--stitch-type-body-md-line);
 }
+
+/* Resumo no lugar do formulário: a nota só de leitura, o comentário e a ação seguinte. */
+.rating-summary {
+  display: grid;
+  gap: var(--stitch-space-sm);
+}
+
+.rating-summary-title {
+  display: flex;
+  align-items: center;
+  gap: var(--stitch-space-xs);
+  margin: 0;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+  font-weight: 600;
+}
+
+.rating-summary-title[role="status"] svg {
+  flex: none;
+  color: var(--stitch-status-success);
+}
+
+.rating-summary .star-rating svg {
+  width: 24px;
+  height: 24px;
+}
+
+.rating-summary-comment {
+  margin: 0;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rating-summary .form-actions {
+  margin: var(--stitch-space-xs) 0 0;
+}

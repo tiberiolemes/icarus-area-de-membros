@@ -440,7 +440,10 @@ export function Shell() {
           )}
           {!admin && offModule && !(offModule === "help" && profile.role !== "member") ? <ModuleUnavailable /> : <Outlet />}
           {/* Só aluno avalia, e o convite nunca interrompe a aula. */}
-          {!admin && !lesson && profile.role === "member" && <RatingInvite key={profile.id} memberId={profile.id} brand={brandMark("span")} />}
+          {!admin && !lesson && profile.role === "member" && <RatingInvite key={profile.id} memberId={profile.id} brand={sidebarIcon
+            // O ícone da aba (Plataforma e marca) num quadrado, como na referência; sem ele, a logo.
+            ? <span className="rating-invite-icon"><img src={sidebarIcon} alt={installationName} referrerPolicy="no-referrer" /></span>
+            : brandMark("span")} />}
         </main>
       </div>
       {!admin && (

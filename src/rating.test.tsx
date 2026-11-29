@@ -3,7 +3,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { RatingForm, Stars } from "./rating";
-import { DraftOwner } from "./ui";
+import { DraftOwner, Modal } from "./ui";
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
@@ -64,7 +64,7 @@ it("sem onChange mostra só a nota com o rótulo, e desabilitada não deixa esco
   for (const radio of within(screen.getByRole("radiogroup", { name: "Sua nota" })).getAllByRole("radio")) expect(radio).toBeDisabled();
 });
 
-it("Enviar avaliação fica desabilitado sem estrelas e envia a nota com o comentário aparado", async () => {
+it("Enviar avaliação fica desabilitado sem estrelas; o clique duplo grava uma vez e o formulário dá lugar ao sucesso", async () => {
   const calls = rpcStub(() => json({ id: "r1", target: "lesson", stars: 4, comment: "Muito bom", featured: false, first: true }));
   const onSaved = vi.fn();
   render(<RatingForm target="lesson" id="aula-1" onSaved={onSaved} />);
@@ -78,17 +78,76 @@ it("Enviar avaliação fica desabilitado sem estrelas e envia a nota com o comen
   fireEvent.change(comment, { target: { value: "  Muito bom  " } });
   expect(comment).toHaveAccessibleDescription("13/2.000 caracteres.");
   fireEvent.click(submit);
-  expect(await screen.findByText("Avaliação enviada.")).toBeVisible();
+  fireEvent.click(submit);
+  const sent = await screen.findByRole("status");
+  expect(sent).toHaveTextContent("Sua avaliação foi enviada.");
+  await waitFor(() => expect(sent).toHaveFocus());
+  // O segundo clique de um clique duplo que cai no botão novo não reabre o formulário.
+  fireEvent.click(screen.getByRole("button", { name: "Editar avaliação" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
   expect(calls).toEqual([{ name: "app_rate", args: { p_target: "lesson", p_id: "aula-1", p_stars: 4, p_comment: "Muito bom" } }]);
   expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ stars: 4, comment: "Muito bom", first: true }));
-  expect(comment).toHaveValue("Muito bom");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Enviar avaliação" })).toBeNull();
+  expect(screen.getByRole("img", { name: "Nota 4 de 5" })).toBeVisible();
+  expect(screen.getByText("Muito bom")).toBeVisible();
+});
+
+it("quem já avaliou vê o resumo com Editar avaliação, que reabre o formulário preenchido", async () => {
+  const calls = rpcStub(() => json({ id: "r1", target: "lesson", stars: 5, comment: "Excelente", featured: false, first: false }));
+  render(<RatingForm target="lesson" id="aula-1" initial={{ stars: 3, comment: "Bom exemplo" }} />);
+  expect(screen.getByText("Sua avaliação")).toBeVisible();
+  expect(screen.queryByText("Sua avaliação foi enviada.")).toBeNull();
+  expect(screen.getByRole("img", { name: "Nota 3 de 5" })).toBeVisible();
+  expect(screen.getByText("Bom exemplo")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Editar avaliação" }));
+  expect(screen.getByRole("radio", { name: "3 estrelas" })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole("radio", { name: "3 estrelas" })).toHaveFocus());
+  const comment = screen.getByRole("textbox", { name: "Comentário (opcional)" });
+  expect(comment).toHaveValue("Bom exemplo");
+  fireEvent.click(screen.getByRole("radio", { name: "5 estrelas" }));
+  fireEvent.change(comment, { target: { value: "Excelente" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enviar avaliação" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
+  expect(screen.getByRole("img", { name: "Nota 5 de 5" })).toBeVisible();
+  expect(screen.getByText("Excelente")).toBeVisible();
+  expect(calls).toHaveLength(1);
+});
+
+it("no diálogo, o sucesso aparece no lugar do formulário com Fechar, que fecha o diálogo", async () => {
+  rpcStub(() => json({ id: "r1", target: "course", stars: 4, comment: "", featured: false, first: true }));
+  function Dialog() {
+    const [open, setOpen] = useState(true);
+    return <Modal title="Avaliação do curso" open={open} onOpenChange={setOpen} trigger={null}>
+      <RatingForm target="course" id="curso-1" initial={{ stars: 2, comment: "" }} inDialog />
+    </Modal>;
+  }
+  render(<Dialog />);
+  const dialog = screen.getByRole("dialog", { name: "Avaliação do curso" });
+  // No diálogo, quem já avaliou abre direto no formulário preenchido.
+  expect(within(dialog).getByRole("radio", { name: "2 estrelas" })).toBeChecked();
+  fireEvent.click(within(dialog).getByRole("radio", { name: "4 estrelas" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Enviar avaliação" }));
+  expect(await within(dialog).findByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
+  expect(within(dialog).queryByRole("button", { name: "Editar avaliação" })).toBeNull();
+  // O X continua, e o botão Fechar do sucesso fecha também.
+  expect(within(dialog).getAllByRole("button", { name: "Fechar" })).toHaveLength(2);
+  // O segundo clique de um clique duplo em Enviar, que cai no Fechar, não some com o sucesso.
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
+  expect(screen.getByRole("dialog", { name: "Avaliação do curso" })).toBeVisible();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 it("preenche a avaliação atual, avisa do depoimento, oferece Pular e mostra a recusa do servidor", async () => {
   const calls = rpcStub(() => json({ message: "Avalie o curso a partir de 30% das aulas concluídas.", code: "P0001" }, 400));
   const onSkip = vi.fn();
   const onSaved = vi.fn();
-  render(<RatingForm target="course" id="curso-1" initial={{ stars: 3, comment: "Bom curso" }} testimonialNotice
+  render(<RatingForm target="course" id="curso-1" initial={{ stars: 3, comment: "Bom curso" }} testimonialNotice inDialog
     onSkip={onSkip} onSaved={onSaved} submitLabel="Atualizar avaliação" />);
   expect(screen.getByRole("radio", { name: "3 estrelas" })).toBeChecked();
   const comment = screen.getByRole("textbox", { name: "Comentário (opcional)" });

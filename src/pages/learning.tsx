@@ -39,6 +39,7 @@ import {
   Notice,
   Progress,
   QueryState,
+  settleMs,
 } from "../ui";
 import { BunnyPlayer } from "../bunny";
 import { watchYouTubeEnded } from "../youtube-ended";
@@ -99,13 +100,20 @@ function CourseRating({ course }: { course: Course }) {
   const queryClient = useQueryClient();
   const args = { p_target: "course", p_id: course.id };
   const mine = useRpc<{ stars: number; comment: string } | null>("app_my_rating", args);
+  const [open, setOpen] = useState(false);
+  const savedAt = useRef(0);
   if (mine.data === undefined) return null;
   const label = mine.data ? "Editar avaliação" : "Avaliar curso";
   // Título fixo: o botão muda para Editar avaliação ao salvar, e o diálogo aberto não troca de nome.
-  return <Modal title="Avaliação do curso" description={course.title}
+  // Logo depois do envio, o segundo clique de um clique duplo que cai no fundo não fecha o sucesso.
+  return <Modal title="Avaliação do curso" description={course.title} open={open}
+    onOpenChange={(next) => { if (next || Date.now() - savedAt.current >= settleMs) setOpen(next); }}
     trigger={<button type="button" className="catalog-feature-rate"><Star size={18} aria-hidden="true" /> {label}</button>}>
-    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice
-      onSaved={(saved) => queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment })} />
+    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice inDialog
+      onSaved={(saved) => {
+        savedAt.current = Date.now();
+        queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment });
+      }} />
   </Modal>;
 }
 export function CoursePage() {

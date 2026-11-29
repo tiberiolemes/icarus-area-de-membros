@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { rpc } from "../api";
 import { RatingForm } from "../rating";
-import { Modal } from "../ui";
+import { Modal, settleMs } from "../ui";
 import "./rating-invite.css";
 
 type Prompt = { kind: string; target: "course" | "event"; id: string; title: string; rating: { stars: number; comment: string } | null };
@@ -16,11 +16,12 @@ const titles: Readonly<Record<string, string | undefined>> = {
 // Contas que já viram um cartão neste carregamento da página: no máximo um por visita.
 const shown = new Set<string>();
 
-/** Convite de avaliação de curso ou encontro, no estilo da referência: cabeçalho escuro com a marca e o item avaliado. */
+/** Convite de avaliação de curso ou encontro, no estilo da referência: cabeçalho escuro com o ícone da instalação e o item avaliado. */
 export function RatingInvite({ memberId, brand }: { memberId: string; brand: ReactNode }) {
   const queryClient = useQueryClient();
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [closed, setClosed] = useState(false);
+  const savedAt = useRef(0);
   // Consulta nova a cada montagem fora da aula até um cartão aparecer: o marco costuma ser cruzado na aula anterior.
   useEffect(() => {
     if (shown.has(memberId)) return;
@@ -42,17 +43,19 @@ export function RatingInvite({ memberId, brand }: { memberId: string; brand: Rea
   if (!prompt || !title || closed) return null;
   const close = () => setClosed(true);
   return (
-    <Modal open onOpenChange={(open) => { if (!open) close(); }} trigger={null} contentClass="rating-invite"
+    // Com o diálogo menor depois do envio, o segundo clique de um clique duplo pode cair no fundo: ele não fecha o sucesso.
+    <Modal open onOpenChange={(open) => { if (!open && Date.now() - savedAt.current >= settleMs) close(); }} trigger={null} contentClass="rating-invite"
       title={title} description={<><span className="sr-only">{prompt.title}.</span> Leva 5 segundos e ajuda muito.</>}>
       <div className="rating-invite-head" data-theme="dark">
         {brand}
         <p>{prompt.title}</p>
       </div>
-      <RatingForm target={prompt.target} id={prompt.id} initial={prompt.rating} testimonialNotice={prompt.target === "course"}
+      {/* O sucesso fica no diálogo, com Fechar; a visita já foi gasta ao aparecer, então fechar não dispensa o marco. */}
+      <RatingForm target={prompt.target} id={prompt.id} initial={prompt.rating} testimonialNotice={prompt.target === "course"} inDialog
         starsHint="Toque nas estrelas para dar sua nota."
         onSaved={(saved) => {
+          savedAt.current = Date.now();
           queryClient.setQueryData(["app_my_rating", { p_target: prompt.target, p_id: prompt.id }], { stars: saved.stars, comment: saved.comment });
-          close();
         }}
         onSkip={() => {
           close();

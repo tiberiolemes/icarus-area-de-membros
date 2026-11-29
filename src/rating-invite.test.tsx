@@ -12,7 +12,7 @@ vi.hoisted(() => {
 });
 const { profile, settings } = vi.hoisted(() => ({
   profile: { id: "aluno", full_name: "Pessoa Teste", plan_name: "Plano ativo", role: "member", theme: "light", gravatar_checked_at: "2026-11-01T00:00:00Z" },
-  settings: { name: "Icarus", modules: {} as Record<string, boolean> },
+  settings: { name: "Icarus", modules: {} as Record<string, boolean>, icon: undefined as string | undefined },
 }));
 // O convite e a página do curso leem o papel do perfil já carregado.
 vi.mock("./auth", async (original) => ({
@@ -53,6 +53,7 @@ function mountShell(path: string) {
 
 beforeEach(() => {
   Object.assign(profile, { role: "member", theme: "light" });
+  settings.icon = undefined;
   routes = {};
   calls = [];
   vi.stubGlobal("scrollTo", vi.fn());
@@ -92,6 +93,29 @@ it("não aparece na aula e aparece na próxima tela, com cabeçalho escuro, marc
   fireEvent.click(within(dialog).getByRole("radio", { name: "4 estrelas" }));
   expect(within(dialog).queryByText(hint)).toBeNull();
   expect(submit).toBeEnabled();
+});
+
+it("com ícone cadastrado, o cabeçalho mostra o ícone da instalação num quadrado no lugar da logo", async () => {
+  profile.id = "aluno-icone";
+  settings.icon = "icon/0f8fad5b-d9cb-469f-a165-70867728950e.png";
+  routes = { app_rating_prompt: course30 };
+  mountShell("/app/cursos");
+  const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
+  const head = within(dialog).getByText("Estratégia de cursos digitais").closest<HTMLElement>("[data-theme='dark']")!;
+  const icon = within(head).getByRole("img", { name: "Icarus" });
+  expect(icon).toHaveAttribute("src", expect.stringContaining("/icarus-brand/icon/0f8fad5b-d9cb-469f-a165-70867728950e.png"));
+  expect(icon.parentElement).toHaveClass("rating-invite-icon");
+  expect(within(head).getAllByRole("img")).toHaveLength(1);
+});
+
+it("sem ícone cadastrado, o cabeçalho fica com a logo atual", async () => {
+  profile.id = "aluno-sem-icone";
+  routes = { app_rating_prompt: course30 };
+  mountShell("/app/cursos");
+  const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
+  const head = within(dialog).getByText("Estratégia de cursos digitais").closest<HTMLElement>("[data-theme='dark']")!;
+  expect(within(head).getByRole("img", { name: "Icarus" })).toHaveAttribute("src", expect.stringContaining("brand/icarus-horizontal-preto.svg"));
+  expect(head.querySelector(".rating-invite-icon")).toBeNull();
 });
 
 it("um convite por visita: fechar não pergunta de novo na mesma conta, e outra conta pergunta", async () => {
@@ -145,6 +169,12 @@ it.each(["Pular", "Enviar avaliação"])("depois de um cartão (%s), voltar da a
   const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
   if (action === "Enviar avaliação") fireEvent.click(within(dialog).getByRole("radio", { name: "4 estrelas" }));
   fireEvent.click(within(dialog).getByRole("button", { name: action }));
+  if (action === "Enviar avaliação") {
+    const close = await within(dialog).findByText("Fechar", { selector: "button" });
+    // Fechar depois de 1 s: logo após o envio, o segundo clique de um clique duplo não fecha o sucesso.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+    fireEvent.click(close);
+  }
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await toLesson();
   toCourses();
@@ -184,7 +214,7 @@ it("Pular registra a dispensa daquele marco, fecha e devolve o foco ao título d
   await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "/app/cursos" })).toHaveFocus());
 });
 
-it("na conclusão, o convite vem preenchido e Enviar avaliação grava a nota nova e fecha", async () => {
+it("na conclusão, o convite vem preenchido; o clique duplo em Enviar avaliação grava uma vez e mostra o sucesso com Fechar, sem dispensar", async () => {
   profile.id = "aluno-enviar";
   routes = {
     app_rating_prompt: { kind: "course_done", target: "course", id: "curso-2", title: "Onboarding de equipes",
@@ -202,10 +232,26 @@ it("na conclusão, o convite vem preenchido e Enviar avaliação grava a nota no
   expect(comment).toHaveValue("Bom começo");
   fireEvent.click(within(dialog).getByRole("radio", { name: "5 estrelas" }));
   fireEvent.change(comment, { target: { value: "Recomendo a todos" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Enviar avaliação" }));
+  const submit = within(dialog).getByRole("button", { name: "Enviar avaliação" });
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  const sent = await within(dialog).findByRole("status");
+  expect(sent).toHaveTextContent("Sua avaliação foi enviada.");
+  expect(within(dialog).getByRole("img", { name: "Nota 5 de 5" })).toBeVisible();
+  expect(within(dialog).getByText("Recomendo a todos")).toBeVisible();
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
+  expect(within(dialog).queryByRole("button", { name: "Pular" })).toBeNull();
+  // O segundo clique do clique duplo, que cai no Fechar ou fora do diálogo menor, não fecha o sucesso.
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
+  fireEvent.pointerDown(document.querySelector(".overlay")!);
+  expect(screen.getByRole("dialog", { name: "Como foi o curso?" })).toBeVisible();
+  // Fechar depois de 1 s: logo após o envio, o segundo clique de um clique duplo não fecha o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(named("app_rate")).toEqual([{ name: "app_rate", args: { p_target: "course", p_id: "curso-2", p_stars: 5, p_comment: "Recomendo a todos" } }]);
   expect(named("app_rating_prompt_dismiss")).toEqual([]);
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "/app/comunidade" })).toHaveFocus());
 });
 
 it("o convite do encontro não tem o aviso de depoimento e grava a avaliação do encontro", async () => {
@@ -222,8 +268,13 @@ it("o convite do encontro não tem o aviso de depoimento e grava a avaliação d
   expect(within(dialog).queryByText(/depoimento/)).toBeNull();
   fireEvent.click(within(dialog).getByRole("radio", { name: "4 estrelas" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Enviar avaliação" }));
+  expect(await within(dialog).findByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
+  // Fechar depois de 1 s: logo após o envio, o segundo clique de um clique duplo não fecha o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(named("app_rate")).toEqual([{ name: "app_rate", args: { p_target: "event", p_id: "encontro-1", p_stars: 4, p_comment: "" } }]);
+  expect(named("app_rating_prompt_dismiss")).toEqual([]);
 });
 
 it("erro na consulta do convite não mostra nada e a tela segue", async () => {
@@ -289,7 +340,7 @@ it.each([
   }
 });
 
-it("Avaliar curso abre o formulário com o aviso de depoimento e, depois de enviar, vira Editar avaliação", async () => {
+it("Avaliar curso abre o formulário com o aviso de depoimento; ao enviar, o sucesso fica no diálogo e o botão vira Editar avaliação", async () => {
   routes = {
     app_course: { course: course({ completed_lessons: 3 }), modules }, app_my_rating: null,
     app_rate: (args: Args) => ({ id: "r3", target: args.p_target, stars: args.p_stars, comment: args.p_comment, featured: false, first: true }),
@@ -304,10 +355,15 @@ it("Avaliar curso abre o formulário com o aviso de depoimento e, depois de envi
   expect(within(dialog).queryByText(hint)).toBeNull();
   fireEvent.click(within(dialog).getByRole("radio", { name: "5 estrelas" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Enviar avaliação" }));
-  expect(await within(dialog).findByText("Avaliação enviada.")).toBeVisible();
+  expect(await within(dialog).findByRole("status")).toHaveTextContent("Sua avaliação foi enviada.");
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
   expect(dialog).toHaveAccessibleName("Avaliação do curso");
   expect(named("app_rate")).toEqual([{ name: "app_rate", args: { p_target: "course", p_id: "curso-pagina", p_stars: 5, p_comment: "" } }]);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Fechar" }));
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Avaliação do curso" })).toBeVisible();
+  // Fechar depois de 1 s: logo após o envio, o segundo clique de um clique duplo não fecha o sucesso.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_100);
+  fireEvent.click(within(dialog).getByText("Fechar", { selector: "button" }));
   expect(await screen.findByRole("button", { name: "Editar avaliação" })).toHaveFocus();
 });
 

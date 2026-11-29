@@ -8,14 +8,15 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 
 | Versão instalada | Histórico esperado | Migrations a aplicar |
 | --- | --- | --- |
-| 2.14.1 | Até `202611290005` | Nenhuma |
-| 2.14.0 | Até `202611290005` | Nenhuma |
-| 2.13.0 | Até `202611280007` | `202611290001` a `202611290005` |
-| 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290005` |
-| 2.11.0 | Até `202611260018` | `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290005` |
-| 2.10.1 | Até `202611260017` | `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290005` |
-| 2.10.0 | Até `202611260016` | `202611260017`, `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290005` |
-| 2.9.0 | Até `202611260013` | `202611260014` a `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290005` |
+| 2.15.0 | Até `202611290005` | `202611290006` |
+| 2.14.1 | Até `202611290005` | `202611290006` |
+| 2.14.0 | Até `202611290005` | `202611290006` |
+| 2.13.0 | Até `202611280007` | `202611290001` a `202611290006` |
+| 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290006` |
+| 2.11.0 | Até `202611260018` | `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
+| 2.10.1 | Até `202611260017` | `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
+| 2.10.0 | Até `202611260016` | `202611260017`, `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
+| 2.9.0 | Até `202611260013` | `202611260014` a `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
 | 2.8.0 | Até `202611260012` | `202611260013` |
 | 2.7.0 | `202611230001` a `202611250009` | `202611260001` e `202611260010` a `202611260012` |
 | 2.5.1 | `202611230001` a `202611250005` | `202611250006` a `202611250008` |
@@ -28,6 +29,8 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 | 0.1.6 | `202611230001` a `202611230020` | `202611230021` a `202611230040` e `202611250001` a `202611250008` |
 
 A `202611250004` cria os módulos da plataforma com todos ligados; depois da atualização, nada muda até um admin desligar um módulo em Configurações → Módulos. A `202611250005` cria três RPCs de leitura e registro do painel (denúncias e pedidos LGPD) e reserva a identidade de quem denunciou para administradores, inclusive na listagem genérica. A migration não cria tabelas nem altera dados. A `202611250006` adiciona as RPCs do painel e permite arquivar episódios, preservando os registros existentes. A `202611250007` ajusta as permissões da fila de comentários, registra as exportações CSV feitas pela tela de Membros ou Pedidos e pagina os eventos de auditoria antes de montar os rótulos quando a busca está vazia. A `202611250008` registra somente se a busca foi preenchida e limita a 10 exportações por minuto por administrador, somando as duas telas. O painel gera o arquivo após a confirmação do registro na auditoria.
+
+Na atualização da 2.15.0 para a 2.16.0, aplique a migration `202611290006` e então publique o frontend. Nenhuma Edge Function muda: o checkout da Edge já reserva qualquer plano ativo pelo id, e a recusa do plano inativo continua no `app_checkout_begin`. A migration cria `plans.listed`, ligado em todos os planos existentes, então nenhuma lista muda até um admin desmarcar **Mostrar na lista de planos**. `app_public_context` ganha o parâmetro opcional `p_plan` e é recriada com os mesmos grants e o mesmo comentário `anon-ok`; chamada sem parâmetro, como faz o frontend da 2.15.0, devolve o mesmo de antes. `app_bootstrap`, `app_admin_commercial`, `app_admin_save` e `app_course` mantêm a assinatura, então a área do aluno e o painel da 2.15.0 seguem funcionando até o frontend novo, só sem os botões **Comprar** e sem o interruptor.
 
 Na atualização da 2.14.x para a 2.15.0, publique só o frontend. Nenhuma migration nem Edge Function muda.
 

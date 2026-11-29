@@ -17,7 +17,8 @@ const material = { id: "material", name: "Material de teste", description: "", f
 
 function mount({ type = "text", allowed = true, cover = false, coverResponse = true, provider = "supabase",
   path = lessonRoot + "/atual", collision = false, nextAllowed = true, otherModule = false, loose = false,
-  progressFailure = Promise.resolve(false), mediaError = false, mediaUrl = "" } = {}) {
+  progressFailure = Promise.resolve(false), mediaError = false, mediaUrl = "",
+  coursePlans = undefined as object[] | undefined, modulePlans = undefined as object[] | undefined } = {}) {
   if (type === "video" && (provider === "supabase" || mediaUrl)) {
     const tracks = Object.assign(new EventTarget(), { length: 0 }) as TextTrackList;
     vi.spyOn(HTMLMediaElement.prototype, "textTracks", "get").mockReturnValue(tracks);
@@ -34,8 +35,9 @@ function mount({ type = "text", allowed = true, cover = false, coverResponse = t
       id: "course", slug: "curso", title: "Curso de teste", total_lessons: 2,
       cover_url: cover ? "https://example.test/not-authorized-as-src.jpg" : null,
       completed_lessons: completed ? 1 : 0, required_lessons: 0, progress_percent: 0,
+      ...(coursePlans && { can_access: false, unlock_plans: coursePlans }), ...(modulePlans && { can_access: true }),
     };
-    const mod = { id: "module", slug: "modulo", title: "Módulo de teste", can_access: true, sections: [
+    const mod = { id: "module", slug: "modulo", title: "Módulo de teste", can_access: !modulePlans, unlock_plans: modulePlans ?? [], sections: [
       { id: "section", title: loose ? "Aulas do módulo" : "Seção de teste", is_default: loose, lessons: collision ? [{ ...lesson, completed }] : [{ ...lesson, completed }, following] },
       ...(collision ? [{ id: "other-section", title: "Outra seção", lessons: [following] }] : []),
     ] };
@@ -321,4 +323,14 @@ it("endereço de YouTube fora do domínio sem cookies não vira player", async (
   mount({ type: "video", provider: "youtube", mediaUrl: "https://example.test/embed/dQw4w9WgXcQ" });
   await screen.findByLabelText(textLesson.title);
   expect(document.querySelector(".stitch-lesson-media iframe")).toBeNull();
+});
+
+it.each([
+  ["curso", { coursePlans: [{ id: "p1", slug: "curso-avulso", name: "Curso avulso", price_cents: 19700, access_months: 12, interest_free: false }] }],
+  ["módulo", { modulePlans: [{ id: "p1", slug: "curso-avulso", name: "Curso avulso", price_cents: 19700, access_months: 12, interest_free: false }] }],
+])("a aula bloqueada pelo %s mostra o plano que a libera com Comprar", async (item, plans) => {
+  mount({ allowed: false, ...plans });
+  expect(await screen.findByRole("link", { name: `Comprar este ${item}` })).toHaveAttribute("href", "/checkout?plano=curso-avulso");
+  expect(screen.queryByRole("link", { name: "Ver planos disponíveis" })).toBeNull();
+  expect(screen.queryByText("Leitura autorizada de teste")).toBeNull();
 });

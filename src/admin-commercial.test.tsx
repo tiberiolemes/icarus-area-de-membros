@@ -186,3 +186,34 @@ it("formulário de plano envia interest_free", async () => {
   const [, request] = requests.mock.calls.find(([url]) => String(url).endsWith("app_admin_save"))!;
   expect(JSON.parse(String(request.body))).toMatchObject({ p_entity: "plans", p_id: id, p_data: { interest_free: true } });
 });
+
+it("Mostrar na lista de planos vem ligado, envia listed e o plano fora da lista ganha o selo", async () => {
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+  const requests = show("/admin/planos", [
+    { id, name: "DEMONSTRAÇÃO local", slug: "demo-local", price_cents: 58800, access_months: 12, active: true, benefits: [], interest_free: true, listed: true },
+    { id: "d0000000-0000-4000-8000-000000000002", name: "DEMONSTRAÇÃO avulso", slug: "demo-avulso", price_cents: 9900, access_months: 12, active: true, benefits: [], interest_free: false, listed: false },
+  ]);
+  const hidden = (await screen.findByRole("heading", { name: "DEMONSTRAÇÃO avulso" })).closest("article")!;
+  expect(within(hidden).getByText("Fora da lista")).toBeVisible();
+  const listed = screen.getByRole("heading", { name: "DEMONSTRAÇÃO local" }).closest("article")!;
+  expect(within(listed).queryByText("Fora da lista")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Editar plano DEMONSTRAÇÃO local" }));
+  expect(screen.getByRole("checkbox", { name: "Parcelamento sem juros no cartão" })).toBeChecked();
+  const box = screen.getByRole("checkbox", { name: "Mostrar na lista de planos" });
+  expect(box).toBeChecked();
+  expect(box).toHaveAccessibleDescription("Desligado, o plano sai da lista de planos e só é vendido pelo link dele e pelo curso ou módulo que ele libera.");
+  fireEvent.click(box);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+  await waitFor(() => expect(requests.mock.calls.some(([url]) => String(url).endsWith("app_admin_save"))).toBe(true));
+  const [, request] = requests.mock.calls.find(([url]) => String(url).endsWith("app_admin_save"))!;
+  expect(JSON.parse(String(request.body))).toMatchObject({ p_entity: "plans", p_id: id, p_data: { listed: false, interest_free: true } });
+});
+
+it("o editor abre desligado o plano que está fora da lista", async () => {
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+  show("/admin/planos", [
+    { id, name: "DEMONSTRAÇÃO avulso", slug: "demo-avulso", price_cents: 9900, access_months: 12, active: true, benefits: [], interest_free: false, listed: false },
+  ]);
+  fireEvent.click(await screen.findByRole("button", { name: "Editar plano DEMONSTRAÇÃO avulso" }));
+  expect(screen.getByRole("checkbox", { name: "Mostrar na lista de planos" })).not.toBeChecked();
+});

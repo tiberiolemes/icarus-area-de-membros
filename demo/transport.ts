@@ -64,6 +64,15 @@ function token(profile: Profile) {
 }
 
 const progressOf = (profile: Profile) => state.progress[profile.id] ??= {};
+// Como no servidor: a lista traz só os planos ativos na lista; a equipe recebe também os de fora, para as regras de acesso,
+// e o link /checkout?plano= acrescenta o plano pedido se ele estiver ativo.
+const planList = (staff: boolean, chosen?: unknown) => recordsFor("plans")
+  .filter((plan) => plan.active && (plan.listed !== false || staff || plan.id === chosen || plan.slug === chosen));
+// Como app_private.unlock_plans: só para o aluno sem acesso, planos ativos e com preço, do mais barato ao mais caro.
+const unlockPlans = (course: Row, profile: Profile, canAccess: boolean) => canAccess || course.access_mode !== "plans" || profile.role !== "member" ? []
+  : recordsFor("plans").filter((plan) => plan.active && Number(plan.price_cents) > 0 && Array.isArray(course.plan_ids) && course.plan_ids.includes(plan.id))
+    .sort((left, right) => Number(left.price_cents) - Number(right.price_cents) || str(left.name).localeCompare(str(right.name), "pt-BR"))
+    .map(({ id, slug, name, price_cents, access_months, interest_free }) => ({ id, slug, name, price_cents, access_months, interest_free: !!interest_free }));
 // Como no servidor: média, depoimentos e painel só de quem hoje é aluno e não está suspenso. Alunos fictícios não têm conta.
 const countsAsMember = (owner: unknown) => {
   const member = state.profiles.find((profile) => profile.id === owner);
@@ -96,7 +105,7 @@ function courseDetail(course: Row, profile: Profile) {
     completed_required_lessons: done, total_lessons: lessons.length, completed_lessons: done,
     progress_percent: lessons.length ? Math.floor(done * 100 / lessons.length) : 0,
     duration_seconds: lessons.reduce((total, lesson) => total + Number((lesson as Row).duration_seconds ?? 0), 0),
-    rating: courseRating(course.id),
+    rating: courseRating(course.id), unlock_plans: unlockPlans(course, profile, canAccess),
   };
   return { course: dto, modules, lessons };
 }
@@ -202,7 +211,7 @@ function call(name: string, a: Args, profile: Profile) {
   if ((name.startsWith("app_admin_") || name.startsWith("app_moderate") || a.p_admin) && !admin)
     return fail("Você não tem permissão para esta ação.", 403, "42501");
   switch (name) {
-    case "app_bootstrap": return { profile, plans, settings: state.installation };
+    case "app_bootstrap": return { profile, plans: planList(profile.role !== "member"), settings: state.installation };
     case "app_touch_session": return { expires_at: expires(), warning_seconds: 60 };
     case "app_profile":
       Object.assign(profile, a.p_data, { role: profile.role, id: profile.id });
@@ -698,7 +707,7 @@ export const transport: typeof fetch = async (input, init) => {
   }
   if (path === "/auth/v1/user" && request.method === "GET" && profile) return Response.json(user(profile));
   if (path === "/rest/v1/rpc/app_public_context")
-    return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans, legal_versions: legalVersions, legal_ready: true, registration_enabled: false });
+    return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans: planList(false, a.p_plan), legal_versions: legalVersions, legal_ready: true, registration_enabled: false });
   if (path === "/rest/v1/rpc/app_certificate") {
     const item = state.profiles.flatMap(earned).find((certificate) => certificate.code === a.p_code);
     return item ? Response.json(item) : fail("Certificado não encontrado.");

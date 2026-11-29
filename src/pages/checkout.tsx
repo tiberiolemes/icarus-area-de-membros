@@ -46,14 +46,16 @@ export function asaasCheckoutUrl(value: unknown, environment: unknown) {
 export function Checkout() {
   const [params] = useSearchParams(),
     { session } = useAuth(),
+    chosen = params.get("plano"),
+    // Com o plano do link, o servidor devolve também esse plano se ele estiver ativo, mesmo fora da lista.
     context = useRpc<{
       plans: Plan[];
       modules?: unknown;
       legal_ready: boolean;
       legal_versions: { id: string; kind: string }[];
-    }>("app_public_context"),
+    }>("app_public_context", chosen ? { p_plan: chosen } : {}),
     offers = context.data?.plans.filter((offer) => offer.active !== false) ?? [],
-    plan = offers.find((offer) => offer.id === params.get("plano") || offer.slug === params.get("plano")),
+    plan = offers.find((offer) => offer.id === chosen || offer.slug === chosen),
     capabilities = useQuery({
       queryKey: ["capabilities"],
       queryFn: () => edge<Capabilities>("capabilities"),

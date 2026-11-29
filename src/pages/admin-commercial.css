@@ -236,6 +236,12 @@
   align-items: start;
 }
 
+.admin-commercial .commercial-plan-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stitch-space-xs);
+}
+
 .admin-commercial .commercial-plan h3 {
   margin-block: var(--stitch-space-md) var(--stitch-space-xs);
   color: var(--stitch-text-heading);

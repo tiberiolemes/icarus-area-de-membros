@@ -55,7 +55,7 @@ function frame(ctx: PortalContext, back: string, logoUrl: string | null, main: s
 function cover(card: PortalCard) {
   const focus = /^\d{1,3}% \d{1,3}%$/.test(card.cover_focus) ? card.cover_focus : "50% 50%";
   return card.cover_id ? `<img class="portal-cover" src="/portal-arquivos/capa/${enc(card.slug)}/${enc(card.cover_id)}" alt="" style="object-position:${focus}"/>`
-    : `<span class="portal-cover portal-cover-type" aria-hidden="true">${escapeHtml(card.title)}</span>`;
+    : `<span class="portal-cover portal-cover-type" aria-hidden="true"><span>${escapeHtml(card.title)}</span></span>`;
 }
 function rating(value: Rating) {
   if (!value) return "";

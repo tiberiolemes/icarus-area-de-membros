@@ -306,6 +306,38 @@ export type Course = {
   rating: { average: number; count: number } | null;
   unlock_plans?: UnlockPlan[];
 };
+/** Cartão de curso do portal público (app_portal_catalog e app_portal_course); `summary` em texto puro e `cover_id` nulo sem capa. */
+export type PortalCard = {
+  slug: string;
+  title: string;
+  summary: string;
+  cover_id: string | null;
+  cover_focus: string;
+  module_count: number;
+  lesson_count: number;
+  duration_seconds: number;
+  rating: Course["rating"];
+};
+export type PortalCatalog = Page<PortalCard> & { title: string; subtitle: string };
+export type PortalCourseDetail = {
+  course: PortalCard & { description: string; access_mode: string; unlock_plans: UnlockPlan[] };
+  modules: {
+    slug: string;
+    title: string;
+    sections: {
+      title: string;
+      is_bonus: boolean;
+      is_default: boolean;
+      lessons: { id: string; title: string; duration_seconds: number; type: string; preview: boolean }[];
+    }[];
+  }[];
+  testimonials: { stars: number; comment: string; name: string }[];
+};
+export type PortalLessonDetail = {
+  lesson: { id: string; title: string; body: string; type: string; duration_seconds: number; has_media: boolean };
+  course: { slug: string; title: string };
+  module: { slug: string; title: string };
+};
 export type Lesson = {
   id: string;
   slug: string;

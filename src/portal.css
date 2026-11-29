@@ -1,0 +1,151 @@
+/* Portal público: o contrato de marcação da Edge portal (supabase/functions/portal/html.ts) e das páginas React do visitante.
+   Global, porque estiliza também o HTML estático, que aparece antes do JavaScript. */
+
+/* Até a página React montar, o HTML da Edge fica à vista e o #root, escondido; a troca acontece num só quadro. */
+body:has(#portal-static) > #root { display: none; }
+html:has(.portal) { background: var(--stitch-canvas-catalog); }
+
+.portal-brand {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--stitch-control-min-size);
+  font-size: var(--stitch-type-headline-sm-size);
+  text-decoration: none;
+}
+.portal-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--stitch-space-sm);
+}
+.portal-actions .button { white-space: nowrap; }
+.portal-main { padding-top: var(--stitch-space-md); }
+
+.portal-hero { max-width: 760px; margin-bottom: var(--stitch-space-lg); }
+.portal-hero h1 {
+  margin: 0;
+  color: var(--stitch-text-heading);
+  font-size: clamp(var(--stitch-type-headline-lg-size), 3.4vw, 44px);
+  line-height: 1.1;
+  font-weight: var(--stitch-type-headline-lg-weight);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.portal-hero > p {
+  margin: var(--stitch-space-sm) 0 0;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-lg-size);
+  line-height: var(--stitch-type-body-lg-line);
+  overflow-wrap: anywhere;
+}
+
+/* Busca e ordem: o formulário GET da Edge (campo, seleção e Buscar) e, no React, a busca do DS com a seleção. */
+.portal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-sm);
+  margin-bottom: var(--stitch-space-lg);
+}
+.portal-tools > :is(.search, input[type="search"]) { flex: 1 1 260px; max-width: 448px; margin: 0; }
+.portal-tools > input[type="search"],
+.portal-tools .search.stitch-search input[type="search"] {
+  background: var(--stitch-surface-input);
+  border: var(--stitch-border-width) solid var(--stitch-border-control);
+  border-radius: var(--stitch-radius-md);
+}
+.portal-tools select { flex: none; width: auto; margin: 0; background-color: var(--stitch-surface-input); }
+
+.portal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--stitch-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-bottom: var(--stitch-space-md);
+  background: var(--stitch-surface-card);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-lg);
+}
+/* Sem overflow no cartão: o foco do link (capa e nome) aparece inteiro. */
+.portal-card > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--stitch-radius-lg) var(--stitch-radius-lg) 0 0;
+}
+.portal-card > a:hover h2 { text-decoration: underline; }
+.portal-card .portal-cover { border-radius: calc(var(--stitch-radius-lg) - 1px) calc(var(--stitch-radius-lg) - 1px) 0 0; }
+/* O fundo escuro também cobre a capa enviada enquanto ela carrega. */
+.portal-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: linear-gradient(125deg, #131313 45%, #404040);
+}
+/* O nome fica num span interno: o corte em 4 linhas só esconde o resto com a altura automática. */
+.portal-cover-type {
+  overflow: hidden;
+  padding: var(--stitch-space-md);
+  color: var(--stitch-text-inverse);
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.portal-cover-type > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.portal-card h2 {
+  margin: var(--stitch-space-md) var(--stitch-space-md) 0;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-sm-size);
+  line-height: var(--stitch-type-headline-sm-line);
+  font-weight: var(--stitch-type-headline-sm-weight);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+  overflow-wrap: anywhere;
+}
+.portal-card > p { margin: var(--stitch-space-sm) var(--stitch-space-md) 0; overflow-wrap: anywhere; }
+.portal-meta,
+.portal-rating,
+.portal-summary {
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}
+.portal-rating { font-weight: var(--stitch-type-label-md-weight); }
+.portal-rating > [aria-hidden] { color: var(--stitch-text-heading); }
+.portal-summary {
+  line-height: var(--stitch-leading-relaxed);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.portal-empty { margin: var(--stitch-space-lg) 0 0; padding: var(--stitch-space-xl) 0; color: var(--stitch-text-secondary); }
+.portal-pager { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--stitch-space-sm); margin-top: var(--stitch-space-xl); }
+
+@media (max-width: 1100px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+  .portal-grid { grid-template-columns: minmax(0, 1fr); }
+  .portal-tools > :is(.search, input[type="search"]) { flex-basis: 100%; max-width: none; }
+  .portal-tools select { flex: 1; }
+}
+@media (max-width: 479px) {
+  .portal-top { gap: var(--stitch-space-sm); }
+  .portal-actions { gap: var(--stitch-space-xs); }
+  .portal-actions .button { padding-inline: 12px; font-size: var(--stitch-type-body-md-size); }
+}

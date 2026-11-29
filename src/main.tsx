@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, HashRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { InstallationIcon } from "./brand";
 import { cache } from "./api";
@@ -14,9 +14,11 @@ import {
   PublicFrame,
 } from "./pages/access";
 import { Shell } from "./shell";
-import { Loading, Heading, Notice } from "./ui";
+import { Loading, Heading, Notice, NotFound } from "./ui";
 import { NotificationHistory } from "./pages/notifications";
+import { seedPortalData } from "./portal-data";
 import "./style.css";
+import "./portal.css";
 
 function MemberNotifications() {
   const { data } = useBootstrap();
@@ -28,6 +30,7 @@ function MemberRanking() {
   return data && <Ranking key={data.profile.id} memberId={data.profile.id} />;
 }
 
+const PortalHome = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalHome })));
 // A ajuda carrega o texto de todos os artigos: só entra quando alguém abre a Central.
 const Help = lazy(() => import("./pages/help").then((m) => ({ default: m.Help })));
 const Ranking = lazy(() => import("./pages/ranking").then((m) => ({ default: m.Ranking })));
@@ -145,17 +148,6 @@ class ErrorBoundary extends Component<
     );
   }
 }
-function NotFound({ to = "/app/cursos", label = "Voltar aos cursos" }: { to?: string; label?: string }) {
-  return (
-    <>
-      <Heading title="Página não encontrada" />
-      <p>O endereço pode ter mudado ou não estar mais disponível.</p>
-      <Link className="button" to={to}>
-        {label}
-      </Link>
-    </>
-  );
-}
 function AdminNotFound() {
   const home = staffHome(useBootstrap().data?.profile.role);
   return home ? <NotFound to={home} label="Voltar ao painel" /> : <NotFound />;
@@ -175,10 +167,7 @@ function App() {
             <InstallationIcon />
             <Suspense fallback={<Loading />}>
               <Routes>
-                <Route
-                  path="/"
-                  element={<Navigate to="/app/cursos" replace />}
-                />
+                <Route path="/" element={<PortalHome />} />
                 <Route path="/entrar" element={<Access mode="login" />} />
                 <Route path="/cadastro" element={<Access mode="register" />} />
                 <Route path="/recuperar" element={<Access mode="forgot" />} />
@@ -373,4 +362,6 @@ function App() {
     </QueryClientProvider>
   );
 }
+// A ilha da Edge portal entra no cache antes do primeiro render, para a página React já nascer com os dados do HTML.
+seedPortalData(document, cache);
 createRoot(document.getElementById("root")!).render(<App />);

@@ -25,7 +25,8 @@ const following = { ...current, id: "ff9bd951-cfc7-4722-aeaf-c29bcec9b84b", slug
 const switchName = "Avançar para a próxima aula automaticamente";
 
 function mount({ autoAdvance = false, type = "text", provider = "supabase", next = true, nextAllowed = true, certificate = false as false | "issued" | "existing",
-  done = false, role = "member", rating = null as { stars: number; comment: string } | null } = {}) {
+  done = false, role = "member", rating = null as { stars: number; comment: string } | null,
+  rate = undefined as ((args: Record<string, unknown>) => Promise<Response>) | undefined } = {}) {
   if (type === "video") {
     const tracks = Object.assign(new EventTarget(), { length: 0 }) as TextTrackList;
     vi.spyOn(HTMLMediaElement.prototype, "textTracks", "get").mockReturnValue(tracks);
@@ -68,6 +69,7 @@ function mount({ autoAdvance = false, type = "text", provider = "supabase", next
       case "app_notifications": body = { items: [], page: 1, page_size: 20, total: 0, unread_count: 0 }; break;
       case "app_my_rating": body = rating; break;
       case "app_rate":
+        if (rate) return rate(args);
         rating = { stars: args.p_stars, comment: args.p_comment ?? rating?.comment ?? "" };
         body = { id: "avaliacao", target: args.p_target, ...rating, featured: false, first: false };
         break;
@@ -278,6 +280,67 @@ it("Cancelar depois de avaliar na contagem mostra o bloco com a nota nova e o co
   const block = await screen.findByRole("region", { name: "Avalie esta aula" });
   expect(within(block).getByRole("radio", { name: "3 estrelas" })).toBeChecked();
   expect(within(block).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Comentário já escrito");
+});
+
+// Respostas de app_rate na ordem dos cliques, liberadas pelo teste.
+function rateAnswers() {
+  const pending: ((response: Response) => void)[] = [];
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return {
+    rate: () => new Promise<Response>((resolve) => pending.push(resolve)),
+    ok: (stars: number) => pending.shift()!(reply({ id: "avaliacao", target: "lesson", stars, comment: "", featured: false, first: false })),
+    fail: (message: string) => pending.shift()!(reply({ message, code: "P0001" }, 400)),
+    waiting: () => pending.length,
+  };
+}
+
+it("na contagem, a falha de um clique antigo não apaga o resultado do clique seguinte", async () => {
+  const answers = rateAnswers();
+  const requests = mount({ autoAdvance: true, type: "video", rate: answers.rate });
+  await waitFor(() => expect(screen.getByRole("switch", { name: switchName })).toHaveAttribute("aria-checked", "true"));
+  await endVideo("supabase");
+  const stars = await screen.findByRole("radiogroup", { name: "Avalie esta aula" });
+  fireEvent.click(within(stars).getByRole("radio", { name: "3 estrelas" }));
+  await waitFor(() => expect(answers.waiting()).toBe(1));
+  fireEvent.click(within(stars).getByRole("radio", { name: "5 estrelas" }));
+  // O primeiro envio falha depois do segundo clique; o segundo grava.
+  await act(async () => answers.fail("Falha temporária."));
+  await waitFor(() => expect(answers.waiting()).toBe(1));
+  await act(async () => answers.ok(5));
+  expect(await screen.findByText("Avaliação enviada.")).toBeVisible();
+  expect(screen.queryByText("Falha temporária.")).toBeNull();
+  expect(within(stars).getByRole("radio", { name: "5 estrelas" })).toBeChecked();
+  expect(ratingArgs(requests).map(({ p_stars }) => p_stars)).toEqual([3, 5]);
+});
+
+it("na contagem, a falha do último clique aparece e a contagem segue", async () => {
+  const answers = rateAnswers();
+  mount({ autoAdvance: true, type: "video", rate: answers.rate });
+  await waitFor(() => expect(screen.getByRole("switch", { name: switchName })).toHaveAttribute("aria-checked", "true"));
+  await endVideo("supabase");
+  const stars = await screen.findByRole("radiogroup", { name: "Avalie esta aula" });
+  fireEvent.click(within(stars).getByRole("radio", { name: "2 estrelas" }));
+  await waitFor(() => expect(answers.waiting()).toBe(1));
+  await act(async () => answers.fail("Falha temporária."));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Falha temporária.");
+  expect(screen.getByText(/Próxima aula em \d segundos?/)).toBeVisible();
+});
+
+it.each(["ok", "fail"] as const)("na contagem, a nota que volta (%s) depois do avanço não mostra nada na aula seguinte", async (outcome) => {
+  const answers = rateAnswers();
+  mount({ autoAdvance: true, type: "video", rate: answers.rate });
+  await waitFor(() => expect(screen.getByRole("switch", { name: switchName })).toHaveAttribute("aria-checked", "true"));
+  await endVideo("supabase");
+  const stars = await screen.findByRole("radiogroup", { name: "Avalie esta aula" });
+  fireEvent.click(within(stars).getByRole("radio", { name: "4 estrelas" }));
+  await waitFor(() => expect(answers.waiting()).toBe(1));
+  fireEvent.click(screen.getByRole("button", { name: "Ir agora" }));
+  expect(await screen.findByText("Texto da aula seguinte")).toBeVisible();
+  await act(async () => (outcome === "ok" ? answers.ok(4) : answers.fail("Falha temporária.")));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.getByText("Texto da aula seguinte")).toBeVisible();
+  expect(screen.queryByText("Avaliação enviada.")).toBeNull();
+  expect(screen.queryByText("Falha temporária.")).toBeNull();
 });
 
 it("watchYouTubeEnded ignora mensagem de outra origem e chama onEnded no estado 0", () => {

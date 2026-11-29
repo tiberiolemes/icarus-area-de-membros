@@ -699,7 +699,8 @@ export function LessonPage() {
         queryClient.setQueryData(["app_my_rating", ratingArgs], { stars: saved.stars, comment: saved.comment });
         if (shownLesson.current === id) setCountdownRating((current) => current?.stars === stars ? { stars, saved: true } : current);
       }, (error) => {
-        if (shownLesson.current === id) setCountdownRating({ error: errorMessage(error) });
+        // Como no sucesso: só a resposta do último clique muda a tela, e nada muda depois que a aula ficou para trás.
+        if (shownLesson.current === id) setCountdownRating((current) => current?.stars === stars ? { error: errorMessage(error) } : current);
       });
   };
   const moduleLessons = module?.sections.flatMap((s) => s.lessons) ?? [];

@@ -346,7 +346,7 @@ export const memberArticles: HelpArticle[] = [
         steps: [
           "Escolha de 1 a 5 estrelas. No teclado, as setas mudam a nota.",
           "Se quiser, escreva um comentário de até 2.000 caracteres. Só a equipe lê o comentário da aula.",
-          "Clique em **Enviar avaliação**. O formulário dá lugar à mensagem **Sua avaliação foi enviada.**, com a nota e o comentário. Para mudar depois, use **Editar avaliação**.",
+          "Clique em **Enviar avaliação**. O formulário dá lugar à mensagem **Sua avaliação foi enviada.**, com a nota e o comentário. Para mudar depois, use **Editar avaliação**; **Cancelar** volta à avaliação salva sem gravar.",
         ],
         note: "Na contagem **Próxima aula em 5 segundos**, as estrelas aparecem também e gravam só a nota, sem parar a contagem. O comentário fica para quando você voltar à aula. A primeira avaliação de cada aula vale pontos no [ranking](/ajuda/ranking).",
       },

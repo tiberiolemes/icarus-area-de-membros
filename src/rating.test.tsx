@@ -116,6 +116,37 @@ it("quem já avaliou vê o resumo com Editar avaliação, que reabre o formulár
   expect(calls).toHaveLength(1);
 });
 
+it("Cancelar, só na edição, volta ao resumo com a avaliação salva sem gravar e descarta o rascunho", async () => {
+  localStorage.clear();
+  const calls = rpcStub(() => json({}));
+  render(<MemoryRouter initialEntries={["/app/cursos/curso/modulo/aula"]}><DraftOwner.Provider value="aluno">
+    <RatingForm target="lesson" id="aula-1" initial={{ stars: 3, comment: "Bom exemplo" }} />
+  </DraftOwner.Provider></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "Editar avaliação" }));
+  fireEvent.click(screen.getByRole("radio", { name: "1 estrela" }));
+  fireEvent.input(screen.getByRole("textbox", { name: "Comentário (opcional)" }), { target: { value: "Texto que não vai" } });
+  await waitFor(() => expect(Object.keys(localStorage).some((key) => key.startsWith("icarus:draft:aluno:"))).toBe(true));
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.getByText("Sua avaliação")).toBeVisible();
+  expect(screen.getByRole("img", { name: "Nota 3 de 5" })).toBeVisible();
+  expect(screen.getByText("Bom exemplo")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Editar avaliação" })).toHaveFocus());
+  expect(Object.keys(localStorage).some((key) => key.startsWith("icarus:draft:aluno:"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Editar avaliação" }));
+  expect(screen.getByRole("radio", { name: "3 estrelas" })).toBeChecked();
+  expect(screen.getByRole("textbox", { name: "Comentário (opcional)" })).toHaveValue("Bom exemplo");
+  expect(screen.queryByRole("button", { name: "Recuperar rascunho" })).toBeNull();
+  expect(calls).toEqual([]);
+  localStorage.clear();
+});
+
+it("sem avaliação anterior e no diálogo, o formulário não tem Cancelar", () => {
+  render(<><RatingForm target="lesson" id="aula-1" /><RatingForm target="course" id="curso-1" initial={{ stars: 2, comment: "" }} inDialog /></>);
+  expect(screen.getAllByRole("button", { name: "Enviar avaliação" })).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+});
+
 it("no diálogo, o sucesso aparece no lugar do formulário com Fechar, que fecha o diálogo", async () => {
   rpcStub(() => json({ id: "r1", target: "course", stars: 4, comment: "", featured: false, first: true }));
   function Dialog() {

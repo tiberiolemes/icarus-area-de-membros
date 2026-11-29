@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, Star } from "lucide-react";
 import { rpc } from "./api";
-import { Field, Form, settleMs } from "./ui";
+import { clearDraft } from "./draft";
+import { Field, Form, settleMs, useDraftKey } from "./ui";
 import "./rating.css";
 
 export type Rating = { id: string; target: string; stars: number; comment: string; featured: boolean; first: boolean };
@@ -58,6 +59,9 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
   const [comment, setComment] = useState(initial?.comment ?? "");
   // null mostra o formulário; false, o resumo da avaliação que já existia; true, o resumo depois do envio.
   const [sent, setSent] = useState<boolean | null>(!inDialog && initial ? false : null);
+  // Avaliação salva enquanto o formulário reaberto por Editar avaliação está na tela; Cancelar volta a ela.
+  const [kept, setKept] = useState<{ stars: number; comment: string } | null>(null);
+  const draftKey = useDraftKey(submitLabel, `${target}:${id}`);
   const sentAt = useRef(0);
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (sent) status.current?.focus(); }, [sent]);
@@ -77,6 +81,7 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
         : <button type="button" onClick={(event) => {
           if (settling()) return;
           const scope = event.currentTarget.closest(".rating-summary")?.parentElement;
+          setKept({ stars, comment });
           setSent(null);
           // O formulário volta preenchido, com o foco na nota atual.
           requestAnimationFrame(() => scope?.querySelector<HTMLInputElement>('input[name="stars"]:checked')?.focus());
@@ -86,12 +91,22 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
 
   // Rascunho por item: o convite usa o mesmo formulário em qualquer tela e para itens diferentes.
   return <Form className="rating-form" label={submitLabel} submitDisabled={!stars} successMessage="" draft={`${target}:${id}`}
-    secondaryAction={onSkip && <button type="button" onClick={onSkip}>Pular</button>}
+    secondaryAction={onSkip ? <button type="button" onClick={onSkip}>Pular</button> : kept && <button type="button" onClick={(event) => {
+      const scope = event.currentTarget.closest(".rating-form")?.parentElement;
+      // Cancelar descarta o que foi digitado, inclusive o rascunho, e volta ao resumo da avaliação salva.
+      if (draftKey) clearDraft(draftKey);
+      setStars(kept.stars);
+      setComment(kept.comment);
+      setKept(null);
+      setSent(false);
+      requestAnimationFrame(() => scope?.querySelector<HTMLButtonElement>(".rating-summary button")?.focus());
+    }}>Cancelar</button>}
     onSave={async () => {
       const saved = await rpc<Rating>("app_rate", { p_target: target, p_id: id, p_stars: stars, p_comment: comment.trim() });
       setComment(saved.comment);
       setStars(saved.stars);
       sentAt.current = Date.now();
+      setKept(null);
       setSent(true);
       onSaved?.(saved);
     }}>

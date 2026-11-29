@@ -157,8 +157,8 @@ const steps = [
   },
   {
     target: "admin-settings-brand",
-    title: "Edite o nome, a logo e o ícone da plataforma",
-    body: "Use Salvar nome para publicar o nome. Se outra sessão tiver alterado o nome, revise o valor publicado antes de reenviar. Envie a versão colorida e a branca em SVG, PNG ou WebP. Confira o encaixe nos menus, nas telas de entrada, no painel e no certificado, nos dois temas, antes de salvar. O favicon aceita SVG ou PNG quadrado.",
+    title: "Edite o nome, a logo, a cor e o ícone da plataforma",
+    body: "Use Salvar nome para publicar o nome. Se outra sessão tiver alterado o nome, revise o valor publicado antes de reenviar. Envie a versão colorida e a branca em SVG, PNG ou WebP. Confira o encaixe nos menus, nas telas de entrada, no painel e no certificado, nos dois temas, antes de salvar. Em Cor da marca, escolha uma amostra ou digite o código e use Salvar cor. O texto branco precisa de contraste de pelo menos 4,5:1 sobre ela. O favicon aceita SVG ou PNG quadrado.",
   },
   {
     target: "admin-settings-certificate",
@@ -169,6 +169,11 @@ const steps = [
     target: "admin-settings-modules",
     title: "Escolha os módulos da plataforma",
     body: "Use o interruptor de cada módulo para ligar ou desligar. Desligar esconde o recurso dos alunos e bloqueia o acesso no servidor, sem apagar dados. A mudança vale assim que o servidor confirma.",
+  },
+  {
+    target: "admin-settings-portal",
+    title: "Abra os cursos ao público",
+    body: "Ligue o interruptor Portal público para o catálogo virar a página inicial de quem ainda não entrou. Edite o Título do topo e a Frase do topo e use Salvar topo do catálogo. Para deixar um curso fora, marque Esconder do portal público no editor do curso.",
   },
   {
     target: "admin-settings-team",

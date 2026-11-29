@@ -410,6 +410,13 @@
   align-content: center;
 }
 
+/* Dica da caixa de seleção, alinhada ao texto dela como o erro de .check-error. */
+.admin-content .check-hint {
+  display: block;
+  margin: -8px 0 12px 28px;
+  color: var(--stitch-text-secondary);
+}
+
 .admin-content :is(button, .button) {
   min-inline-size: var(--stitch-control-min-size);
   min-block-size: var(--stitch-control-min-size);

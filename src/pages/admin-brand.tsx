@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppWindow, FileText, Globe, ImageUp, Palette } from "lucide-react";
+import { AppWindow, FileText, Globe, ImageUp, PaintBucket, Palette } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cache, client, edge, rpc } from "../api";
 import { useAuth, useBootstrap } from "../auth";
 import { clearDraft, draftStorageKey, type SavedDraft } from "../draft";
 import { Dropzone } from "../dropzone";
-import { acceptOf, BrandImage, BrandLogo, brandAssetUrl, brandRatio, checkImageFile, defaultIcon, defaultLogo, type AssetPreview, type AssetVariant } from "../brand";
+import { acceptOf, BrandImage, BrandLogo, brandAssetUrl, brandRatio, checkImageFile, defaultIcon, defaultLogo, whiteContrast, type AssetPreview, type AssetVariant } from "../brand";
 import { Action, DraftNotice, Field, Form, Notice, QueryState, useDraft } from "../ui";
 import "./admin-brand.css";
 
@@ -53,6 +53,14 @@ const refreshBrand = () => Promise.all([
   cache.invalidateQueries({ queryKey: ["app_public_context"] }),
 ]);
 
+const swatches = [
+  ["Preto", "#000000"], ["Grafite", "#1f2937"], ["Azul", "#1d4ed8"], ["Verde", "#047857"], ["Vermelho", "#b91c1c"], ["Roxo", "#6d28d9"],
+] as const;
+const colorFormat = /^#[0-9a-f]{6}$/;
+const contrastRefusal = "Escolha uma cor mais escura. O texto branco precisa de contraste de pelo menos 4,5:1.";
+// Corta a segunda casa em vez de arredondar: 4,48 apareceria como 4,5 ao lado da recusa.
+const contrastLabel = (contrast: number) => (Math.floor(contrast * 10) / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 const trimmedName = (name: string) => name.replace(/^\p{Zs}+|\p{Zs}+$/gu, "");
 const visibleName = /[^\p{Zs}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const invalidName = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u2028-\u202E\u2066-\u2069\uD800-\uDFFF]/u;
@@ -64,10 +72,12 @@ export function AdminBrand() {
   const revision = bootstrap.data?.settings.name_revision;
   const logos = { light: brandAssetUrl(bootstrap.data?.settings.logo_light), dark: brandAssetUrl(bootstrap.data?.settings.logo_dark), icon: brandAssetUrl(bootstrap.data?.settings.icon) };
   const ratios = { light: brandRatio(bootstrap.data?.settings.logo_light_ratio), dark: brandRatio(bootstrap.data?.settings.logo_dark_ratio) };
+  const savedColor = bootstrap.data?.settings.brand_color;
+  const color = typeof savedColor === "string" && colorFormat.test(savedColor) ? savedColor : "#000000";
   return (
     <QueryState query={bootstrap}>
       {bootstrap.data && session && (typeof name === "string" && typeof revision === "number" ? (
-        <BrandEditor key={session.access_token} actorId={session.user.id} token={session.access_token} name={name} revision={revision} logos={logos} ratios={ratios} />
+        <BrandEditor key={session.access_token} actorId={session.user.id} token={session.access_token} name={name} revision={revision} logos={logos} ratios={ratios} color={color} />
       ) : <Notice error>A edição da marca está indisponível nesta versão da instalação.</Notice>)}
     </QueryState>
   );
@@ -167,7 +177,58 @@ export function AssetCard({ variant, saved, savedRatio, draft: controlled, onDra
   );
 }
 
-function BrandEditor({ actorId, token, name, revision, logos, ratios }: { actorId: string; token: string; name: string; revision: number; logos: Record<Variant, string | null>; ratios: { light?: number; dark?: number } }) {
+/** Cor de fundo da imagem de compartilhamento, com o texto branco por cima; o servidor repete as duas recusas. */
+function BrandColor({ saved }: { saved: string }) {
+  const [color, setColor] = useState(saved);
+  const code = color.trim().toLowerCase();
+  const valid = colorFormat.test(code);
+  const contrast = valid ? whiteContrast(code) : 0;
+  const shown = valid ? code : saved;
+  return (
+    <section className="settings-panel" aria-labelledby="brand-color-title">
+      <header>
+        <h2 id="brand-color-title"><PaintBucket size={20} aria-hidden="true" /> Cor da marca</h2>
+        <p>É o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso, com a logo branca, ou o nome da instalação, e os textos em branco.</p>
+      </header>
+      <Form
+        label="Salvar cor"
+        draft={false}
+        successMessage="Cor da marca salva."
+        onSave={async () => {
+          if (!valid) throw new Error("Use uma cor no formato #RRGGBB.");
+          if (contrast < 4.5) throw new Error(contrastRefusal);
+          await rpc("app_admin_save_brand_color", { p_color: code });
+          await refreshBrand();
+        }}
+      >
+        <div className="brand-swatches" role="radiogroup" aria-label="Amostras de cor">
+          {swatches.map(([label, hex]) => (
+            <label key={hex} className="brand-swatch">
+              <input type="radio" name="brand_swatch" value={hex} checked={code === hex} onChange={() => setColor(hex)} />
+              <span style={{ background: hex }} aria-hidden="true" />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="brand-color-fields">
+          <Field label="Código da cor" hint="No formato #RRGGBB, como #1d4ed8.">
+            <input name="brand_color" autoComplete="off" spellCheck={false} value={color} onChange={(event) => setColor(event.currentTarget.value)} />
+          </Field>
+          <Field label="Escolher no seletor">
+            <input type="color" value={shown} onChange={(event) => setColor(event.currentTarget.value)} />
+          </Field>
+          <div className="brand-color-sample" style={{ background: shown }} aria-hidden="true">Aa</div>
+        </div>
+        <div className="brand-color-contrast" aria-live="polite">
+          {valid && <p>Contraste do texto branco de {contrastLabel(contrast)}:1</p>}
+          {valid && contrast < 4.5 && <p className="field-error">{contrastRefusal}</p>}
+        </div>
+      </Form>
+    </section>
+  );
+}
+
+function BrandEditor({ actorId, token, name, revision, logos, ratios, color }: { actorId: string; token: string; name: string; revision: number; logos: Record<Variant, string | null>; ratios: { light?: number; dark?: number }; color: string }) {
   const [logoDrafts, setLogoDrafts] = useState<Partial<Record<Variant, AssetPreview>>>({});
   const shown = {
     light: logoDrafts.light?.url ?? logos.light,
@@ -300,6 +361,7 @@ function BrandEditor({ actorId, token, name, revision, logos, ratios }: { actorI
               ))}
             </div>
           </section>
+          <BrandColor saved={color} />
           <section className="settings-panel" aria-labelledby="brand-icon-title">
             <header>
               <h2 id="brand-icon-title"><AppWindow size={20} aria-hidden="true" /> Ícone da plataforma</h2>

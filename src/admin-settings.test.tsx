@@ -98,6 +98,7 @@ const tabs = [
   ["marca", "Plataforma e marca", "Plataforma, marca e white label"],
   ["certificado", "Certificado", "Modelo de certificado"],
   ["modulos", "Módulos", "Módulos da plataforma"],
+  ["portal", "Portal público", "Portal público"],
   ["integracoes", "Gateway Asaas", "Gateway de pagamento Asaas"],
   ["legal", "Documentos legais", "Documentos legais"],
   ["equipe", "Equipe", "Equipe e controle de acesso"],

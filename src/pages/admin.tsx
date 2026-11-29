@@ -86,6 +86,7 @@ import {
 } from "../ui";
 import { RichEditor } from "../rich";
 import { AdminBrand } from "./admin-brand";
+import { AdminPortal } from "./admin-portal";
 import { CertificateDefaultsEditor, CourseCertificate } from "./admin-certificate";
 import { AdminCatalogLaunch } from "./admin-catalog-launch";
 import { CoverFocus } from "./admin-course-cover";
@@ -510,6 +511,7 @@ export function CourseEditor() {
                         description: value(data, "description"),
                         status: value(data, "status"),
                         ...accessData(data),
+                        portal_hidden: check(data, "portal_hidden"),
                       });
                       await courses.refetch();
                       if (isNew) navigate("/admin/cursos/" + saved.id);
@@ -522,6 +524,18 @@ export function CourseEditor() {
                     />
                     <StatusField row={course} />
                     <AccessFields row={course} />
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        name="portal_hidden"
+                        defaultChecked={course?.portal_hidden === true}
+                        aria-describedby="course-portal-hidden-hint"
+                      />
+                      Esconder do portal público
+                    </label>
+                    <small className="check-hint" id="course-portal-hidden-hint">
+                      O curso fica fora do catálogo aberto, do sitemap e das páginas públicas, e as prévias dele não abrem para visitantes. Para os membros nada muda.
+                    </small>
                   </Form>
                 </section>
                 {course && (
@@ -1123,7 +1137,7 @@ function StructureForm({
                 type="checkbox"
                 defaultChecked={!!row?.is_preview}
               />
-              Aula de prévia liberada aos membros
+              Aula de prévia liberada aos membros e, com o portal ligado, aos visitantes
             </label>
             <label className="check">
               <input
@@ -2523,6 +2537,7 @@ const settingsTabs = [
   ["marca", "Plataforma e marca"],
   ["certificado", "Certificado"],
   ["modulos", "Módulos"],
+  ["portal", "Portal público"],
   ["integracoes", "Integrações"],
   ["legal", "Documentos legais"],
   ["equipe", "Equipe"],
@@ -2840,6 +2855,15 @@ export function AdminSettings() {
     </SettingsSurface>
   );
   if (tab === "modulos") return <AdminModules />;
+  if (tab === "portal") return (
+    <SettingsSurface
+      tab="portal"
+      title="Portal público"
+      description="Abra o catálogo, a página de cada curso e as aulas de prévia para quem ainda não tem conta."
+    >
+      <AdminPortal />
+    </SettingsSurface>
+  );
   if (tab === "equipe") return <AdminTeam />;
   if (tab === "auditoria") return <AdminAudit />;
   if (tab === "integracoes") {

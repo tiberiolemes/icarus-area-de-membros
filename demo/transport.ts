@@ -64,7 +64,7 @@ function token(profile: Profile) {
 }
 
 const progressOf = (profile: Profile) => state.progress[profile.id] ??= {};
-// Como no servidor: média e depoimentos só de quem hoje é aluno e não está suspenso. Alunos fictícios não têm conta.
+// Como no servidor: média, depoimentos e painel só de quem hoje é aluno e não está suspenso. Alunos fictícios não têm conta.
 const countsAsMember = (owner: unknown) => {
   const member = state.profiles.find((profile) => profile.id === owner);
   return !member || (member.role === "member" && !member.suspended);
@@ -278,8 +278,8 @@ function call(name: string, a: Args, profile: Profile) {
         const item = lesson ?? (row.target === "event" ? recordsFor("events").find((event) => event.id === row.target_id) : course);
         // Período, ordem e data pela última edição, como no servidor.
         const updated = str(row.updated_at), created = str(row.created_at ?? updated);
-        // Como a cascata do servidor: avaliação de item excluído não aparece.
-        if (!item || (a.p_target && row.target !== a.p_target) || (a.p_course_id && courseId !== a.p_course_id)
+        // Como a cascata do servidor: avaliação de item excluído não aparece; nem a de equipe ou aluno suspenso.
+        if (!item || !countsAsMember(row.owner) || (a.p_target && row.target !== a.p_target) || (a.p_course_id && courseId !== a.p_course_id)
           || (a.p_from && day(updated) < str(a.p_from)) || (a.p_through && day(updated) > str(a.p_through))) return [];
         return [{ id: row.id, target: row.target, target_title: str(item.title), course_title: course ? str(course.title) : null,
           stars: Number(row.stars), comment: str(row.comment), featured: !!row.featured, created_at: created, updated_at: updated,
@@ -654,7 +654,7 @@ function call(name: string, a: Args, profile: Profile) {
     case "app_ranking": {
       const items = [32, 24, 18].map((points, index) => ({ position: index + 1, points, tied: false, is_self: !admin && index === 1 }));
       return { ...page(items), starts_at: date, ends_at: futureDay, time_zone: "America/Sao_Paulo", prizes: null,
-        rules: { post: 5, reply: 3, like: 1, lesson: 2, certificate: 10, rating_lesson: 2, rating_event: 3, rating_course: 10 }, podium: items,
+        rules: { post: 5, reply: 3, like: 1, lesson: 8, certificate: 15, rating_lesson: 2, rating_event: 3, rating_course: 10 }, podium: items,
         own: admin ? { status: "excluded" } : { ...items[1], status: "ranked" } };
     }
     case "app_help_feedback": return { ok: true };

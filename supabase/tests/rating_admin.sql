@@ -151,10 +151,11 @@ select pg_temp.ok(jsonb_array_length(:'audit'::jsonb->'items')=2 and (:'audit'::
  jsonb_build_object('action_label','Marcação de depoimento','target_label','Avaliação','target_name','Curso ótimo, revisado.','target_path','/admin/avaliacoes'),
  jsonb_build_object('action_label','Remoção de depoimento','target_label','Avaliação')),'auditoria mostra as ações com rótulos legíveis');
 
--- Aluno suspenso continua no painel; a demonstração só vê a própria turma.
+-- Aluno suspenso sai do painel, como do ranking, da média e dos depoimentos; a demonstração só vê a própria turma.
 update public.profiles set suspended=true where id=pg_temp.id(2);
 set local role authenticated;
-select pg_temp.ok(public.app_admin_ratings()->'total'='6','avaliação de aluno suspenso continua no painel');
+select pg_temp.ok((select array_agg(x order by x) from unnest(pg_temp.ids(public.app_admin_ratings())) x)=array[pg_temp.id(301),pg_temp.id(303),pg_temp.id(305),pg_temp.id(306)]
+ and public.app_admin_ratings()->'summary'='{"count":4,"average":3.5,"distribution":[1,0,0,2,1]}','avaliações de aluno suspenso saem da lista e do resumo');
 select pg_temp.login(8);
 select pg_temp.ok(pg_temp.ids(public.app_admin_ratings())=array[pg_temp.id(308)],'admin da demonstração vê só as avaliações da demonstração');
 reset role;

@@ -1,6 +1,7 @@
 begin;
 
--- Painel de avaliações para admin e instrutor. Só avaliações de alunos, com demo igual ao de quem vê, como o ranking.
+-- Painel de avaliações para admin e instrutor. Só avaliações de alunos não suspensos, com demo igual ao de quem vê,
+-- como o ranking, a média pública e os depoimentos.
 -- Período, ordem e data seguem updated_at, a data da nota e do comentário mostrados (o convite da conclusão atualiza a nota dos 30%).
 -- O período usa dias civis de Brasília, com o primeiro e o último dia incluídos.
 create function public.app_admin_ratings(p_target text default null,p_course_id uuid default null,
@@ -18,7 +19,7 @@ begin
    case when r.lesson_id is not null then 'lesson' when r.course_id is not null then 'course' else 'event' end target,
    coalesce(l.title,c.title,e.title) target_title,c.title course_title
   from public.ratings r
-  join public.profiles m on m.id=r.user_id and m.role='member' and m.demo=viewer_demo
+  join public.profiles m on m.id=r.user_id and m.role='member' and not m.suspended and m.demo=viewer_demo
   left join public.lessons l on l.id=r.lesson_id
   left join public.sections s on s.id=l.section_id
   left join public.modules mo on mo.id=s.module_id

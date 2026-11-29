@@ -141,7 +141,7 @@ O modelo também tem vínculos aplicados pelo código. Por exemplo, `courses.pla
 | [`order-status`](../supabase/functions/order-status/index.ts) | Consulta o estado do pedido. | Titular autenticado ou recibo temporário do pedido. |
 | [`asaas-webhook`](../supabase/functions/asaas-webhook/index.ts) | Recebe e valida o evento de pagamento. | Token dedicado do webhook e validação de pagamento no servidor. |
 | [`process-invites`](../supabase/functions/process-invites/index.ts) | Reprocessa convites pendentes de pagamento. | Operação interna com credencial de servidor. |
-| [`media`](../supabase/functions/media/index.ts) | Emite URLs temporárias de arquivos e vídeos. | Sessão e permissão sobre o recurso solicitado. |
+| [`media`](../supabase/functions/media/index.ts) | Emite URLs temporárias de arquivos e vídeos. | Sessão e permissão sobre o recurso solicitado. A aula de prévia do portal (`kind=preview`) abre sem sessão, com limite por IP e por instalação e as regras de `app_portal_media`. |
 | [`upload`](../supabase/functions/upload/index.ts) | Reserva, recebe ou finaliza arquivos privados. | Sessão, permissão sobre o recurso, tipo e tamanho. |
 | [`reauthenticate`](../supabase/functions/reauthenticate/index.ts) | Confirma a identidade para operações sensíveis e emite comprovante temporário. | Sessão, nova validação de senha e MFA quando exigido. |
 | [`password-setup`](../supabase/functions/password-setup/index.ts) | Conclui a primeira senha de uma conta convidada. | Sessão válida para essa etapa e verificação do estado da conta. |

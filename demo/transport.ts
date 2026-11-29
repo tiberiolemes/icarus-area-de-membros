@@ -47,6 +47,10 @@ function getVideo() {
   });
 }
 const fail = (message: string, status = 400, code = "P0001") => Response.json({ message, code }, { status });
+// Vídeo da aula como na Edge media, com o YouTube pelo player sem cookies e o MP4 da demonstração nos outros casos.
+const lessonMedia = async (videoId: unknown) => /^[A-Za-z0-9_-]{11}$/.test(str(videoId))
+  ? { url: `https://www.youtube-nocookie.com/embed/${str(videoId)}?rel=0&enablejsapi=1`, expires_at: expires(), provider: "youtube" }
+  : { url: await getVideo(), expires_at: expires(), provider: "storage" };
 const user = (profile: Profile) => ({
   id: profile.id, aud: "authenticated", role: "authenticated", email: profile.email,
   factors: [], app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {},
@@ -826,18 +830,18 @@ export const transport: typeof fetch = async (input, init) => {
     }
     return fail("A configuração exige uma instalação do Icarus.", 403);
   }
+  // Prévia do portal sem conta, com as recusas de app_portal_lesson, as mesmas que a Edge media devolve.
+  if (path === "/functions/v1/media" && a.kind === "preview") {
+    const refused = portal("app_portal_lesson", { p_id: a.id });
+    return refused instanceof Response ? refused : Response.json(await lessonMedia(recordsFor("lessons").find((row) => row.id === a.id)?.video_id));
+  }
   if (!profile) return fail("Entre com uma conta da demonstração.", 401, "PGRST301");
   if (path === "/functions/v1/media") {
     const lesson = a.kind === "lesson" && findLesson(a.id, profile);
     const file = a.kind === "material" && a.id === material.id;
     if (lesson && !lesson.can_access) return fail("Aula indisponível.", 403);
-    const youtube = lesson && str((lesson.lesson as Row | undefined)?.video_id);
-    if (youtube && /^[A-Za-z0-9_-]{11}$/.test(youtube))
-      return Response.json({ url: `https://www.youtube-nocookie.com/embed/${youtube}?rel=0&enablejsapi=1`, expires_at: expires(), provider: "youtube" });
-    if (lesson || file) {
-      const media = lesson ? await getVideo() : attachment ??= URL.createObjectURL(new Blob([roteiro], { type: "text/plain" }));
-      return Response.json({ url: media, expires_at: expires(), provider: "storage" });
-    }
+    if (lesson) return Response.json(await lessonMedia((lesson.lesson as Row | undefined)?.video_id));
+    if (file) return Response.json({ url: attachment ??= URL.createObjectURL(new Blob([roteiro], { type: "text/plain" })), expires_at: expires(), provider: "storage" });
     const covered = a.kind === "course-cover" && state.records.courses.find((row) => row.id === a.id && row.cover_url);
     if (covered) return Response.json({ url: cover ??= URL.createObjectURL(new Blob([coverArt], { type: "image/svg+xml" })),
       expires_at: expires(), provider: "storage", focus: covered.cover_focus ?? "50% 50%" });

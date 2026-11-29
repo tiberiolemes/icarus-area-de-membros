@@ -29,6 +29,14 @@ export function uuid(value: unknown) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new HttpError(422, "INVALID_INPUT", "Identificador inválido.");
   return id;
 }
+// IPv6 entra no limite pelo /64: quem tem um bloco inteiro não escapa trocando de endereço a cada pedido.
+export function limitKey(ip: string) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
+  const groups = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
 export async function boundedBody(req: Pick<Request, "headers" | "body">, limit: number) {
   if (Number(req.headers.get("content-length")) > limit) throw new HttpError(413, "TOO_LARGE", "Arquivo ou solicitação muito grande.");
   const reader = req.body?.getReader();

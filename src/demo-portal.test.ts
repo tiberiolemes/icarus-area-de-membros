@@ -15,7 +15,9 @@ async function demo() {
   const call = (token?: string) => async <T>(name: string, args: Record<string, unknown> = {}) => (await transport(url + "/rest/v1/rpc/" + name, {
     method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(args),
   })).json() as Promise<T>;
-  return { visitor: call(), admin: call(access_token) };
+  const media = async (body: Record<string, unknown>) => (await transport(url + "/functions/v1/media", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+  return { visitor: call(), admin: call(access_token), media };
 }
 const lesson = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 type Card = Record<string, unknown> & { slug: string; cover_id: string | null };
@@ -59,4 +61,15 @@ it("com o portal ligado, o visitante vê só os cursos públicos e as prévias, 
   expect(await visitor("app_portal_sitemap")).toEqual({ courses: [
     { slug: "estrutura-cursos", previews: [{ module_slug: "primeiros-passos", id: lesson(300) }] },
     { slug: "comunicacao-no-trabalho", previews: [] }, { slug: "design-system", previews: [] }] });
+});
+
+it("na demonstração, a mídia da prévia abre sem conta só com o portal ligado e com as recusas da Edge", async () => {
+  const { admin, media } = await demo();
+  expect(await media({ kind: "preview", id: lesson(300) })).toEqual({ message: "Portal indisponível.", code: "P0001" });
+  await admin("app_admin_save_portal", { p_enabled: true, p_title: "Escola fictícia" });
+  await admin("app_admin_save", { p_entity: "lessons", p_id: lesson(300), p_data: { type: "video", video_id: "dQw4w9WgXcQ" } });
+  expect(await media({ kind: "preview", id: lesson(301) })).toEqual({ message: "Aula indisponível.", code: "P0001" });
+  expect(await media({ kind: "preview", id: lesson(300) })).toMatchObject({
+    url: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&enablejsapi=1", provider: "youtube" });
+  expect(await media({ kind: "lesson", id: lesson(300) })).toEqual({ message: "Entre com uma conta da demonstração.", code: "PGRST301" });
 });

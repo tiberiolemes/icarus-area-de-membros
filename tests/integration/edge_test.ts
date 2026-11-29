@@ -406,6 +406,62 @@ Deno.test("storage URL uses private bucket, server path and short TTL", async ()
   const signed = requests.find((r) => r.url.includes("/storage/"))!;
   assert(signed.url.includes("icarus-private/synthetic/lesson.mp4")); equal(signed.body, { expiresIn: 120 });
 });
+// Prévia do portal. O fake responde ao limite e à mídia de serviço; o resto cai no transporte padrão.
+const preview = (gate: (url: URL, init: RequestInit) => Response | undefined) => deps((url, init) =>
+  url.pathname.endsWith("app_portal_media_throttle") ? response(null) : url.pathname.endsWith("app_portal_media") ? gate(url, init) : undefined);
+Deno.test("media preview opens for a visitor without session", async () => {
+  const { d, requests } = preview(() => response({ can_access: true, provider: "youtube", video_id: "dQw4w9WgXcQ", storage_path: null }));
+  const result = await media(d)(request({ kind: "preview", id }, { token: null, headers: { "cf-connecting-ip": "203.0.113.7" } }));
+  equal(result.status, 200);
+  const body = await result.json();
+  equal(body.url, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&enablejsapi=1"); equal(body.provider, "youtube");
+  assert(Date.parse(body.expires_at) <= Date.now() + 120_000);
+  equal(requests.map((r) => [r.url.split("/").at(-1), r.body]), [["app_portal_media_throttle", { p_client_ip: "203.0.113.7" }], ["app_portal_media", { p_lesson_id: id }]]);
+  assert(requests.every((r) => r.headers.get("apikey") === "local-test-secret"));
+  assert(!requests.some((r) => r.url.includes("/auth/v1/user")));
+});
+Deno.test("media preview limita pelo IP confiável, com IPv6 por /64, e recusa no limite antes da mídia", async () => {
+  for (const [headers, ip] of [
+    [{ "cf-connecting-ip": "2001:DB8:ABCD:0012:ffff:1:2:3", "x-forwarded-for": "1.2.3.4" }, "2001:db8:abcd:12::/64"],
+    [{ "x-forwarded-for": "1.2.3.4" }, null],
+  ] as const) {
+    const { d, requests } = preview(() => response({ can_access: true, provider: "youtube", video_id: "dQw4w9WgXcQ" }));
+    equal((await media(d)(request({ kind: "preview", id }, { token: null, headers }))).status, 200);
+    equal(requests[0].body, { p_client_ip: ip });
+  }
+  const { d, requests } = deps((url) => url.pathname.endsWith("app_portal_media_throttle") ? response({ code: "P0001", message: "Muitas solicitações. Aguarde um minuto." }, 400) : undefined);
+  const blocked = await media(d)(request({ kind: "preview", id }, { token: null, headers: { "cf-connecting-ip": "203.0.113.7" } }));
+  equal(blocked.status, 429); equal((await blocked.json()).error.code, "RATE_LIMITED");
+  assert(!requests.some((r) => r.url.endsWith("/app_portal_media")));
+});
+Deno.test("media preview assina o arquivo no bucket privado por 120 s", async () => {
+  const { d, requests } = deps((url) => url.pathname.endsWith("app_portal_media_throttle") ? response(null)
+    : url.pathname.endsWith("app_portal_media") ? response({ can_access: true, storage_path: "synthetic/preview.mp4", video_id: null, provider: "supabase" })
+    : url.pathname.includes("/storage/v1/object/sign/") ? response({ signedURL: "/object/sign/icarus-private/synthetic/preview.mp4?token=test-only" }) : undefined);
+  const result = await media(d)(request({ kind: "preview", id, storage_path: "other-user/secret" }, { token: null }));
+  equal(result.status, 200); equal((await result.json()).provider, "supabase");
+  const signed = requests.find((r) => r.url.includes("/storage/"))!;
+  assert(signed.url.includes("/object/sign/icarus-private/synthetic/preview.mp4")); equal(signed.body, { expiresIn: 120 });
+});
+Deno.test("media preview mostra só as recusas do portal e esconde os outros erros do banco", async () => {
+  for (const [message, status, shown] of [
+    ["Portal indisponível.", 404, "Portal indisponível."],
+    ["Aula indisponível.", 404, "Aula indisponível."],
+    ["Arquivo não configurado ou upload pendente.", 404, "Arquivo não configurado ou upload pendente."],
+    ["relation public.lessons does not exist", 503, "Serviço indisponível. Tente novamente."],
+  ] as const) {
+    const { d } = preview(() => response({ code: message.startsWith("relation") ? "42P01" : "P0001", message }, 400));
+    const result = await media(d)(request({ kind: "preview", id }, { token: null }));
+    equal(result.status, status); equal((await result.json()).error.message, shown);
+  }
+});
+Deno.test("media sem sessão continua 401 fora da prévia", async () => {
+  for (const body of [{ kind: "lesson" }, { kind: "lesson", id }]) {
+    const { d, requests } = deps();
+    equal((await media(d)(request(body, { token: null }))).status, 401);
+    assert(!requests.some((r) => /app_(media_access|portal_media)/.test(r.url)));
+  }
+});
 Deno.test("capa do curso sai com o foco do corte, e os outros arquivos sem ele", async () => {
   const gated = (focus: string | null) => deps((url) => url.pathname.endsWith("app_media_access") ? response({ can_access: true, storage_path: "course-cover/synthetic.jpg", provider: "supabase", focus }) : url.pathname.includes("/storage/v1/object/sign/") ? response({ signedURL: "/object/sign/icarus-private/course-cover/synthetic.jpg?token=test-only" }) : undefined).d;
   const cover = await (await media(gated("20% 70%"))(request({ kind: "course-cover", id }))).json();

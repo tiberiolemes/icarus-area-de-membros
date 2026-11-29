@@ -1,5 +1,5 @@
 import { actor, clients, defaults, rpc, throttle, type Dependencies } from "../_shared/client.ts";
-import { appOrigin, endpoint, HttpError, json, nonce, sha256, text, uuid } from "../_shared/http.ts";
+import { appOrigin, endpoint, HttpError, json, limitKey, nonce, sha256, text, uuid } from "../_shared/http.ts";
 import { asaasConfig, asaasEndpoints, asaasHeaders } from "../_shared/integrations.ts";
 // Com o segredo configurado, o token do Turnstile é conferido aqui; sem resposta da Cloudflare, a compra fica bloqueada.
 async function verifyTurnstile(d: Dependencies, secret: string, token: unknown, ip: string | null) {
@@ -11,14 +11,6 @@ async function verifyTurnstile(d: Dependencies, secret: string, token: unknown, 
   const response = await d.fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(10_000) }).catch(() => null);
   if (!response?.ok) throw new HttpError(503, "CAPTCHA_UNAVAILABLE", "Verificação de segurança indisponível. Recarregue a página e tente de novo.");
   if ((await response.json()).success !== true) throw new HttpError(403, "CAPTCHA_FAILED", "Verificação de segurança recusada. Recarregue a página e tente de novo.");
-}
-// IPv6 entra no limite pelo /64: quem tem um bloco inteiro não escapa trocando de endereço a cada pedido.
-export function limitKey(ip: string) {
-  if (!ip.includes(":")) return ip;
-  const [head, tail = ""] = ip.toLowerCase().split("::");
-  const left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
-  const groups = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
-  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 export const createHandler = (d: Dependencies = defaults) => endpoint(async (req) => {
   const service = clients(d).admin;

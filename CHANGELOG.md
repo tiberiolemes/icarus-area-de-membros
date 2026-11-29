@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.14.1 · 2026-11-29
+
+- No convite de avaliação, **Enviar avaliação** e **Pular** deixam de ficar presos ao pé do diálogo. Em celular com pouca altura útil, com a barra do navegador ou o teclado aberto, a faixa fixa cobria o aviso de que o comentário pode aparecer como depoimento. Agora, quando o convite não cabe na tela, o aluno rola e passa pelo aviso antes de chegar aos botões. Em 360 × 760 o convite continua cabendo inteiro.
+- Para atualizar da 2.14.0, publique só o frontend. Nenhuma migration nem Edge Function muda.
+
 ## 2.14.0 · 2026-11-28
 
 - Os alunos passam a avaliar aulas, cursos e encontros ao vivo com 1 a 5 estrelas e um comentário opcional de até 2.000 caracteres. Só alunos avaliam, uma vez por item, e podem editar a nota depois. Avaliar exige o acesso atual ao item, e com o módulo Encontros ao vivo desligado os encontros não recebem avaliação.

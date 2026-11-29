@@ -8,6 +8,7 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 
 | Versão instalada | Histórico esperado | Migrations a aplicar |
 | --- | --- | --- |
+| 2.14.0 | Até `202611290005` | Nenhuma |
 | 2.13.0 | Até `202611280007` | `202611290001` a `202611290005` |
 | 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290005` |
 | 2.11.0 | Até `202611260018` | `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290005` |
@@ -26,6 +27,8 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 | 0.1.6 | `202611230001` a `202611230020` | `202611230021` a `202611230040` e `202611250001` a `202611250008` |
 
 A `202611250004` cria os módulos da plataforma com todos ligados; depois da atualização, nada muda até um admin desligar um módulo em Configurações → Módulos. A `202611250005` cria três RPCs de leitura e registro do painel (denúncias e pedidos LGPD) e reserva a identidade de quem denunciou para administradores, inclusive na listagem genérica. A migration não cria tabelas nem altera dados. A `202611250006` adiciona as RPCs do painel e permite arquivar episódios, preservando os registros existentes. A `202611250007` ajusta as permissões da fila de comentários, registra as exportações CSV feitas pela tela de Membros ou Pedidos e pagina os eventos de auditoria antes de montar os rótulos quando a busca está vazia. A `202611250008` registra somente se a busca foi preenchida e limita a 10 exportações por minuto por administrador, somando as duas telas. O painel gera o arquivo após a confirmação do registro na auditoria.
+
+Na atualização da 2.14.0 para a 2.14.1, publique só o frontend. Nenhuma migration nem Edge Function muda.
 
 Na atualização da 2.13.0 para a 2.14.0, aplique as migrations `202611290001` a `202611290005` e então publique o frontend. Nenhuma Edge Function muda nesta versão. A `202611290001` cria as tabelas `ratings` e `live_event_joins`, vazias, e passa a registrar o primeiro pedido do link da sala de cada encontro, sem mudar a abertura do link. A `202611290002` acrescenta ao ranking os pontos de avaliar uma aula (2), um encontro (3) e um curso (10) e faz a exclusão definitiva da aula apagar também os pontos das avaliações dela, que o resumo da exclusão passa a contar. A `202611290003` cria a tabela `rating_prompt_dismissals` e os convites de avaliação e acrescenta as dispensas ao export do titular. A `202611290004` cria o painel de avaliações e a marcação de depoimento, que fica na auditoria. A `202611290005` calcula a média pública dos cursos e os depoimentos da página do curso. As funções recriadas mantêm a assinatura, então a área do aluno e o painel da 2.13.0 seguem funcionando até o frontend novo, só sem as avaliações. Nada aparece no catálogo até um curso ter 5 avaliações de alunos. Depois da atualização, os alunos que já passaram de 30% das aulas ou concluíram cursos existentes recebem os convites desses cursos, um por visita, até avaliar ou pular cada um. Encontros que terminaram antes da atualização só convidam quem confirmou presença, porque o pedido do link começa a ser registrado na `202611290001`.
 

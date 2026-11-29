@@ -84,7 +84,8 @@ export function seed() {
     ["publique", "Revise a experiência do aluno", "text"],
   ].map(([slug, title, type], order) => ({
     id: demoId(300 + index * 10 + order), section_id: section.id, module_id: section.module_id,
-    slug, title, type, status: "published", order_index: order, is_preview: false,
+    // A primeira aula do primeiro curso é prévia, para o portal público da demonstração abrir uma aula sem conta.
+    slug, title, type, status: "published", order_index: order, is_preview: index === 0 && order === 0,
     duration_seconds: type === "video" ? 12 : 120,
     body: text("Use um objetivo por aula, um material de apoio quando necessário e uma atividade para aplicar o que aprendeu."),
     storage_path: type === "video" ? "simulacao/aula.mp4" : null,

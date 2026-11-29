@@ -77,8 +77,8 @@ const progressOf = (profile: Profile) => state.progress[profile.id] ??= {};
 // e o link /checkout?plano= acrescenta o plano pedido se ele estiver ativo.
 const planList = (staff: boolean, chosen?: unknown) => recordsFor("plans")
   .filter((plan) => plan.active && (plan.listed !== false || staff || plan.id === chosen || plan.slug === chosen));
-// Como app_private.unlock_plans: só para o aluno sem acesso, planos ativos e com preço, do mais barato ao mais caro.
-const unlockPlans = (course: Row, profile: Profile, canAccess: boolean) => canAccess || course.access_mode !== "plans" || profile.role !== "member" ? []
+// Como app_private.unlock_plans: só para o visitante (sem perfil) e o aluno sem acesso, planos ativos e com preço, do mais barato ao mais caro.
+const unlockPlans = (course: Row, profile: Profile | null, canAccess: boolean) => canAccess || course.access_mode !== "plans" || (profile !== null && profile.role !== "member") ? []
   : recordsFor("plans").filter((plan) => plan.active && Number(plan.price_cents) > 0 && Array.isArray(course.plan_ids) && course.plan_ids.includes(plan.id))
     .sort((left, right) => Number(left.price_cents) - Number(right.price_cents) || str(left.name).localeCompare(str(right.name), "pt-BR"))
     .map(({ id, slug, name, price_cents, access_months, interest_free }) => ({ id, slug, name, price_cents, access_months, interest_free: !!interest_free }));
@@ -93,6 +93,12 @@ function courseRating(courseId: unknown) {
   const rows = courseRatings(courseId);
   return rows.length < 5 ? null : { average: Math.round(rows.reduce((sum, row) => sum + Number(row.stars), 0) * 10 / rows.length) / 10, count: rows.length };
 }
+const testimonials = (courseId: unknown) => courseRatings(courseId).filter((row) => row.featured)
+  .sort((left, right) => str(right.updated_at).localeCompare(str(left.updated_at))).slice(0, 6).map((row) => {
+    const parts = str(state.profiles.find((member) => member.id === row.owner)?.full_name ?? row.member_name).trim().split(/\s+/);
+    const name = parts.length > 1 ? `${parts[0]} ${parts.at(-1)!.charAt(0).toLocaleUpperCase("pt-BR")}.` : parts[0];
+    return { stars: Number(row.stars), comment: str(row.comment), name };
+  });
 function courseDetail(course: Row, profile: Profile) {
   const canAccess = course.access_mode !== "plans" || profile.role === "admin" ||
     (Array.isArray(course.plan_ids) && course.plan_ids.includes(plans[0].id));
@@ -119,6 +125,71 @@ function courseDetail(course: Row, profile: Profile) {
   return { course: dto, modules, lessons };
 }
 const publishedCourses = () => state.records.courses.filter((course) => course.status === "published");
+// Como app_private.plain_text: tags viram espaço, as entidades comuns são decodificadas (&amp; por último) e o excesso vira reticências.
+function plainText(html: unknown, max: number) {
+  const text = [...str(html).replace(/<[^>]*>/g, " ").replaceAll("&nbsp;", " ").replaceAll("&lt;", "<").replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim()];
+  return text.length > max ? text.slice(0, max - 1).join("") + "…" : text.join("");
+}
+const byOrder = (left: Row, right: Row) => Number(left.order_index) - Number(right.order_index);
+// Como app_private.portal_course e portal_preview: curso publicado fora de Esconder do portal público e só módulos,
+// seções e aulas publicados.
+const portalCurriculum = (course: Row) => recordsFor("modules").filter((row) => row.course_id === course.id && row.status === "published").sort(byOrder)
+  .map((module) => ({ module, sections: recordsFor("sections").filter((row) => row.module_id === module.id && row.status === "published").sort(byOrder)
+    .map((section) => ({ section, lessons: recordsFor("lessons").filter((row) => row.section_id === section.id && row.status === "published").sort(byOrder) })) }));
+const portalPreviews = (course: Row) => portalCurriculum(course).flatMap(({ module, sections }) =>
+  sections.flatMap(({ lessons }) => lessons.filter((lesson) => lesson.is_preview).map((lesson) => ({ module, lesson }))));
+function portalCard(course: Row) {
+  const curriculum = portalCurriculum(course);
+  const lessons = curriculum.flatMap(({ sections }) => sections.flatMap((section) => section.lessons));
+  // A demonstração não tem envios: a capa fica sem id e o cartão mostra a capa tipográfica.
+  return { slug: str(course.slug), title: str(course.title), summary: plainText(course.description, 160), cover_id: null, cover_focus: str(course.cover_focus ?? "50% 50%"),
+    module_count: curriculum.length, lesson_count: lessons.length, duration_seconds: lessons.reduce((total, lesson) => total + Number(lesson.duration_seconds ?? 0), 0),
+    rating: courseRating(course.id) };
+}
+// As quatro RPCs do visitante, com as mesmas recusas do servidor; a demonstração começa com o portal desligado.
+function portal(name: string, a: Args) {
+  if (!state.installation.portal_enabled) return fail("Portal indisponível.");
+  const courses = publishedCourses().filter((course) => !course.portal_hidden);
+  switch (name) {
+    case "app_portal_catalog": {
+      const query = a.p_query ?? "", page = a.p_page ?? 1, sort = a.p_sort ?? "recent";
+      if (typeof query !== "string" || query.length > 200 || !Number.isInteger(page) || Number(page) < 1 || Number(page) > 100000
+        || !["recent", "title", "duration"].includes(str(sort))) return fail("Filtro de cursos inválido.");
+      const cards = courses.filter((course) => matches(query, course.title, course.description)).map(portalCard);
+      if (sort === "title") cards.sort((left, right) => left.title.localeCompare(right.title, "pt-BR"));
+      if (sort === "duration") cards.sort((left, right) => right.duration_seconds - left.duration_seconds || left.title.localeCompare(right.title, "pt-BR"));
+      return { title: str(state.installation.portal_title ?? "Cursos"), subtitle: str(state.installation.portal_subtitle ?? ""), ...paginate(cards, page) };
+    }
+    case "app_portal_course": {
+      const course = courses.find((row) => row.slug === a.p_slug);
+      if (!course) return fail("Curso indisponível.");
+      return {
+        course: { ...portalCard(course), description: str(course.description), access_mode: course.access_mode, unlock_plans: unlockPlans(course, null, false) },
+        modules: portalCurriculum(course).map(({ module, sections }) => ({ slug: module.slug, title: module.title,
+          sections: sections.map(({ section, lessons }) => ({ title: section.title, is_bonus: !!section.is_bonus, is_default: !!section.is_default,
+            lessons: lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, duration_seconds: Number(lesson.duration_seconds ?? 0), type: lesson.type,
+              preview: !!lesson.is_preview })) })) })),
+        testimonials: testimonials(course.id),
+      };
+    }
+    case "app_portal_lesson": {
+      for (const course of courses) {
+        const found = portalPreviews(course).find(({ lesson }) => lesson.id === a.p_id);
+        if (!found) continue;
+        const { module, lesson } = found;
+        return { lesson: { id: lesson.id, title: lesson.title, body: str(lesson.body), type: lesson.type, duration_seconds: Number(lesson.duration_seconds ?? 0),
+          has_media: ["video", "audio"].includes(str(lesson.type)) && !!(lesson.video_id || lesson.storage_path) },
+          course: { slug: course.slug, title: course.title }, module: { slug: module.slug, title: module.title } };
+      }
+      return fail("Aula indisponível.");
+    }
+    case "app_portal_sitemap":
+      return { courses: courses.map((course) => ({ slug: course.slug,
+        previews: portalPreviews(course).map(({ module, lesson }) => ({ module_slug: module.slug, id: lesson.id })) })) };
+    default: return fail("Esta operação exige uma instalação do Icarus.", 501);
+  }
+}
 type CourseTotals = ReturnType<typeof courseDetail>["course"];
 // Como no servidor: conclusão é ter todas as obrigatórias concluídas, e o curso é avaliável aos 30% ou na conclusão.
 const concluded = (course: CourseTotals) => course.required_lessons > 0 && course.completed_required_lessons === course.required_lessons;
@@ -317,12 +388,7 @@ function call(name: string, a: Args, profile: Profile) {
     }
     case "app_course_testimonials": {
       if (!publishedCourses().some((course) => course.id === a.p_course_id)) return fail("Curso indisponível.");
-      return courseRatings(a.p_course_id).filter((row) => row.featured)
-        .sort((left, right) => str(right.updated_at).localeCompare(str(left.updated_at))).slice(0, 6).map((row) => {
-          const parts = str(state.profiles.find((member) => member.id === row.owner)?.full_name ?? row.member_name).trim().split(/\s+/);
-          const name = parts.length > 1 ? `${parts[0]} ${parts.at(-1)!.charAt(0).toLocaleUpperCase("pt-BR")}.` : parts[0];
-          return { stars: Number(row.stars), comment: str(row.comment), name };
-        });
+      return testimonials(a.p_course_id);
     }
     case "app_rating_prompt": {
       if (profile.role !== "member") return null;
@@ -739,6 +805,10 @@ export const transport: typeof fetch = async (input, init) => {
   if (path === "/rest/v1/rpc/app_certificate") {
     const item = state.profiles.flatMap(earned).find((certificate) => certificate.code === a.p_code);
     return item ? Response.json(item) : fail("Certificado não encontrado.");
+  }
+  if (path.startsWith("/rest/v1/rpc/app_portal_")) {
+    const result = portal(path.split("/").at(-1)!, a);
+    return result instanceof Response ? result : Response.json(result);
   }
   if (path === "/functions/v1/capabilities") {
     const services = { storage: true, email: "local", mode: "local" };

@@ -695,7 +695,7 @@ export const teamArticles: HelpArticle[] = [
     sections: [
       {
         title: "Abrir o painel de avaliações",
-        intro: "Administradores e instrutores veem esta tela. Só as avaliações de alunos entram, porque a equipe não avalia.",
+        intro: "Administradores e instrutores veem esta tela. Só as avaliações de alunos entram, porque a equipe não avalia, e as de um aluno suspenso saem enquanto durar a suspensão.",
         steps: [
           "No painel, clique em **Avaliações**, no grupo **Conteúdo** do menu.",
           "Em **Tipo**, escolha **Cursos**, **Aulas** ou **Encontros**, ou deixe **Todos os tipos**.",

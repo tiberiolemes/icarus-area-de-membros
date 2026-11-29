@@ -937,7 +937,7 @@ export const teamArticles: HelpArticle[] = [
           },
           {
             text: "Deixe **Mostrar na lista de planos** marcado para o plano aparecer junto dos planos da assinatura. Desmarque para vender um curso avulso sem misturá-lo a eles.",
-            note: "Fora da lista, o plano sai da aba **Assinatura** do aluno e do checkout aberto sem plano escolhido. Ele continua à venda pelo link dele e pelo botão **Comprar** do curso ou do módulo que ele libera. Na lista de **Planos**, ele aparece com o selo **Fora da lista**.",
+            note: "Fora da lista, o plano sai da aba **Assinatura** do aluno e do checkout aberto sem plano escolhido. Ele continua à venda pelo link dele e pelo botão **Comprar** do curso ou do módulo que ele libera. Na lista de **Planos**, ele aparece com o selo **Fora da lista**. Fora da lista não esconde o plano de quem tem o link, então não use o recurso para um preço exclusivo.",
           },
           "Mantenha **Plano ativo** marcado e clique em **Salvar plano**.",
         ],

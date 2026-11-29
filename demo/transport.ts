@@ -211,7 +211,7 @@ function call(name: string, a: Args, profile: Profile) {
   if ((name.startsWith("app_admin_") || name.startsWith("app_moderate") || a.p_admin) && !admin)
     return fail("Você não tem permissão para esta ação.", 403, "42501");
   switch (name) {
-    case "app_bootstrap": return { profile, plans: planList(profile.role !== "member"), settings: state.installation };
+    case "app_bootstrap": return { profile, plans: planList(["admin", "instructor", "moderator"].includes(profile.role)), settings: state.installation };
     case "app_touch_session": return { expires_at: expires(), warning_seconds: 60 };
     case "app_profile":
       Object.assign(profile, a.p_data, { role: profile.role, id: profile.id });

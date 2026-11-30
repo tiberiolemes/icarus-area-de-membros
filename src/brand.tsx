@@ -70,6 +70,15 @@ export function logoBox(width: number, height: number) {
     : { x: 100, y: 96, width: (80 * width) / height, height: 80 };
 }
 
+/** Contraste WCAG do texto branco sobre uma cor #rrggbb, a mesma fórmula de app_private.white_contrast no servidor. */
+export function whiteContrast(color: string) {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const c = parseInt(color.slice(start, start + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
 export type AssetVariant = "light" | "dark" | "icon" | "signature";
 // As mesmas regras da Edge upload, que confere tudo de novo.
 const assetRules: Record<AssetVariant, { webp: boolean; square: boolean; min: [number, number]; max: number; size: string; label: string }> = {

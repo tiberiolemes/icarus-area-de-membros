@@ -5,10 +5,11 @@ import { CirclePlay, Clock, Layers2, Lock, Play, Star } from "lucide-react";
 import { rpc, useRpc } from "../api";
 import type { Course, Module, Page } from "../api";
 import { courseLessonPath } from "../course-paths";
+import { courseDuration, lessonCount, ratingText } from "../course-format";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { PrivateImage } from "../media";
-import { RichContent } from "../rich";
+import { RichContent } from "../rich-content";
 import { Stars } from "../rating";
 import { CatalogLaunches } from "./catalog-launches";
 import { Empty, Pager, Progress, QueryState, Search } from "../ui";
@@ -20,23 +21,13 @@ export function curriculumPercent(course: Pick<Course, "completed_lessons" | "to
 }
 const plainDescription = (description: string) =>
   description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const lessonCount = (count: number) => `${count} ${count === 1 ? "aula" : "aulas"}`;
-function duration(seconds: number) {
-  const minutes = Math.ceil(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}` : `${minutes} min`;
-}
-
-const averageFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 // O servidor só manda a média com 5 avaliações ou mais.
 function RatingSummary({ rating }: { rating: Course["rating"] }) {
   if (!rating) return null;
-  const average = averageFormat.format(rating.average);
-  const count = `${rating.count.toLocaleString("pt-BR")} avaliações`;
+  const text = ratingText(rating);
   return <p className="catalog-rating">
-    <span aria-hidden="true"><Star size={16} fill="currentColor" />{average} · {count}</span>
-    <span className="sr-only">Nota {average} de 5, {count}</span>
+    <span aria-hidden="true"><Star size={16} fill="currentColor" />{text.visible}</span>
+    <span className="sr-only">{text.spoken}</span>
   </p>;
 }
 
@@ -95,7 +86,7 @@ export function CourseFeature({ course, modules, children }: {course: Course; mo
         <ul className="catalog-feature-meta">
           <li><Layers2 size={16} aria-hidden="true" />{modules.length} {modules.length === 1 ? "módulo" : "módulos"}</li>
           <li><CirclePlay size={16} aria-hidden="true" />{lessonCount(course.total_lessons)}</li>
-          <li><Clock size={16} aria-hidden="true" />{duration(course.duration_seconds)}</li>
+          <li><Clock size={16} aria-hidden="true" />{courseDuration(course.duration_seconds)}</li>
         </ul>
         <div className="catalog-feature-progress">
           <span>Progresso da trilha</span>
@@ -162,7 +153,7 @@ function ShowcaseCard({ course }: { course: ShowcaseCourse }) {
       <span className="showcase-badge">{course.can_access ? <Layers2 size={13} /> : <Lock size={13} />}{course.can_access && !target ? "Sem aula disponível" : statuses[course.state]}</span>
     </div>
     <div className="showcase-card-copy">
-      <p className="catalog-meta">{course.module_count} {course.module_count === 1 ? 'módulo' : 'módulos'} · {lessonCount(course.total_lessons)}{course.duration_seconds > 0 && ` · ${duration(course.duration_seconds)}`}</p>
+      <p className="catalog-meta">{course.module_count} {course.module_count === 1 ? 'módulo' : 'módulos'} · {lessonCount(course.total_lessons)}{course.duration_seconds > 0 && ` · ${courseDuration(course.duration_seconds)}`}</p>
       <h3><Link to={outlinePath(course)}>{course.title}</Link></h3>
       <RatingSummary rating={course.rating} />
       {description && <p className="catalog-description">{description}</p>}

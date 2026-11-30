@@ -40,7 +40,7 @@ it("os endereços de ajuda usados pelas telas e pelo guia continuam válidos", (
     "/admin/comunidade", "/admin/comentarios-aula", "/admin/suporte/1", "/admin/feedbacks", "/app/cursos", "/app/cursos/a/b/c",
     "/app/materiais", "/app/podcasts", "/app/certificados", "/app/ranking", "/app/encontros-ao-vivo", "/app/notificacoes",
     "/app/comunidade/novo", "/app/suporte"].map((path) => helpPathFor(path));
-  const tabs = ["", "onboarding", "marca", "certificado", "modulos", "integracoes", "integracoes&provedor=bunny", "legal", "equipe", "auditoria", "privacidade"]
+  const tabs = ["", "onboarding", "marca", "certificado", "modulos", "portal", "integracoes", "integracoes&provedor=bunny", "legal", "equipe", "auditoria", "privacidade"]
     .map((tab) => helpPathFor("/admin/configuracoes", "?aba=" + tab));
   const account = ["", "notificacoes", "assinatura", "seguranca", "privacidade"].map((tab) => helpPathFor("/app/configuracoes", "?aba=" + tab));
   for (const path of [...linked.map((slug) => "/ajuda/" + slug), ...screens, ...tabs, ...account])

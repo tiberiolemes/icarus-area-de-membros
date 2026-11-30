@@ -103,6 +103,7 @@ function CourseRating({ course }: { course: Course }) {
   const mine = useRpc<{ stars: number; comment: string } | null>("app_my_rating", args);
   const [open, setOpen] = useState(false);
   const savedAt = useRef(0);
+  const portal = useBootstrap().data?.settings.portal_enabled;
   if (mine.data === undefined) return null;
   const label = mine.data ? "Editar avaliação" : "Avaliar curso";
   // Título fixo: o botão muda para Editar avaliação ao salvar, e o diálogo aberto não troca de nome.
@@ -110,7 +111,7 @@ function CourseRating({ course }: { course: Course }) {
   return <Modal title="Avaliação do curso" description={course.title} open={open}
     onOpenChange={(next) => { if (next || Date.now() - savedAt.current >= settleMs) setOpen(next); }}
     trigger={<button type="button" className="catalog-feature-rate"><Star size={18} aria-hidden="true" /> {label}</button>}>
-    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice inDialog
+    <RatingForm target="course" id={course.id} initial={mine.data} testimonialNotice={portal ? "public" : true} inDialog
       onSaved={(saved) => {
         savedAt.current = Date.now();
         queryClient.setQueryData(["app_my_rating", args], { stars: saved.stars, comment: saved.comment });

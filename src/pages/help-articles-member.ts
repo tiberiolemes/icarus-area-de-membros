@@ -11,7 +11,7 @@ export const memberArticles: HelpArticle[] = [
       {
         title: "Entrar com e-mail e senha",
         steps: [
-          "Abra o endereço da plataforma. Se você ainda não estiver conectado, a tela **Entre na sua área de membros** aparece sozinha.",
+          "Abra o endereço da plataforma. Se você ainda não estiver conectado, a tela **Entre na sua área de membros** aparece sozinha. Quando a plataforma abre os cursos ao público, o endereço mostra o catálogo de cursos, e você clica em **Entrar**, no topo da página.",
           "Digite o **Email** e a **Senha** da sua conta.",
           "Se aparecer uma verificação de segurança abaixo dos campos, espere ela terminar. Ela só confirma que há uma pessoa do outro lado.",
           "Clique em **Entrar**. Você chega em **Cursos**, ou na aula do link que tentou abrir antes de entrar.",
@@ -22,7 +22,7 @@ export const memberArticles: HelpArticle[] = [
         title: "Criar a sua conta",
         intro: "Este caminho vale quando a plataforma aceita cadastro aberto. Se você comprou um plano ou recebeu um convite, vá para a parte do primeiro acesso por convite.",
         steps: [
-          "Na tela de entrada, clique em **Criar conta**.",
+          "Na tela de entrada, ou no topo do catálogo aberto ao público, clique em **Criar conta**.",
           "Preencha **Nome completo** e **Email**. O **Telefone** é opcional.",
           "Crie uma **Senha** com pelo menos 12 caracteres, com letra maiúscula, minúscula, número e símbolo.",
           "Marque **Li e aceito os Termos de uso e a Política de privacidade**. A caixa de comunicações de marketing é opcional.",
@@ -248,6 +248,16 @@ export const memberArticles: HelpArticle[] = [
         ],
       },
       {
+        title: "Abrir um curso pelo link público",
+        intro: "Quando a plataforma abre os cursos ao público, cada curso tem uma página aberta, com a ementa, a nota, os depoimentos e as aulas de prévia, que qualquer pessoa vê sem conta. O endereço dela termina em /cursos/ seguido do nome do curso.",
+        list: [
+          "Com a sua conta conectada, o link público de um curso ou de uma aula de prévia leva direto à mesma página dentro da área de membros, com o seu progresso. Pode enviar o link a um colega sem medo de ele cair numa página diferente.",
+          "Sem estar conectado, **Assistir à prévia** abre a aula de prévia, com o vídeo e a descrição. Comentários, anotações, materiais e progresso ficam só para quem entra.",
+          "As aulas fechadas aparecem com cadeado. Clicar numa delas leva à tela de entrar e, depois da entrada, de volta à mesma aula.",
+          "Os planos que liberam o curso aparecem na página aberta, com **Comprar este curso** ou **Comprar**, como na área de membros.",
+        ],
+      },
+      {
         title: "Assistir a uma aula",
         intro: "**Começar curso** e **Continuar curso** já abrem a aula. Se você entrou por **Ver ementa**, clique em **Começar** ou **Continuar** na página do curso, ou abra um módulo em **Conteúdo do curso** e escolha a aula pelo nome.",
         steps: [
@@ -297,7 +307,7 @@ export const memberArticles: HelpArticle[] = [
           "**Pular** fecha o convite e ele não volta naquela etapa. Fechar pelo X sem enviar deixa o convite para a próxima visita.",
           "Cada visita mostra no máximo um convite de avaliação.",
         ],
-        note: "O comentário do curso pode aparecer como depoimento na página do curso, com o seu primeiro nome e a inicial do sobrenome, quando a equipe escolhe. A primeira avaliação de cada curso vale pontos no [ranking](/ajuda/ranking).",
+        note: "O comentário do curso pode aparecer como depoimento na página do curso, com o seu primeiro nome e a inicial do sobrenome, quando a equipe escolhe. Se a plataforma abre os cursos ao público, essa página também aparece para quem não tem conta, e o aviso abaixo de **Comentário (opcional)** diz isso. A primeira avaliação de cada curso vale pontos no [ranking](/ajuda/ranking).",
       },
       {
         title: "Ser avisado de um lançamento",

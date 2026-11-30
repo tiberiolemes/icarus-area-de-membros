@@ -8,15 +8,16 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 
 | Versão instalada | Histórico esperado | Migrations a aplicar |
 | --- | --- | --- |
-| 2.15.0 | Até `202611290005` | `202611290006` |
-| 2.14.1 | Até `202611290005` | `202611290006` |
-| 2.14.0 | Até `202611290005` | `202611290006` |
-| 2.13.0 | Até `202611280007` | `202611290001` a `202611290006` |
-| 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290006` |
-| 2.11.0 | Até `202611260018` | `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
-| 2.10.1 | Até `202611260017` | `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
-| 2.10.0 | Até `202611260016` | `202611260017`, `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
-| 2.9.0 | Até `202611260013` | `202611260014` a `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290006` |
+| 2.16.0 | Até `202611290006` | `202611290007` e `202611290008` |
+| 2.15.0 | Até `202611290005` | `202611290006` a `202611290008` |
+| 2.14.1 | Até `202611290005` | `202611290006` a `202611290008` |
+| 2.14.0 | Até `202611290005` | `202611290006` a `202611290008` |
+| 2.13.0 | Até `202611280007` | `202611290001` a `202611290008` |
+| 2.12.0 | Até `202611270001` | `202611280001` a `202611280007` e `202611290001` a `202611290008` |
+| 2.11.0 | Até `202611260018` | `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290008` |
+| 2.10.1 | Até `202611260017` | `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290008` |
+| 2.10.0 | Até `202611260016` | `202611260017`, `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290008` |
+| 2.9.0 | Até `202611260013` | `202611260014` a `202611260018`, `202611270001`, `202611280001` a `202611280007` e `202611290001` a `202611290008` |
 | 2.8.0 | Até `202611260012` | `202611260013` |
 | 2.7.0 | `202611230001` a `202611250009` | `202611260001` e `202611260010` a `202611260012` |
 | 2.5.1 | `202611230001` a `202611250005` | `202611250006` a `202611250008` |
@@ -29,6 +30,8 @@ Cada versão nova sai como Release no GitHub, com as notas no [CHANGELOG](../CHA
 | 0.1.6 | `202611230001` a `202611230020` | `202611230021` a `202611230040` e `202611250001` a `202611250008` |
 
 A `202611250004` cria os módulos da plataforma com todos ligados; depois da atualização, nada muda até um admin desligar um módulo em Configurações → Módulos. A `202611250005` cria três RPCs de leitura e registro do painel (denúncias e pedidos LGPD) e reserva a identidade de quem denunciou para administradores, inclusive na listagem genérica. A migration não cria tabelas nem altera dados. A `202611250006` adiciona as RPCs do painel e permite arquivar episódios, preservando os registros existentes. A `202611250007` ajusta as permissões da fila de comentários, registra as exportações CSV feitas pela tela de Membros ou Pedidos e pagina os eventos de auditoria antes de montar os rótulos quando a busca está vazia. A `202611250008` registra somente se a busca foi preenchida e limita a 10 exportações por minuto por administrador, somando as duas telas. O painel gera o arquivo após a confirmação do registro na auditoria.
+
+Na atualização da 2.16.0 para a 2.17.0, aplique as migrations `202611290007` e `202611290008`, publique as Edge Functions `media` e `portal` desta revisão e então publique o frontend. A ordem importa. Sem as migrations, o painel novo não salva curso (a marcação nova é recusada com "Campos não permitidos."), a cor da marca nem o interruptor do portal. A `portal` é nova e entra com `verify_jwt = false`, como no `config.toml`. A `media` passa a aceitar a prévia sem conta (`kind=preview`), e os outros tipos continuam exigindo sessão. A `checkout` só passou a importar de `_shared/http.ts` o cálculo da chave do limite por IP, agora comum com a `media`, sem mudar o comportamento, e não precisa ser republicada; as outras funções também não. A `202611290007` acrescenta a `app_private.installation_brand` a cor da marca (`#000000`), o interruptor do portal (desligado), o título do topo (`Cursos`) e a frase do topo (vazia), e a `public.courses` a marcação `portal_hidden` (desmarcada). Ela cria `app_admin_save_brand_color` e `app_admin_save_portal` e recria `app_public_context`, `app_bootstrap`, `app_admin_save` e `app_admin_audit` com a mesma assinatura; salvar um curso pelo painel da 2.16.0 mantém a marcação gravada. A `202611290008` cria as quatro RPCs do visitante, executáveis por `anon` (`app_portal_catalog`, `app_portal_course`, `app_portal_lesson` e `app_portal_sitemap`), as três que só a Edge chama com a credencial de serviço (`app_portal_cover`, `app_portal_media` e `app_portal_media_throttle`) e os auxiliares privados, e recria `app_course_testimonials`, `app_private.course_rating` e `app_private.unlock_plans` para atender também o visitante, sem mudar o que o membro e a equipe veem. Nenhuma tabela é criada, e os dados existentes não mudam. Com o portal desligado, o padrão, as RPCs do visitante e a mídia de prévia recusam com "Portal indisponível." e a Edge `portal` devolve o `index.html` publicado sem alteração, então visitantes e membros não veem diferença até um admin ligar o **Portal público** em Configurações. Quando um admin for ligar o portal, acrescente antes o bloco de [Portal público no servidor web](#portal-público-no-servidor-web), com a Edge `portal` já publicada, para o Google e as redes sociais lerem as páginas. Antes disso o bloco não é necessário, porque com o portal desligado ele só põe a Edge na frente de todo acesso a `/`, inclusive dos membros. Sem ele, o portal ligado funciona no navegador, mas as capas dos cursos dão lugar ao nome do curso, os links compartilhados saem sem imagem e o `sitemap.xml` não abre. As imagens de compartilhamento ficam no bucket `icarus-brand`, com o prefixo `share/`.
 
 Na atualização da 2.15.0 para a 2.16.0, aplique a migration `202611290006` e então publique o frontend. A ordem importa. O frontend novo pede `app_public_context` com `p_plan` em todo `/checkout?plano=`, e sem a migration todo checkout com plano escolhido falha. Nenhuma Edge Function muda: o checkout da Edge já reserva qualquer plano ativo pelo id, e a recusa do plano inativo continua no `app_checkout_begin`. A migration cria `plans.listed`, ligado em todos os planos existentes, então nenhuma lista muda até um admin desmarcar **Mostrar na lista de planos**. `app_public_context` ganha o parâmetro opcional `p_plan` e é recriada com os mesmos grants e o mesmo comentário `anon-ok`; chamada sem parâmetro, como faz o frontend da 2.15.0, devolve o mesmo de antes. `app_bootstrap`, `app_admin_commercial`, `app_admin_save` e `app_course` mantêm a assinatura, então a área do aluno e o painel da 2.15.0 seguem funcionando até o frontend novo, só sem os botões **Comprar** e sem o interruptor.
 
@@ -259,6 +262,63 @@ header {
 
 `style-src 'unsafe-inline'` permite os estilos aplicados pelos componentes React, como a posição do vídeo. `'wasm-unsafe-eval'` libera só a compilação de WebAssembly, sem liberar `eval` de JavaScript. O qpdf, carregado do próprio site quando alguém envia um PDF, usa esse recurso para comprimir o arquivo sem perda antes do envio. Sem ele, o PDF sobe sem otimizar, dentro do limite de 5 MB. O JavaScript usa apenas arquivos próprios e o Turnstile. A consulta de atualizações usa `api.github.com`. Site com domínio próprio para o player deve acrescentar a origem exata à lista de frames. Aplique HSTS no HTTPS depois de verificar o certificado e o redirecionamento HTTP. Use `caddy validate` antes de recarregar a configuração. Confira os cabeçalhos no login e em uma rota interna e teste os frames de Turnstile, Bunny, YouTube e Spotify, a marca do Storage, a ajuda e o checkout em uma instalação de ensaio. Consulte a [referência do Caddy](https://caddyserver.com/docs/caddyfile/directives/header) e as [diretrizes do Turnstile](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
 
+## Portal público no servidor web
+
+Com o **Portal público** ligado, o catálogo (`/`), as páginas de curso e de aula de prévia (`/cursos/...`), o `sitemap.xml`, o `robots.txt` e os arquivos em `/portal-arquivos/` vêm da Edge `portal`. Ela devolve o `index.html` publicado com título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo visível já no HTML, para o Google e as prévias de link do WhatsApp, LinkedIn e Facebook. Com o portal desligado, ela devolve o mesmo `index.html` sem alteração (com `noindex,nofollow`) e 404 nos arquivos, mas continua na frente de todo acesso a `/`, inclusive dos membros, sem ganho. Por isso, acrescente o trecho abaixo só quando for ligar o portal.
+
+Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página. Se o Caddy nem chegar à Edge (DNS, TLS ou conexão recusada), o `handle_errors` entrega o mesmo `index.html` em `/` e `/cursos/...`, com o status 502 do próprio Caddy, e a aplicação abre normalmente; o `sitemap.xml`, o `robots.txt` e os arquivos continuam com o 502 sem corpo.
+
+```caddyfile
+dominio.com.br {
+    root * /srv/icarus/dist
+    header {
+        # cabeçalhos da seção anterior
+    }
+    @portal_html path / /cursos/*
+    @portal_files path /sitemap.xml /robots.txt /portal-arquivos/*
+    handle @portal_html {
+        reverse_proxy https://projeto.supabase.co {
+            rewrite /functions/v1/portal{uri}
+            header_up Host {upstream_hostport}
+            header_down Content-Type "text/html; charset=utf-8"
+            header_down -Content-Security-Policy
+            @falha status 5xx
+            handle_response @falha {
+                root * /srv/icarus/dist
+                rewrite * /index.html
+                file_server
+            }
+        }
+    }
+    handle @portal_files {
+        reverse_proxy https://projeto.supabase.co {
+            rewrite /functions/v1/portal{uri}
+            header_up Host {upstream_hostport}
+            header_down -Content-Security-Policy
+        }
+    }
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+    handle_errors {
+        handle @portal_html {
+            rewrite * /index.html
+            file_server
+        }
+    }
+}
+```
+
+O Supabase hospedado entrega o HTML das Edge Functions como texto puro no domínio dele, por isso o Caddy fixa o `Content-Type` das páginas e remove a CSP da resposta, para valer só a do site. Numa instalação Docker, a origem do `reverse_proxy` é a da API local.
+
+- A Edge lê o `index.html` em `APP_ORIGIN/index.html` ou no endereço de `PORTAL_SHELL_URL`, com prazo de 5 segundos e sem seguir redirecionamento, e o revalida com `If-None-Match` a cada pedido. Se ele estiver fora do ar, redirecionado ou sem `<div id="root"></div>` e o `meta robots` com `noindex,nofollow` (deploy em andamento, servidor mal configurado), a Edge responde 503 e o `handle_response` entrega o `index.html` estático. O pedido do `index.html` leva o cabeçalho `X-Icarus-Portal-Shell: 1`, e a Edge que o recebe responde 503 na hora, então uma origem que aponte de volta para a própria Edge não entra em laço.
+- As fontes da imagem de compartilhamento vêm de `/brand/Inter-Regular.ttf` e `/brand/Inter-SemiBold.ttf` na mesma origem do `index.html`.
+- Imagens de compartilhamento e capas saem com `Cache-Control: public, max-age=31536000, immutable`, porque o endereço muda com o conteúdo. As páginas, o `sitemap.xml` e o `robots.txt` saem com `no-cache`.
+- Ao desligar o portal, esconder ou despublicar um curso, a próxima resposta da Edge já é a página de hoje ou 404 com `noindex`, e a imagem e a capa deixam de ser servidas pela origem. Cópias em cache (navegador, CDN e prévias de link já geradas nas redes) e a imagem guardada no bucket `icarus-brand` podem continuar existindo até expirarem ou serem removidas.
+
+Confira com `caddy validate` antes de recarregar. Depois, `curl -sI https://dominio.com.br/` deve trazer 200, `text/html; charset=utf-8` e uma só `Content-Security-Policy`; `curl -sI https://dominio.com.br/index.html`, 200 sem redirecionamento; e `curl -s https://dominio.com.br/ | grep -c portal-static`, 1 com o portal ligado e 0 com ele desligado.
+
 ## Edge Functions e secrets
 
 `start` cria o Edge Runtime com o stack nativo. `functions` verifica sua prontidão e `functions-restart` recupera também o Edge registrado que já parou, desde que os demais serviços estejam ativos. O comando usa o ID e a configuração original. `stop` para os IDs registrados e preserva containers e volumes. O start aguarda até 30 s por Auth/Storage/PostgREST e até 90 s pela resposta Edge. Os recibos ficam em `.local/start-evidence.json` e `.local/edge-readiness.json`. `.local/command-failure.json` guarda o diagnóstico privado de falhas do CLI.
@@ -275,7 +335,7 @@ ICARUS_MODE=local
 ICARUS_PUBLIC_SUPABASE_URL=http://127.0.0.1:58521
 ```
 
-Em runtime hospedado pode ser usado `SUPABASE_PUBLIC_URL=https://dominio-publico`. O alias `ICARUS_PUBLIC_SUPABASE_URL` evita o prefixo reservado pelo CLI local. O cliente server usa `SUPABASE_URL` interno; URLs assinadas devolvidas ao browser têm apenas a origem trocada para a pública configurada, somente quando a origem original é a API interna conhecida e o caminho é Storage privado assinado. Path/query permanecem íntegros. Origem inesperada falha fechada. Nunca imprimir o token/query de uma URL assinada.
+Em runtime hospedado pode ser usado `SUPABASE_PUBLIC_URL=https://dominio-publico`. `PORTAL_SHELL_URL` é opcional e indica o endereço do `index.html` publicado que a Edge `portal` lê; sem ele, vale `APP_ORIGIN/index.html`. Use quando a Edge não alcança o domínio público. O alias `ICARUS_PUBLIC_SUPABASE_URL` evita o prefixo reservado pelo CLI local. O cliente server usa `SUPABASE_URL` interno; URLs assinadas devolvidas ao browser têm apenas a origem trocada para a pública configurada, somente quando a origem original é a API interna conhecida e o caminho é Storage privado assinado. Path/query permanecem íntegros. Origem inesperada falha fechada. Nunca imprimir o token/query de uma URL assinada.
 
 Fora do modo local (`ICARUS_MODE=local`), `APP_ORIGIN` é obrigatório. Sem ele, em produção, com `ICARUS_MODE` ausente ou com valor diferente, as funções respondem 503 `CONFIGURATION_REQUIRED` em vez de usar `http://127.0.0.1:8088`, que só vale no modo local. Os convites pós-pagamento usam esse endereço. Como a resposta sai sem CORS, o navegador mostra só um erro de conexão; o código aparece no log da função ou numa chamada por `curl`.
 
@@ -290,6 +350,8 @@ Fora do modo local (`ICARUS_MODE=local`), `APP_ORIGIN` é obrigatório. Sem ele,
 - Numa instalação própria sem a Cloudflare na frente, deixe um proxy que remova o `cf-connecting-ip` vindo do cliente e o preencha com o IP real. Sem isso, o cliente escolhe o IP do limite.
 - O banco guarda um md5 com prefixo fixo do IP e do email, não o texto. Isso não é anonimização: um IPv4 se recupera testando os endereços, e um email conhecido se confirma pelo hash.
 - O feed, os materiais, os podcasts e os encontros aceitam 60 consultas por minuto por usuário, com janela própria para cada recurso. O servidor aplica os limites antes de listar dados.
+- A mídia da aula de prévia sem conta (`media` com `kind=preview`) aceita 30 pedidos por minuto por IP (`portal_media_ip`) e 600 por minuto na instalação (`portal_media`), antes de consultar a aula. O IP vem do mesmo `cf-connecting-ip`, com o IPv6 pelo bloco /64, e o banco guarda só a chave derivada. Passou do limite, a Edge responde 429 `RATE_LIMITED`. A URL do arquivo vale 120 segundos.
+- Sem um `cf-connecting-ip` preenchido por um proxy confiável, o cliente escolhe a própria chave do limite por IP da prévia, trocando o cabeçalho a cada pedido, e só o teto de 600 por minuto da instalação continua valendo. Sem o cabeçalho, vale só esse teto. O teto é um só para todos os visitantes, então quem o esgota bloqueia as prévias de todos até o minuto seguinte. Use a Cloudflare ou o proxy descrito acima, como no checkout.
 
 **Retenção operacional.** O banco remove em lotes os contadores com mais de dois dias, os nonces vencidos e as sessões Icarus vencidas há mais de um dia. Um marcador de sessão vencida fica associado ao ID do Auth até o Auth apagá-lo, para impedir que o acesso seja reaberto. A auditoria de ações é mantida. Quando `pg_cron` já está instalado na aplicação da migration, a rotina roda diariamente às 03h35 no fuso do cron do banco. Nos demais ambientes, o limitador inicia lotes curtos em uma amostra das consultas bem-sucedidas e evita rodadas simultâneas com um lock sem espera.
 
@@ -301,7 +363,7 @@ Fora do modo local (`ICARUS_MODE=local`), `APP_ORIGIN` é obrigatório. Sem ele,
 - Em uma instalação com `ICARUS_MODE=production`, a falta de `TURNSTILE_SECRET_KEY` bloqueia o checkout com 503 `CAPTCHA_UNAVAILABLE`, inclusive para pedidos no Sandbox. Em modo local, o segredo é opcional.
 - O segredo fica só no servidor e é gravado por último, depois de ver o token chegar na página publicada.
 
-O config declara `verify_jwt=false` para os handlers que fazem autorização própria: capabilities/checkout guest/recibo/webhook precisam chegar sem JWT; media/upload/reauth/password-setup exigem Auth `getUser/getClaims` e gates de sessão/recurso; process-invites aceita exclusivamente a credencial de serviço. Desativar o gateway não torna a mídia pública. As provas HTTP positivas/negativas ficam no relatório de aceite.
+O config declara `verify_jwt=false` para os handlers que fazem autorização própria: capabilities/checkout guest/recibo/webhook precisam chegar sem JWT; media/upload/reauth/password-setup exigem Auth `getUser/getClaims` e gates de sessão/recurso; process-invites aceita exclusivamente a credencial de serviço. portal serve as páginas e os arquivos do portal público sem JWT. Ela chama as RPCs do visitante com a chave pública e só a capa e a imagem de compartilhamento usam a credencial de serviço. Desativar o gateway não torna a mídia pública. As provas HTTP positivas/negativas ficam no relatório de aceite.
 
 ## Configurar Asaas e Bunny Stream
 

@@ -46,7 +46,8 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
   target: "lesson" | "course" | "event";
   id: string;
   initial?: { stars: number; comment: string } | null;
-  testimonialNotice?: boolean;
+  /** `true`, o aviso de depoimento de sempre; `"public"`, com o portal ligado, o que diz que a página do curso é aberta ao público. */
+  testimonialNotice?: boolean | "public";
   /** Legenda sob as estrelas enquanto nenhuma nota foi escolhida. */
   starsHint?: string;
   onSaved?: (rating: Rating) => void;
@@ -112,9 +113,11 @@ export function RatingForm({ target, id, initial, testimonialNotice, starsHint, 
     }}>
     <Stars value={stars} onChange={setStars} label="Sua nota" />
     {starsHint && !stars && <p className="star-rating-hint">{starsHint}</p>}
-    <Field label="Comentário (opcional)" hint={testimonialNotice
-      ? `${counter} Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.`
-      : counter}>
+    <Field label="Comentário (opcional)" hint={testimonialNotice === "public"
+      ? `${counter} Seu comentário pode aparecer como depoimento na página do curso, aberta ao público, com seu primeiro nome e a inicial do sobrenome.`
+      : testimonialNotice
+        ? `${counter} Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.`
+        : counter}>
       <textarea name="comment" maxLength={2000} rows={3} value={comment} placeholder="O que foi bem? O que pode melhorar?"
         onChange={(event) => setComment(event.currentTarget.value)} />
     </Field>

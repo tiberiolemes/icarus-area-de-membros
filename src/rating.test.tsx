@@ -11,6 +11,7 @@ vi.hoisted(() => {
 });
 
 const notice = "Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.";
+const publicNotice = "Seu comentário pode aparecer como depoimento na página do curso, aberta ao público, com seu primeiro nome e a inicial do sobrenome.";
 
 function rpcStub(response: () => Response) {
   const calls: { name: string; args: unknown }[] = [];
@@ -207,4 +208,12 @@ it("o rascunho do comentário fica com o item: o de um curso não aparece no for
   mount("curso-a");
   expect(await screen.findByRole("button", { name: "Recuperar rascunho" })).toBeVisible();
   localStorage.clear();
+});
+
+it("com o portal ligado, o aviso diz que a página do curso é aberta ao público; sem aviso, fica só o contador", () => {
+  const view = render(<RatingForm target="course" id="curso-1" testimonialNotice="public" />);
+  expect(screen.getByRole("textbox", { name: "Comentário (opcional)" })).toHaveAccessibleDescription(`0/2.000 caracteres. ${publicNotice}`);
+  view.unmount();
+  render(<RatingForm target="event" id="encontro-1" />);
+  expect(screen.getByRole("textbox", { name: "Comentário (opcional)" })).toHaveAccessibleDescription("0/2.000 caracteres.");
 });

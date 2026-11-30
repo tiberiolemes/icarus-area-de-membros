@@ -12,7 +12,7 @@ vi.hoisted(() => {
 });
 const { profile, settings } = vi.hoisted(() => ({
   profile: { id: "aluno", full_name: "Pessoa Teste", plan_name: "Plano ativo", role: "member", theme: "light", gravatar_checked_at: "2026-11-01T00:00:00Z" },
-  settings: { name: "Icarus", modules: {} as Record<string, boolean>, icon: undefined as string | undefined },
+  settings: { name: "Icarus", modules: {} as Record<string, boolean>, icon: undefined as string | undefined, portal_enabled: false },
 }));
 // O convite e a página do curso leem o papel do perfil já carregado.
 vi.mock("./auth", async (original) => ({
@@ -23,6 +23,7 @@ vi.mock("./tour", () => ({ Tour: () => null }));
 vi.mock("./update-notice", () => ({ UpdateNotice: () => null }));
 
 const notice = "Seu comentário pode aparecer como depoimento na página do curso, com seu primeiro nome e a inicial do sobrenome.";
+const publicNotice = "Seu comentário pode aparecer como depoimento na página do curso, aberta ao público, com seu primeiro nome e a inicial do sobrenome.";
 const hint = "Toque nas estrelas para dar sua nota.";
 const course30 = { kind: "course_30", target: "course", id: "curso-1", title: "Estratégia de cursos digitais", rating: null };
 const lessonPath = "/app/cursos/curso/modulo/aula";
@@ -54,6 +55,7 @@ function mountShell(path: string) {
 beforeEach(() => {
   Object.assign(profile, { role: "member", theme: "light" });
   settings.icon = undefined;
+  settings.portal_enabled = false;
   routes = {};
   calls = [];
   vi.stubGlobal("scrollTo", vi.fn());
@@ -388,4 +390,20 @@ it.each([
   await settle();
   expect(screen.queryByRole("button", { name: /Avaliar curso|Editar avaliação/ })).toBeNull();
   expect(named("app_my_rating")).toEqual([]);
+});
+
+it("com o portal ligado, o convite e Avaliar curso avisam que a página do curso é aberta ao público", async () => {
+  profile.id = "aluno-portal";
+  settings.portal_enabled = true;
+  routes = { app_rating_prompt: course30 };
+  mountShell("/app/cursos");
+  const dialog = await screen.findByRole("dialog", { name: "Como está sendo o curso?" });
+  expect(within(dialog).getByRole("textbox", { name: "Comentário (opcional)" })).toHaveAccessibleDescription(`0/2.000 caracteres. ${publicNotice}`);
+  cleanup();
+
+  routes = { app_course: { course: course({ completed_lessons: 3 }), modules }, app_my_rating: null };
+  mountCourse();
+  fireEvent.click(await screen.findByRole("button", { name: "Avaliar curso" }));
+  expect(within(screen.getByRole("dialog", { name: "Avaliação do curso" })).getByRole("textbox", { name: "Comentário (opcional)" }))
+    .toHaveAccessibleDescription(`0/2.000 caracteres. ${publicNotice}`);
 });

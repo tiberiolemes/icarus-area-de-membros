@@ -50,21 +50,29 @@ type PublicContext = {
   }[];
   plans: unknown[];
 };
-export function PublicFrame({ children }: { children: React.ReactNode }) {
+/** Com `portal`, a moldura do visitante do portal público: a marca leva ao catálogo e o topo traz Entrar e Criar conta, com volta a `returnTo`. */
+export function PublicFrame({ children, portal }: { children: React.ReactNode; portal?: { returnTo: string } }) {
   const context = useRpc<PublicContext>("app_public_context");
   const name = context.data?.name || "Icarus";
+  const back = portal && encodeURIComponent(portal.returnTo);
   return (
-    <div className="public-layout">
-      <header className="public-top">
-        <Link to="/entrar" aria-label={`${name}, início`} className={name === "Icarus" ? undefined : "public-installation-name"}>
+    <div className={portal ? "public-layout portal" : "public-layout"}>
+      <header className={portal ? "public-top portal-top" : "public-top"}>
+        <Link to={portal ? "/" : "/entrar"} aria-label={`${name}, início`}
+          className={[portal && "portal-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ") || undefined}>
           <BrandLogo light={brandAssetUrl(context.data?.logo_light)} dark={brandAssetUrl(context.data?.logo_dark)} name={name}
             ratios={{ light: brandRatio(context.data?.logo_light_ratio), dark: brandRatio(context.data?.logo_dark_ratio) }}
             fallback={name === "Icarus" ? <img src={defaultLogo} alt="Icarus" width="244" height="64" />
               : <strong className="installation-name" title={name}>{name}</strong>} />
         </Link>
-        {readModules(context.data?.modules).help && <Link to="/ajuda">Central de ajuda</Link>}
+        {portal ? (
+          <nav className="portal-actions" aria-label="Acesso">
+            <Link className="button" to={`/entrar?returnTo=${back}`}>Entrar</Link>
+            {context.data?.registration_enabled && <Link className="button primary" to={`/cadastro?returnTo=${back}`}>Criar conta</Link>}
+          </nav>
+        ) : readModules(context.data?.modules).help && <Link to="/ajuda">Central de ajuda</Link>}
       </header>
-      <main id="main" className="public-main">
+      <main id="main" className={portal ? "public-main portal-main" : "public-main"}>
         <RouteFocus name={name} />
         {children}
       </main>

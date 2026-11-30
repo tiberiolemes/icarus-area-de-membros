@@ -141,12 +141,13 @@ O modelo também tem vínculos aplicados pelo código. Por exemplo, `courses.pla
 | [`order-status`](../supabase/functions/order-status/index.ts) | Consulta o estado do pedido. | Titular autenticado ou recibo temporário do pedido. |
 | [`asaas-webhook`](../supabase/functions/asaas-webhook/index.ts) | Recebe e valida o evento de pagamento. | Token dedicado do webhook e validação de pagamento no servidor. |
 | [`process-invites`](../supabase/functions/process-invites/index.ts) | Reprocessa convites pendentes de pagamento. | Operação interna com credencial de servidor. |
-| [`media`](../supabase/functions/media/index.ts) | Emite URLs temporárias de arquivos e vídeos. | Sessão e permissão sobre o recurso solicitado. |
+| [`media`](../supabase/functions/media/index.ts) | Emite URLs temporárias de arquivos e vídeos. | Sessão e permissão sobre o recurso solicitado. A aula de prévia do portal (`kind=preview`) abre sem sessão, com limite por IP e por instalação e as regras de `app_portal_media`. |
 | [`upload`](../supabase/functions/upload/index.ts) | Reserva, recebe ou finaliza arquivos privados. | Sessão, permissão sobre o recurso, tipo e tamanho. |
 | [`reauthenticate`](../supabase/functions/reauthenticate/index.ts) | Confirma a identidade para operações sensíveis e emite comprovante temporário. | Sessão, nova validação de senha e MFA quando exigido. |
 | [`password-setup`](../supabase/functions/password-setup/index.ts) | Conclui a primeira senha de uma conta convidada. | Sessão válida para essa etapa e verificação do estado da conta. |
+| [`portal`](../supabase/functions/portal/index.ts) | Monta o HTML das páginas públicas do portal, o `sitemap.xml`, o `robots.txt`, as capas e as imagens de compartilhamento. | Pública. Só responde com o portal ligado, pelas RPCs do visitante com a chave pública; capa e imagem usam a credencial de serviço depois de o banco confirmar o curso público. |
 
-O arquivo de configuração do Supabase neste repositório define `verify_jwt = false` para as nove funções. Quando há autenticação de usuário, o [cliente compartilhado](../supabase/functions/_shared/client.ts) valida o token pelo Auth e confirma a sessão no backend. Veja [a configuração do Supabase](../supabase/config.toml) e as regras de cada endpoint no [contrato](CONTRACT.md#funções-edge-integrações).
+O arquivo de configuração do Supabase neste repositório define `verify_jwt = false` para as dez funções. Quando há autenticação de usuário, o [cliente compartilhado](../supabase/functions/_shared/client.ts) valida o token pelo Auth e confirma a sessão no backend. Veja [a configuração do Supabase](../supabase/config.toml) e as regras de cada endpoint no [contrato](CONTRACT.md#funções-edge-integrações).
 
 ## Variáveis de configuração
 
@@ -155,6 +156,7 @@ O arquivo de configuração do Supabase neste repositório define `verify_jwt = 
 | Build do navegador | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Endereço e chave pública do projeto. |
 | Runtime Edge | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Conexão dos clientes da Edge. A chave de serviço fica no servidor. |
 | Runtime Edge | `APP_ORIGIN`, `ICARUS_MODE`, `ICARUS_PUBLIC_SUPABASE_URL` ou `SUPABASE_PUBLIC_URL` | Origem permitida, modo da instalação e endereço público para links do Storage. |
+| Runtime Edge | `PORTAL_SHELL_URL` (opcional) | Endereço do `index.html` publicado que a Edge `portal` lê; sem ele, `APP_ORIGIN/index.html`. |
 | Asaas no servidor | `ASAAS_ENV`, `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_ITEM_IMAGE_BASE64` | Ambiente do checkout, credenciais e imagem do item. |
 | Bunny no servidor | `BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_KEY`, `BUNNY_ALLOWED_DOMAIN` | Biblioteca, assinatura e domínio permitido para vídeo. |
 | E-mail | `EMAIL_CONFIGURED` e configuração SMTP do Supabase Auth | Indicação de configuração na interface e transporte configurado no Auth. |

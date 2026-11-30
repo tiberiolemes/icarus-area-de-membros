@@ -41,6 +41,18 @@ export function Heading({
   );
 }
 
+export function NotFound({ to = "/app/cursos", label = "Voltar aos cursos" }: { to?: string; label?: string }) {
+  return (
+    <>
+      <Heading title="Página não encontrada" />
+      <p>O endereço pode ter mudado ou não estar mais disponível.</p>
+      <Link className="button" to={to}>
+        {label}
+      </Link>
+    </>
+  );
+}
+
 type NavigationTab = { id: string; label: ReactNode } & (
   | { to: string; onClick?: () => void }
   | { onClick: () => void; disabled?: boolean }

@@ -1,6 +1,6 @@
 // Fica fora de help-content para o menu e o guia não carregarem o texto de todos os artigos.
 const adminSettingsHelp: Record<string, string> = {
-  onboarding: "perguntas-do-primeiro-acesso", marca: "marca-da-plataforma", certificado: "certificado-do-curso", modulos: "modulos", legal: "documentos-legais",
+  onboarding: "perguntas-do-primeiro-acesso", marca: "marca-da-plataforma", certificado: "certificado-do-curso", modulos: "modulos", portal: "portal-publico", legal: "documentos-legais",
   equipe: "equipe-e-papeis", auditoria: "privacidade-e-auditoria", privacidade: "privacidade-e-auditoria",
 };
 const screenHelp: [RegExp, string][] = [

@@ -197,6 +197,7 @@ export const teamArticles: HelpArticle[] = [
           "Escreva a **Descrição do curso**.",
           "Deixe o **Estado** em **Rascunho** por enquanto.",
           "Escolha a **Regra de acesso**.",
+          "Deixe **Esconder do portal público** desmarcado para o curso entrar no catálogo aberto quando o [portal público](/ajuda/portal-publico) estiver ligado. Marque para mantê-lo só para os membros.",
           "Clique em **Criar curso**, no topo da página. As abas **Estrutura e aulas** e **Certificado** são liberadas.",
         ],
       },
@@ -259,7 +260,7 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "**Tipo de aula** define se ela é **Vídeo** ou **Texto**. O conteúdo da aula de texto é escrito em **Descrição da aula**.",
           "**Duração em segundos** soma na carga horária do certificado. Uma aula de 10 minutos tem 600 segundos.",
-          "**Aula de prévia liberada aos membros** abre a aula para qualquer membro, mesmo sem plano.",
+          "**Aula de prévia liberada aos membros e, com o portal ligado, aos visitantes** abre a aula para qualquer membro, mesmo sem plano. Com o [portal público](/ajuda/portal-publico) ligado, ela abre também para quem não tem conta, só com o vídeo e a descrição.",
           "**Obrigatória para o certificado** coloca a aula na lista exigida para o certificado. Ela já vem marcada em aulas novas.",
           "**Seção bônus**, no editor da seção, tira as aulas dela da exigência do certificado. Para ter aulas bônus, crie uma seção só para elas.",
         ],
@@ -463,7 +464,7 @@ export const teamArticles: HelpArticle[] = [
       {
         title: "O que precisa estar pronto para emitir",
         list: [
-          "Pelo menos uma aula marcada como **Obrigatória para o certificado**, publicada e que não seja **Aula de prévia liberada aos membros**.",
+          "Pelo menos uma aula marcada como **Obrigatória para o certificado**, publicada e que não seja **Aula de prévia liberada aos membros e, com o portal ligado, aos visitantes**.",
           "A seção e o módulo dessa aula em **Publicado**. A seção não pode ser **Seção bônus**.",
           "**Duração em segundos** preenchida nas aulas obrigatórias. A soma vira a carga horária.",
           "Nome e cargo do responsável preenchidos, no modelo global ou no curso.",
@@ -715,7 +716,7 @@ export const teamArticles: HelpArticle[] = [
       },
       {
         title: "Escolher depoimentos para a página do curso",
-        intro: "Só administradores escolhem depoimentos, e só entre comentários de curso. No formulário de avaliação do curso, o aluno lê que o comentário pode aparecer como depoimento, com o primeiro nome e a inicial do sobrenome.",
+        intro: "Só administradores escolhem depoimentos, e só entre comentários de curso. No formulário de avaliação do curso, o aluno lê que o comentário pode aparecer como depoimento, com o primeiro nome e a inicial do sobrenome. Com o [portal público](/ajuda/portal-publico) ligado, a página do curso fica aberta ao público, os depoimentos marcados, inclusive os de antes, aparecem para qualquer visitante e o aviso do formulário passa a dizer isso.",
         steps: [
           "Em **Tipo**, escolha **Cursos**.",
           "Na avaliação escolhida, ligue **Mostrar como depoimento**.",
@@ -730,7 +731,7 @@ export const teamArticles: HelpArticle[] = [
       ["Aparece O comentário mudou. Confira o texto novo.", "O aluno editou a avaliação depois que você abriu a tela, e nada foi publicado. A lista já mostra o texto novo. Leia e ligue **Mostrar como depoimento** de novo se quiser publicá-lo."],
       ["A conta da equipe não consegue avaliar", "Só alunos avaliam. Assim a média mostra a opinião de quem estuda."],
     ],
-    related: ["criar-curso", "administracao-encontros", "privacidade-e-auditoria"],
+    related: ["criar-curso", "administracao-encontros", "privacidade-e-auditoria", "portal-publico"],
   },
   {
     slug: "administracao-podcasts",
@@ -1226,7 +1227,7 @@ export const teamArticles: HelpArticle[] = [
     slug: "marca-da-plataforma",
     category: "configuracoes",
     title: "Colocar o seu nome, a sua logo e o seu ícone",
-    summary: "A plataforma veste a sua marca no menu, nas telas de entrada, no checkout e nos certificados.",
+    summary: "A plataforma veste a sua marca no menu, nas telas de entrada, no checkout, nos certificados e nos links compartilhados do portal público.",
     need: [
       "Uma conta de administrador.",
       "A logo em SVG, PNG ou WebP, de até 500 KB. Prefira fundo transparente.",
@@ -1252,6 +1253,7 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "São aceitos SVG, PNG e WebP de até 500 KB.",
           "PNG e WebP precisam de pelo menos 240 × 60 px e de no máximo 4096 px de cada lado.",
+          "Na [imagem de compartilhamento](/ajuda/portal-publico) do portal público, a logo branca entra em SVG ou em PNG de até 2048 × 512 px, ou outra medida com a mesma área. Fora disso, a imagem mostra o nome da instalação.",
           "Em SVG, converta os textos em curvas no programa de desenho antes de enviar. A plataforma limpa o arquivo e recorta as margens vazias.",
         ],
         note: "Sem a logo branca, a colorida aparece nos dois temas. Em arquivos SVG, a prévia avisa quando a proporção é extrema e, na logo branca e no ícone, quando falta contraste no escuro. Em PNG e WebP não há aviso, então confira a prévia com atenção.",
@@ -1265,6 +1267,16 @@ export const teamArticles: HelpArticle[] = [
         ],
       },
       {
+        title: "Escolher a cor da marca",
+        intro: "A cor da marca é o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso do [portal público](/ajuda/portal-publico), com a logo branca e os textos em branco por cima.",
+        steps: [
+          "Em **Cor da marca**, clique numa das amostras ou digite o **Código da cor** no formato `#RRGGBB`, como `#1d4ed8`. Se preferir, use **Escolher no seletor**.",
+          "Confira a prévia e o contraste do texto branco, que aparece logo abaixo.",
+          "Clique em **Salvar cor** e espere a mensagem **Cor da marca salva**.",
+        ],
+        note: "O texto branco precisa de contraste de pelo menos 4,5:1 sobre a cor, por isso tons claros, como amarelo ou cinza-claro, são recusados. A cor padrão é o preto.",
+      },
+      {
         title: "Voltar ao padrão",
         intro: "Clique no botão de remover do cartão da imagem, como **Remover logo colorida**. A plataforma volta a mostrar o nome da instalação ou a marca do Icarus.",
       },
@@ -1272,8 +1284,9 @@ export const teamArticles: HelpArticle[] = [
     trouble: [
       ["O arquivo foi recusado", "Confira o formato, o peso de até 500 KB e as dimensões. O ícone em PNG precisa ser quadrado, e WebP não é aceito no ícone. Em SVG, a recusa mais comum é o arquivo sem desenho vetorial, só com texto ou com uma imagem embutida. Converta os textos em curvas e exporte a arte como vetor."],
       ["Aparece o aviso de que o nome mudou em outra sessão", "Outra pessoa alterou o nome enquanto você editava. Revise o texto e salve de novo."],
+      ["A cor foi recusada", "O código precisa ter `#` e seis letras ou números, de 0 a 9 e de a a f, como `#1d4ed8`. Se a recusa citar o contraste, escolha um tom mais escuro."],
     ],
-    related: ["certificado-do-curso", "modulos"],
+    related: ["certificado-do-curso", "modulos", "portal-publico"],
   },
   {
     slug: "modulos",
@@ -1316,6 +1329,104 @@ export const teamArticles: HelpArticle[] = [
       },
     ],
     related: ["administracao", "marca-da-plataforma"],
+  },
+  {
+    slug: "portal-publico",
+    category: "configuracoes",
+    title: "Abrir os cursos ao público",
+    summary: "Com o portal público ligado, quem ainda não tem conta vê o catálogo, a página de cada curso e as aulas de prévia, e os cursos podem aparecer nos buscadores.",
+    need: [
+      "Uma conta de administrador.",
+      "Os cursos que vão aparecer em **Publicado**, com capa e descrição revisadas.",
+      "O trecho do servidor web descrito no guia de instalação, para o Google e as redes sociais lerem as páginas.",
+    ],
+    sections: [
+      {
+        title: "Ligar e desligar o portal",
+        steps: [
+          "No painel, clique em **Configurações** e abra a aba **Portal público**.",
+          "Em **Acesso de visitantes**, clique no interruptor **Portal público**.",
+          "Espere a mensagem **Portal público ligado**. A partir daí, a página inicial da plataforma é o catálogo aberto.",
+        ],
+        note: "Desligado, tudo volta a ser como antes. A primeira tela é a de entrar, os links públicos levam a ela e o mapa do site sai do ar. Nada é apagado.",
+      },
+      {
+        title: "O que o visitante vê",
+        list: [
+          "No topo, a sua marca, **Entrar** e, se o cadastro estiver aberto, **Criar conta**.",
+          "Na página inicial, o catálogo com os cursos publicados, cada um com capa, nome, descrição curta e nota, e a busca.",
+          "Na página de cada curso, a ementa, a aula de prévia em destaque com **Assistir à prévia**, a nota média, os depoimentos marcados e os planos que liberam o curso, com o botão de compra de cada um.",
+          "As aulas fechadas aparecem com cadeado. Clicar numa delas leva à tela de entrar e, depois do login, de volta à aula.",
+          "A nota só aparece a partir de 5 avaliações. Os depoimentos são os que você marca em [Avaliações](/ajuda/avaliacoes).",
+          "Rascunho, o conteúdo da aula que não é de prévia e plano inativo nunca aparecem.",
+        ],
+        note: "Quem já tem conta e abre um link público vai direto para a mesma página dentro da área de membros, sem perder o endereço.",
+      },
+      {
+        title: "Editar o topo do catálogo",
+        steps: [
+          "Na aba **Portal público**, em **Topo do catálogo**, preencha o **Título do topo**, com até 80 caracteres. O padrão é `Cursos`.",
+          "Se quiser, escreva a **Frase do topo**, com até 200 caracteres. Vazia, o catálogo fica sem frase.",
+          "Clique em **Salvar topo do catálogo** e espere a mensagem **Topo do catálogo salvo**.",
+        ],
+        note: "O título também vai na imagem de compartilhamento do catálogo.",
+      },
+      {
+        title: "Deixar um curso fora do portal",
+        intro: "Ligar o portal abre todos os cursos em **Publicado**. Para manter um deles só para os membros, esconda o curso.",
+        steps: [
+          "Em **Cursos e aulas**, abra o curso.",
+          "Na aba **Curso**, marque **Esconder do portal público**.",
+          "Clique em **Salvar curso**.",
+        ],
+        list: [
+          "O curso sai do catálogo aberto, do mapa do site e das páginas públicas, e as prévias dele não abrem para visitantes.",
+          "Para os membros nada muda.",
+        ],
+      },
+      {
+        title: "Escolher as aulas de prévia",
+        intro: "A aula de prévia é a amostra do curso para quem ainda não comprou.",
+        steps: [
+          "Em **Estrutura e aulas**, abra a aula pelo lápis.",
+          "Marque **Aula de prévia liberada aos membros e, com o portal ligado, aos visitantes**.",
+          "Clique em **Salvar conteúdo**.",
+        ],
+        list: [
+          "O visitante assiste ao vídeo e lê a descrição. Comentários, notas, materiais, progresso e avaliação ficam para quem tem conta.",
+          "A aula traz uma chamada para entrar, ou para criar a conta quando o cadastro está aberto, e o botão **Ver o curso**.",
+        ],
+        warn: "Com o portal ligado, qualquer pessoa com o link assiste à prévia, mesmo sem conta. Marque só o que pode circular.",
+      },
+      {
+        title: "A imagem de compartilhamento",
+        intro: "Ao colar o link do catálogo ou de um curso no WhatsApp, no LinkedIn ou no Facebook, aparece uma imagem feita pela plataforma. Você não precisa enviar nada.",
+        list: [
+          "O fundo é a **Cor da marca**, escolhida em [Plataforma e marca](/ajuda/marca-da-plataforma).",
+          "Por cima, em branco, vão a **Logo branca**, o nome do curso, uma linha da descrição e os números de aulas, duração e nota.",
+          "A logo branca entra em SVG ou em PNG de até 2048 × 512 px, ou outra medida com a mesma área. Em WebP, em PNG maior ou sem logo branca, a imagem mostra o nome da instalação no lugar da logo.",
+          "Na imagem do catálogo, o título é o **Título do topo**.",
+          "A imagem é refeita sozinha quando o que ela mostra muda.",
+        ],
+        note: "As redes sociais guardam a imagem por um tempo, então um link já compartilhado pode continuar com a versão anterior.",
+      },
+      {
+        title: "Mapa do site e buscadores",
+        list: [
+          "Em **Endereços públicos**, a aba mostra o **Endereço do portal** e o do **Mapa do site**, que lista o catálogo, os cursos e as aulas de prévia. Para acelerar a chegada ao Google, envie o endereço do mapa no Google Search Console.",
+          "As páginas da área de membros ficam fora dos buscadores.",
+          "Com o portal desligado, o mapa do site não abre.",
+        ],
+        warn: "Para o Google e as redes sociais verem as páginas, a instalação precisa encaminhar as rotas públicas para a Edge portal, como explica o guia de instalação. Sem esse trecho, o visitante ainda vê o portal no navegador, mas as capas dos cursos dão lugar ao nome do curso, os links compartilhados saem sem a imagem e o mapa do site não abre.",
+      },
+    ],
+    trouble: [
+      ["Abro o endereço do portal e caio nos cursos da área de membros", "Com a sessão aberta, a plataforma leva você à área completa. Para ver como um visitante, abra o **Endereço do portal** numa janela anônima."],
+      ["Um curso publicado não aparece no catálogo aberto", "Confira se ele está em **Publicado** e se **Esconder do portal público** está desmarcado na aba **Curso** do editor."],
+      ["A prévia não abre para o visitante", "A aula, a seção, o módulo e o curso precisam estar em **Publicado**, a aula marcada como prévia e o curso sem **Esconder do portal público**."],
+      ["O link compartilhado sai sem imagem", "Falta o trecho do servidor web descrito no guia de instalação, ou a rede social ainda guarda a versão antiga do link."],
+    ],
+    related: ["marca-da-plataforma", "criar-curso", "avaliacoes"],
   },
   {
     slug: "perguntas-do-primeiro-acesso",

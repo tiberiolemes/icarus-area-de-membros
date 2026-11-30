@@ -64,14 +64,21 @@ RLS ativada.
 | `logo_light` | `text` | Sim | — |
 | `logo_dark` | `text` | Sim | — |
 | `icon` | `text` | Sim | — |
+| `brand_color` | `text` | Não | `'#000000'::text` |
+| `portal_enabled` | `boolean` | Não | `false` |
+| `portal_title` | `text` | Não | `'Cursos'::text` |
+| `portal_subtitle` | `text` | Não | `''::text` |
 
 **Chaves e restrições**
 
 - `installation_brand_pkey` — `PRIMARY KEY (singleton)`
+- `installation_brand_brand_color_check` — `CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text))`
 - `installation_brand_icon_check` — `CHECK ((icon ~ '^icon/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'::text))`
 - `installation_brand_logo_dark_check` — `CHECK ((logo_dark ~ '^logo/dark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp)$'::text))`
 - `installation_brand_logo_light_check` — `CHECK ((logo_light ~ '^logo/light-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp)$'::text))`
 - `installation_brand_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))`
+- `installation_brand_portal_subtitle_check` — `CHECK ((char_length(portal_subtitle) <= 200))`
+- `installation_brand_portal_title_check` — `CHECK (((char_length(portal_title) >= 1) AND (char_length(portal_title) <= 80)))`
 - `installation_brand_revision_check` — `CHECK ((revision >= 0))`
 - `installation_brand_singleton_check` — `CHECK (singleton)`
 
@@ -244,6 +251,7 @@ RLS ativada.
 | `signer_title` | `text` | Não | `''::text` |
 | `signature_url` | `text` | Sim | — |
 | `signature_path` | `text` | Sim | — |
+| `portal_hidden` | `boolean` | Não | `false` |
 
 **Chaves e restrições**
 

@@ -138,6 +138,7 @@
 
 .admin-settings :is(.settings-roles dd, .settings-events dt, .settings-events small) { color: var(--stitch-text-secondary); }
 .admin-settings .settings-roles dt { font-weight: var(--stitch-type-headline-sm-weight); }
+.admin-settings .settings-roles dd small { display: block; margin-block-start: var(--stitch-space-xs); }
 
 .admin-settings :is(.settings-callout, .settings-panel .settings-toolbar) {
   display: flex;

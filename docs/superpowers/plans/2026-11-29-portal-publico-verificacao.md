@@ -174,7 +174,7 @@ Um aluno por combinação, com o tema gravado no perfil, e o admin com o tema da
 
 Pela Edge `media` do stack, na prévia do YouTube, com `cf-connecting-ip`:
 
-- 31 pedidos de `198.51.100.23` no mesmo minuto: 30 com 200 e o 31º com 429 `RATE_LIMITED` ("Muitas tentativas. Aguarde um minuto e tente novamente."). Outro IPv4 continuou com 200.
+- Dos 31 pedidos de `198.51.100.23` no mesmo minuto, 30 voltaram 200 e o 31º voltou 429 `RATE_LIMITED` ("Muitas tentativas. Aguarde um minuto e tente novamente."). Outro IPv4 continuou com 200.
 - 30 endereços diferentes de `2001:db8:abcd:12::/64` (um pedido cada) receberam 200; o 31º, de `2001:db8:abcd:12:ffff::9`, no mesmo /64, recebeu 429. `2001:db8:abcd:13::1`, de outro /64, recebeu 200.
 - `public.rate_limits` ficou com duas linhas `portal_media_ip` de 30 e uma `portal_media` com os 62 pedidos aceitos; as recusas por IP não contam no teto da instalação. O banco guarda só a chave derivada.
 
@@ -223,5 +223,8 @@ Os rótulos do artigo "Abrir os cursos ao público" conferem com as telas finais
   - Na `202611290007`: `app_public_context(text)`, `app_bootstrap()`, `app_admin_save(text, uuid, jsonb)` e `app_admin_audit(text, integer)`.
   - Na `202611290008`: `app_course_testimonials(uuid)`, `app_private.course_rating(uuid, uuid)` e `app_private.unlock_plans(uuid, boolean, text, uuid[])`.
 - **Edge Functions.** `portal`, nova, com `verify_jwt = false`; `media`, alterada (tipo `preview`). `checkout` e `_shared/http.ts` mudam só pela troca de lugar do `limitKey`.
+- **Configuração da Edge.** `PORTAL_SHELL_URL`, opcional, com o endereço do `index.html` publicado que a `portal` lê; sem ele, vale `APP_ORIGIN/index.html`.
+- **Servidor web.** O bloco do Caddy chama a Edge pelo caminho `/functions/v1/portal{uri}` na origem do Supabase. Se a função for publicada com outro nome, o `rewrite` dos dois `reverse_proxy` muda junto.
+- **Fontes.** A imagem de compartilhamento usa `/brand/Inter-Regular.ttf` e `/brand/Inter-SemiBold.ttf`, que a Edge busca na mesma origem do `index.html`, então os dois arquivos precisam estar publicados com o frontend.
 - **Storage.** Prefixo `share/` no bucket público `icarus-brand`, com `share/catalogo-<versão>.png` e `share/curso-<curso>-<versão>.png`.
 - **Limites.** Buckets `portal_media_ip` (30 por minuto, chave derivada do IP) e `portal_media` (600 por minuto na instalação) em `rate_limits`.

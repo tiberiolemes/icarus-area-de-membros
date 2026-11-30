@@ -1358,7 +1358,7 @@ export const teamArticles: HelpArticle[] = [
           "Na página de cada curso, a ementa, a aula de prévia em destaque com **Assistir à prévia**, a nota média, os depoimentos marcados e os planos que liberam o curso, com o botão de compra de cada um.",
           "As aulas fechadas aparecem com cadeado. Clicar numa delas leva à tela de entrar e, depois do login, de volta à aula.",
           "A nota só aparece a partir de 5 avaliações. Os depoimentos são os que você marca em [Avaliações](/ajuda/avaliacoes).",
-          "Rascunho, aula que não é de prévia e plano inativo nunca aparecem.",
+          "Rascunho, o conteúdo da aula que não é de prévia e plano inativo nunca aparecem.",
         ],
         note: "Quem já tem conta e abre um link público vai direto para a mesma página dentro da área de membros, sem perder o endereço.",
       },

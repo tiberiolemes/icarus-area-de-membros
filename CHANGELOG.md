@@ -3,7 +3,7 @@
 ## 2.19.1 · 2026-11-30
 
 - Em **Entrar**, clicar no botão antes de a verificação de segurança terminar não apaga mais a senha digitada nem reinicia a verificação. Aparece o aviso "Conclua a verificação de segurança e tente novamente.", e basta clicar de novo quando ela terminar, sem digitar a senha outra vez. O envio que chega ao servidor continua limpando a senha e renovando a verificação, como antes.
-- No questionário **Complete seu perfil** com o tema escuro, o botão **Sair e usar outra conta** fica legível. Ele aparecia com o texto claro sobre fundo branco e agora segue o fundo dos outros cartões da tela, nos dois temas.
+- No questionário **Complete seu perfil**, a tela passa a usar o mesmo tema aplicado ao resto da área de membros. Com a página no tema escuro e o perfil no claro, o botão **Sair e usar outra conta** aparecia com texto claro sobre fundo branco e a logo ficava preta sobre o fundo escuro. Agora o botão e a logo ficam legíveis nos dois temas.
 - Para atualizar da 2.19.0, publique só o frontend. Nenhuma migration nem Edge Function muda.
 
 ## 2.19.0 · 2026-11-30

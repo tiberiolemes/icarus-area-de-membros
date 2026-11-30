@@ -16,6 +16,7 @@ import {
 } from "../api";
 import type { Profile } from "../api";
 import { useAuth, useBootstrap } from "../auth";
+import { useProfileTheme } from "../theme";
 import { Captcha, captchaToken, resetCaptcha } from "../captcha";
 import { brandAssetUrl } from "../brand";
 import { AccessBrand, AccessLayout, InstallationLogo, accessColor } from "../access-layout";
@@ -973,11 +974,10 @@ export function Onboarding() {
   const boot = useBootstrap(),
     navigate = useNavigate(),
     [params] = useSearchParams();
+  // Como no shell, o tema do perfil vai para a raiz e a moldura o herda: um data-theme próprio aqui divergia da raiz.
+  useProfileTheme(boot.data?.profile.theme, boot.data?.profile.id);
   return (
-    <div
-      className="student-onboarding"
-      data-theme={boot.data?.profile.theme ?? "light"}
-    >
+    <div className="student-onboarding">
       <PublicFrame>
         <div className="student-onboarding-content">
           <QueryState query={boot}>

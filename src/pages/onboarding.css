@@ -7,12 +7,8 @@
   font: var(--stitch-type-body-md-weight) var(--stitch-type-body-md-size) / var(--stitch-type-body-md-line) var(--stitch-font-family);
 }
 
-.student-onboarding[data-theme="dark"] {
+[data-theme="dark"] .student-onboarding {
   --onboarding-divider: transparent;
-}
-
-.student-onboarding[data-theme="light"] {
-  color-scheme: light;
 }
 
 .student-onboarding .public-layout {
@@ -27,10 +23,6 @@
 .student-onboarding .public-top img {
   width: 112px;
   height: auto;
-}
-
-.student-onboarding[data-theme="light"] .public-top img {
-  filter: none;
 }
 
 .student-onboarding .public-top a {
@@ -312,16 +304,6 @@
 .student-onboarding-content .form-actions > button:hover:enabled {
   background: var(--stitch-action-hover);
   border-color: var(--stitch-action-hover);
-}
-
-/* Sair e usar outra conta: fundo do mesmo conjunto de tokens do texto. O --ic-surface volta ao claro no data-theme da
-   moldura e o --stitch-* segue a raiz; com a raiz escura e a moldura clara, davam texto claro em fundo branco. */
-.student-onboarding-content > .action button {
-  background: var(--stitch-surface-card);
-}
-
-.student-onboarding-content > .action button:hover {
-  background: var(--stitch-surface-hover);
 }
 
 @media (min-width: 1024px) {

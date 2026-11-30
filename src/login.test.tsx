@@ -11,7 +11,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
+  vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "0x4AAAAAAA-teste");
 });
+// Como no cadastro, só o widget da Cloudflare é substituído: ele devolve o token num campo oculto (vazio enquanto o desafio
+// não resolve), e a leitura do token é a real.
+const turnstile = vi.hoisted(() => ({ token: "token-do-desafio", reset: vi.fn() }));
+vi.mock("./captcha", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./captcha")>(),
+  Captcha: () => <input type="hidden" name="captcha_token" value={turnstile.token} readOnly />,
+  resetCaptcha: turnstile.reset,
+}));
 import { cache, client } from "./api";
 import { AuthProvider, Gate, RoleGate } from "./auth";
 import { Access } from "./pages/access";
@@ -172,6 +181,8 @@ function setup(hasFactor: boolean, failCode = false, loginError?: string, rememb
   return { ...result, requests };
 }
 beforeEach(() => {
+  turnstile.token = "token-do-desafio";
+  turnstile.reset.mockClear();
   touchReply = { seconds: 1800 };
   profileOverride = {};
   bootstrapError = false;
@@ -289,6 +300,26 @@ it("não sugere confirmação para credenciais inválidas", async () => {
   await password();
   expect(await screen.findByRole("alert")).toHaveTextContent("Email ou senha inválidos");
   expect(screen.queryByRole("link",{name:"Reenviar confirmação de email"})).not.toBeInTheDocument();
+});
+
+it("Entrar antes de o desafio resolver avisa sem apagar a senha nem reiniciar o desafio", async () => {
+  turnstile.token = "";
+  const { requests } = setup(false);
+  await password();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Conclua a verificação de segurança e tente novamente.");
+  expect(screen.getByLabelText("Senha")).toHaveValue("synthetic-password");
+  expect(turnstile.reset).not.toHaveBeenCalled();
+  expect(requests.some((url) => url.includes("grant_type=password"))).toBe(false);
+});
+
+it("Entrar com o desafio resolvido envia o token, renova o desafio e limpa a senha", async () => {
+  setup(false, false, "invalid_credentials");
+  await password();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Email ou senha inválidos");
+  const [, init] = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("grant_type=password"))!;
+  expect(String(init?.body)).toContain("token-do-desafio");
+  expect(turnstile.reset).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Senha")).toHaveValue("");
 });
 
 it("descarta o contexto de confirmação quando o email é alterado", async () => {

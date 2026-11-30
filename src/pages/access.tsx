@@ -258,6 +258,9 @@ function Login({ target }: { target: string }) {
         successMessage=""
         disabled={loading || checking || (!!session && !factors.length)}
         onSave={async (data, form) => {
+          // Desafio por resolver é recusa local, antes do try: nada chegou ao Auth, então a senha e o desafio ficam.
+          // A etapa do código não tem desafio: a senha já passou por ele.
+          const token = factors.length ? undefined : captchaToken(data);
           try {
             if (factors.length) {
               const factorId = factors.length === 1
@@ -284,7 +287,7 @@ function Login({ target }: { target: string }) {
               const { error } = await client().auth.signInWithPassword({
                 email: value(data, "email"),
                 password: String(data.get("password") ?? ""),
-                options: { captchaToken: captchaToken(data) },
+                options: { captchaToken: token },
               });
               if (error?.code === "email_not_confirmed") {
                 setNeedsConfirmation(true);

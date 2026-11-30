@@ -314,6 +314,16 @@
   border-color: var(--stitch-action-hover);
 }
 
+/* Sair e usar outra conta: fundo do mesmo conjunto de tokens do texto. O --ic-surface volta ao claro no data-theme da
+   moldura e o --stitch-* segue a raiz; com a raiz escura e a moldura clara, davam texto claro em fundo branco. */
+.student-onboarding-content > .action button {
+  background: var(--stitch-surface-card);
+}
+
+.student-onboarding-content > .action button:hover {
+  background: var(--stitch-surface-hover);
+}
+
 @media (min-width: 1024px) {
   .student-onboarding-content > .form > fieldset {
     grid-template-columns: repeat(3, minmax(0, 1fr));

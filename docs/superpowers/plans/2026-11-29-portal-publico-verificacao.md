@@ -228,3 +228,31 @@ Os rótulos do artigo "Abrir os cursos ao público" conferem com as telas finais
 - **Fontes.** A imagem de compartilhamento usa `/brand/Inter-Regular.ttf` e `/brand/Inter-SemiBold.ttf`, que a Edge busca na mesma origem do `index.html`, então os dois arquivos precisam estar publicados com o frontend.
 - **Storage.** Prefixo `share/` no bucket público `icarus-brand`, com `share/catalogo-<versão>.png` e `share/curso-<curso>-<versão>.png`.
 - **Limites.** Buckets `portal_media_ip` (30 por minuto, chave derivada do IP) e `portal_media` (600 por minuto na instalação) em `rate_limits`.
+
+## Correções da revisão final
+
+Rodada de 29/nov/2026 sobre `9e8ba2c`, com os ajustes pedidos na revisão final do branch e na revisão da Task 9. Nenhuma migration nem teste SQL mudou, então o `db reset` e os 51 arquivos de `supabase/tests` não rodaram de novo e os números acima continuam valendo. Todos os comandos saíram com código 0.
+
+| Passo | Resultado |
+| --- | --- |
+| `npm run typecheck` | Sem erros |
+| `npm test` | 83 arquivos e 787 testes passaram (eram 778) |
+| `node scripts/test-integrations.mjs` | 133 testes passaram e nenhum falhou (Deno 2.9.8); o teste da aula de prévia ganhou o caso de áudio |
+| `node --test scripts/clean-install.test.mjs scripts/local.test.mjs` | 23 testes passaram |
+| `npm run build` e `npm run build:demo` | Só os três avisos do `qpdf.js`; o `dist/index.html` mantém `<div id="root"></div>` e `noindex,nofollow` |
+
+O que mudou e foi conferido:
+
+- **Portal desligado.** A página do visitante lê `portal_enabled` de `app_public_context`, o mesmo pedido da moldura, que a ilha da Edge já semeia com o portal ligado. Desligado, ou sem o campo, ela vai direto para o mesmo endereço em `/app`, sem a moldura com **Entrar** e **Criar conta** e sem pedir as RPCs do visitante. Enquanto o contexto não chega, aparece só o carregando; se ele falhar, o erro com **Tentar novamente**, também sem a moldura. Isso resolve as observações "Portal desligado em `/`" e o 400 no console.
+- **Id de aula malformado.** `/cursos/<curso>/<módulo>/~abc`, ou um id com maiúsculas ou sobra, mostra **Página não encontrada** com o portal ligado, sem pedir `app_portal_lesson`, pela mesma expressão da Edge. O `~` codificado (`%7E`) continua abrindo a aula. Com o portal desligado ou com sessão, vai para a área como as outras rotas públicas.
+- **Prévia em áudio.** O HTML estático da aula de áudio sai com `portal-player is-audio` e o texto "Preparando a prévia…", o mesmo primeiro quadro do React, no lugar da caixa 16:9.
+- **Caddy.** O bloco de "Portal público no servidor web" ganhou um `handle_errors` que entrega o `index.html` em `/` e `/cursos/...` quando o Caddy não alcança a Edge. `caddy validate` passou no bloco do guia, como está escrito, no Caddy 2.8.4 e no 2.6.2. Contra um upstream falso, nas duas versões, conexão recusada, nome inexistente e falha de TLS deram 502 com o `index.html` estático em `/`, `/?q=...` e `/cursos/...` (antes, 502 sem corpo), e `sitemap.xml`, `robots.txt` e `/portal-arquivos/...` ficaram com 502 sem corpo. Com o upstream no ar, o comportamento ficou o mesmo, com a página da Edge com uma só CSP e `text/html; charset=utf-8`, o 503 virando o `index.html` com 200, o 404 passando, o XML intacto, `/index.html` com 200 e o HEAD funcionando. A configuração e a saída estão em `artefatos/portal-publico/fix-final/caddy/`.
+- **Textos.** CHANGELOG e o artigo "Abrir os cursos ao público" falam do conteúdo da aula que não é prévia, porque os títulos das aulas fechadas aparecem com cadeado. CHANGELOG, guia de operação e descrição do PR dizem a mesma ordem (migrations, Edges, frontend e, só quando um admin for ligar o portal, o bloco do Caddy com a Edge `portal` já publicada). O guia diz que o teto de 600 por minuto é um só para todos os visitantes. A razão da ordem passou a ser o painel, porque o frontend novo não depende mais das RPCs do visitante com o portal desligado. O inventário para a readaptação `ica_` ganhou `PORTAL_SHELL_URL`, o caminho `/functions/v1/portal` do Caddy e as fontes `/brand/Inter-*.ttf`.
+
+No navegador, com o Chromium headless do Playwright, o build do branch em `vite preview` com o proxy das rotas públicas, a Edge `portal` em deno e um Supabase falso (`artefatos/portal-publico/fix-final/qa/mock.mjs`), a 1280 e a 360 px:
+
+- Com o portal desligado, em `/`, `/cursos/estrategia`, numa aula de prévia e numa aula com id malformado, o visitante chegou a `/entrar?returnTo=/app/...` sem a moldura do portal aparecer em nenhum momento (um `MutationObserver` procurou `.portal-top` desde o início do documento), sem pedido `app_portal_*` e sem erro de console. Só a aula malformada mostra o 404 do próprio documento, que a Edge devolve para o endereço fora do formato.
+- Com o portal ligado, a aula `~abc` mostrou **Página não encontrada** com **Ver todos os cursos** para `/`, sem **Tentar de novo**, com `app_public_context` como único pedido e sem rolagem horizontal.
+- Na prévia em áudio com o JS principal atrasado 1,5 s, o último quadro do estático e o primeiro do React têm o player com 74 px de altura, na mesma posição, e a descrição no mesmo lugar (312 px a 1280 e 286 px a 360). Antes da correção do texto, só com `is-audio`, o estático tinha 48 px e a descrição descia 25 px na troca. Depois da troca, o player cresce 28 px quando o controle de áudio chega, como no player do membro (CLS 0,007 a 1280 e 0,022 a 360).
+
+As capturas e o `report.json` ficam em `artefatos/portal-publico/fix-final/`.

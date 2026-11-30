@@ -1439,7 +1439,7 @@ export const teamArticles: HelpArticle[] = [
     trouble: [
       ["A tela de entrada não mudou", "Instalações anteriores à versão 2.18.0 ficam no **Clássico** até alguém salvar a personalização. Escolha o layout e clique em **Salvar**."],
       ["O título ficou difícil de ler", "Troque a **Cor do título e descrição** ou o plano de fundo e confira na pré-visualização antes de salvar."],
-      ["A imagem foi recusada", "O plano de fundo aceita PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB; GIF não é aceito. Depois de otimizada, a imagem precisa ficar com até 500 KB e no máximo 4096 px de cada lado. Se a recusa citar o peso, exporte a imagem de novo em JPG ou WebP, com mais compressão, e envie outra vez. Se citar os 4096 px, o que acontece com panoramas muito largos, recorte a imagem e envie de novo."],
+      ["A imagem foi recusada", "O plano de fundo aceita PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB; GIF não é aceito. Depois de otimizada, a imagem precisa ficar com até 500 KB. Se a recusa citar o peso, exporte a imagem de novo em JPG ou WebP, com mais compressão, e envie outra vez. A imagem também é recusada quando, mesmo otimizada, passa de 4096 px em qualquer lado, seja panorama ou não. Nesse caso, recorte ou reduza a imagem e envie de novo."],
     ],
     related: ["marca-da-plataforma", "portal-publico"],
   },

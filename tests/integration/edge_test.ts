@@ -928,7 +928,7 @@ function webpLogo(chunk: "VP8 " | "VP8L" | "VP8X", width: number, height: number
   if (chunk === "VP8X") { view.setUint32(24, width - 1, true); view.setUint32(27, height - 1, true); }
   return bytes;
 }
-// SOI, um APP1 de `exif` bytes (o SOF fica depois dos 32 primeiros) e o SOF com altura e largura.
+// SOI, um APP1 com `exif` bytes de dados e o SOF com altura e largura no byte 6 + exif (20 com o padrão de 14).
 function jpegImage(width: number, height: number, sof = 0xc0, exif = 14) {
   const bytes = new Uint8Array(64 + exif), view = new DataView(bytes.buffer), at = 6 + exif;
   bytes.set([0xff, 0xd8, 0xff, 0xe1]); view.setUint16(4, exif + 2);
@@ -959,7 +959,8 @@ Deno.test("imageSize lê as dimensões do cabeçalho PNG, WebP e JPEG", () => {
   // Bytes 0xFF de preenchimento antes do marcador e o DHT (0xC4), que não é SOF, no caminho.
   const padded = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xc4, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 0, 200, 1, 44, ...new Array(40).fill(0)]);
   equal(imageSize("image/jpeg", padded), { width: 300, height: 200 });
-  equal(imageSize("image/jpeg", jpegImage(1920, 1080).slice(0, 24)), null);
+  // 40 bytes passam do mínimo de 30 e chegam ao laço, mas o SOF começa no byte 36 e precisa ir até o 44.
+  equal(imageSize("image/jpeg", jpegImage(1920, 1080, 0xc0, 30).slice(0, 40)), null);
 });
 Deno.test("logo recusa tipo, tamanho, dimensões e variante antes do banco e do Storage", async () => {
   const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);

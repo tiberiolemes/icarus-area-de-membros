@@ -17,19 +17,27 @@ export type AccessDraft = { screen: AccessScreen; logo?: AssetPreview & { file: 
 const backgroundTypes = "image/png,image/jpeg,image/webp";
 const notBackground = "A imagem do plano de fundo precisa ser PNG, JPG ou WebP.";
 
-/** Confere a imagem de fundo, otimiza e devolve o arquivo a enviar com a URL da prévia. A Edge confere tipo, conteúdo e peso de novo. */
+async function dimensions(file: File) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(notBackground); });
+  const { width, height } = bitmap;
+  bitmap.close();
+  return { width, height };
+}
+
+/** Confere a imagem de fundo, otimiza e devolve o arquivo a enviar com a URL da prévia. A Edge confere tipo, conteúdo, peso e lados de novo. */
 export async function chooseBackground(file: File) {
   if (!backgroundTypes.split(",").includes(file.type)) throw new Error(notBackground);
   const tooBig = overLimit(file);
   if (tooBig) throw new Error(tooBig);
   // O tamanho mínimo vale para o original, conferido só aqui: a otimização pode reduzir a imagem.
-  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(notBackground); });
-  const { width, height } = bitmap;
-  bitmap.close();
-  if (width < 1920 || height < 1080) throw new Error("A imagem precisa ter pelo menos 1920 × 1080 pixels.");
+  const original = await dimensions(file);
+  if (original.width < 1920 || original.height < 1080) throw new Error("A imagem precisa ter pelo menos 1920 × 1080 pixels.");
   const optimized = await optimizeFile(file);
   const heavy = finalLimit(optimized);
   if (heavy) throw new Error(heavy);
+  // O teto vale para o arquivo que sobe: a otimização limita a área, não cada lado, e devolve o original quando não ganha peso.
+  const final = optimized === file ? original : await dimensions(optimized);
+  if (final.width > 4096 || final.height > 4096) throw new Error("A imagem do plano de fundo precisa ter no máximo 4096 px de cada lado.");
   return { file: optimized, url: URL.createObjectURL(optimized) };
 }
 

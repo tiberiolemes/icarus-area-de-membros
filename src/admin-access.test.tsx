@@ -329,23 +329,38 @@ it("imagem de 1920 × 1080 vira o fundo Imagem, aparece na prévia e só o arqui
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fundo.webp");
 });
 
-it("recusa imagem pequena, de outro formato ou pesada mesmo otimizada, sem criar o fundo Imagem", async () => {
+it("recusa imagem pequena, de outro formato, pesada ou acima de 4096 px mesmo otimizada, sem criar o fundo Imagem", async () => {
   show();
   fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
   const panel = screen.getByRole("tabpanel", { name: "Plano de fundo" });
+  const huge = "A imagem do plano de fundo precisa ter no máximo 4096 px de cada lado.";
+  // Peso nulo: a otimização não ganhou e devolveu o original, que é o que sobe.
   for (const [file, dimensions, weight, message] of [
     [new File([pngBytes()], "pequena.png", { type: "image/png" }), { width: 1280, height: 720 }, 409600, "A imagem precisa ter pelo menos 1920 × 1080 pixels."],
     [new File(["GIF89a"], "anima.gif", { type: "image/gif" }), size, 409600, "A imagem do plano de fundo precisa ser PNG, JPG ou WebP."],
     [new File([pngBytes()], "pesada.jpg", { type: "image/jpeg" }), size, 614400, "Mesmo otimizada, a imagem ficou com 600 KB. O limite é 500 KB."],
+    [new File([pngBytes()], "panorama.png", { type: "image/png" }), { width: 4097, height: 1080 }, 409600, huge],
+    [new File([pngBytes()], "alta.jpg", { type: "image/jpeg" }), { width: 1920, height: 4097 }, null, huge],
   ] as const) {
     size = dimensions;
-    optimizeFile.mockImplementation(async () => optimized(weight));
+    optimizeFile.mockImplementation(async (original: File) => weight === null ? original : optimized(weight));
     choose("Anexar imagem", file);
     await waitFor(() => expect(within(panel).getByRole("alert")).toHaveTextContent(message));
     expect(within(panel).queryByRole("radio", { name: "Imagem" })).toBeNull();
   }
   expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
   expect(edge).not.toHaveBeenCalled();
+});
+
+it("foto acima de 4096 px que a otimização reduz é aceita, porque o teto vale para o arquivo que sobe", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  const original = new File([pngBytes()], "camera.jpg", { type: "image/jpeg" }), reduced = optimized(409600);
+  optimizeFile.mockImplementation(async () => reduced);
+  vi.stubGlobal("createImageBitmap", vi.fn(async (file: Blob) => ({ ...(file === original ? { width: 6000, height: 4000 } : { width: 3135, height: 2090 }), close: vi.fn() })));
+  choose("Anexar imagem", original);
+  expect(await screen.findByRole("radio", { name: "Imagem" })).toBeChecked();
+  expect(createImageBitmap).toHaveBeenCalledWith(reduced);
 });
 
 it("imagem trocada por um fundo pronto não sobe, e Cancelar descarta a imagem e libera a URL", async () => {

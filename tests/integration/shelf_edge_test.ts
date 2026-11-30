@@ -76,8 +76,9 @@ Deno.test("shelf: repositório que sumiu apaga os números", async () => {
 
 Deno.test("shelf: limite do GitHub para a rodada e adia o resto", async () => {
   const limits: [string, () => Response][] = [
-    ["403 com x-ratelimit-remaining 0", () => json({ message: "API rate limit exceeded for 203.0.113.7." }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" })],
-    ["403 com retry-after", () => json({ message: "You have exceeded a secondary rate limit." }, 403, { "x-ratelimit-remaining": "41", "retry-after": "60" })],
+    // Corpo neutro nos dois primeiros: o cabeçalho é o único sinal de limite.
+    ["403 com x-ratelimit-remaining 0", () => json({ message: "Forbidden" }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" })],
+    ["403 com retry-after", () => json({ message: "Forbidden" }, 403, { "x-ratelimit-remaining": "41", "retry-after": "60" })],
     // O GitHub documenta o limite secundário também sem os dois cabeçalhos, só com a mensagem.
     ["403 com a mensagem do limite secundário", () => json({ message: "You have exceeded a secondary rate limit. Please wait a few minutes before you try again." }, 403, { "x-ratelimit-remaining": "41" })],
     ["401", () => json({ message: "Bad credentials" }, 401)],

@@ -36,32 +36,42 @@ const reserved = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "16
 const reservedV4 = (n: number) => reserved.some(([base, size]) => Math.floor(n / size) === Math.floor(base / size));
 
 /** Endereço resolvido que a Edge não pede. No IPv4, as faixas acima (e texto fora do formato). No IPv6, tudo fora do unicast global
- * (2000::/3), o que cobre ::, ::1, fc00::/7, fe80::/10 e ff00::/8, e a documentação 2001:db8::/32; o IPv4 mapeado (::ffff:0:0/96) e
- * o do NAT64 (64:ff9b::/96) valem pelo IPv4 de dentro. O WHATWG URL normaliza o IPv6 e recusa o que não for um. */
+ * (2000::/3), o que cobre ::, ::1, fc00::/7, fe80::/10 e ff00::/8, o Teredo (2001::/32), que esconde o IPv4, e a documentação
+ * (2001:db8::/32); o IPv4 mapeado (::ffff:0:0/96), o do NAT64 (64:ff9b::/96) e o do 6to4 (2002::/16, bits 16 a 47) valem pelo IPv4
+ * de dentro. O WHATWG URL normaliza o IPv6 (minúsculas, hexadecimal, zeros comprimidos) e recusa o que não for um. */
 function internalAddress(ip: string) {
   if (!ip.includes(":")) { const n = ipv4(ip); return n === undefined || reservedV4(n); }
   let host: string;
   try { host = new URL(`http://[${ip}]/`).hostname.slice(1, -1); } catch { return true; }
-  const mapped = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-  if (mapped) return reservedV4(parseInt(mapped[1], 16) * 65536 + parseInt(mapped[2], 16));
-  return (parseInt(host.split(":")[0] || "0", 16) & 0xe000) !== 0x2000 || host.startsWith("2001:db8:");
+  // Os 8 grupos de 16 bits, com o "::" expandido.
+  const [head, tail] = host.split("::"), left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
+  const g = [...left, ...Array(8 - left.length - right.length).fill("0"), ...right].map((group) => parseInt(group, 16));
+  const zero = (from: number, to: number) => g.slice(from, to).every((group) => group === 0);
+  if ((zero(0, 5) && g[5] === 0xffff) || (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6))) return reservedV4(g[6] * 65536 + g[7]);
+  if (g[0] === 0x2002) return reservedV4(g[1] * 65536 + g[2]);
+  return (g[0] & 0xe000) !== 0x2000 || (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8));
 }
 
 /** O runtime sem Deno.resolveDns, ou sem permissão de rede para ele: a rodada adia as prévias e avisa uma vez no log. */
 class NoResolver extends Error {}
+/** Erro do Deno.resolveDns que não é tipo sem registro nem falta de resolvedor; a mensagem é só o nome do erro. É falha do site
+ * (TypeError) para o item, e a rodada registra o primeiro, para um resolvedor quebrado aparecer no log. */
+class DnsError extends TypeError {}
 const unavailable = (error: unknown) => error instanceof Error && ["NotCapable", "PermissionDenied", "NotSupported"].includes(error.name);
 
 /** Antes de cada pedido, os endereços A e AAAA do nome. false é nome que resolve para a rede interna (127.0.0.1.nip.io, DNS do
- * atacante), mesmo entre endereços públicos. Nome sem endereço ou DNS sem resposta em um dos tipos vira falha do site (TypeError),
- * e o item tenta de novo; NotFound é só o tipo sem registro, como o AAAA de quem tem só IPv4. O fetch resolve o nome outra vez,
- * então um DNS que troca a resposta entre os dois (rebinding) ainda passa. */
+ * atacante), mesmo entre endereços públicos. Nome sem endereço ou outro erro do DNS em um dos tipos vira falha do site, e o item tenta
+ * de novo; NotFound é só o tipo sem registro, como o AAAA de quem tem só IPv4. O fetch resolve o nome outra vez, então um DNS que troca
+ * a resposta entre os dois (rebinding) ainda passa. */
 async function publicName(d: Dependencies, host: string, signal: AbortSignal) {
   if (!d.resolveDns) throw new NoResolver();
   const answers = await Promise.allSettled((["A", "AAAA"] as const).map((type) => d.resolveDns!(host, type, { signal })));
   const errors = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason] : []);
   if (errors.some(unavailable)) throw new NoResolver();
+  const unexpected = errors.find((error) => !(error instanceof Error && error.name === "NotFound"));
+  if (unexpected !== undefined) throw new DnsError(unexpected instanceof Error ? unexpected.name : typeof unexpected);
   const addresses = answers.flatMap((answer) => answer.status === "fulfilled" ? answer.value : []);
-  if (!addresses.length || errors.some((error) => !(error instanceof Error && error.name === "NotFound"))) throw new TypeError(`DNS sem resposta para ${host}.`);
+  if (!addresses.length) throw new TypeError(`${host} sem endereço.`);
   return !addresses.some(internalAddress);
 }
 
@@ -189,13 +199,15 @@ export async function refreshPreviews(d: Dependencies, admin: SupabaseClient): P
   const removal = trash.length ? (await storage.remove(trash).catch((error) => ({ error }))).error : null;
   if (removal) console.warn(`A Edge shelf não apagou a lixeira de prévias do bucket icarus-brand: ${removal instanceof Error ? removal.message : String(removal)}`);
   const removed = trash.length && !removal ? trash : [];
-  let noResolver = false;
+  let noResolver = false, dnsError = "";
   const found = await Promise.all(items.map(({ url, path }) => sitePreview(d, storage, url, path).catch((error): Found => {
     if (error instanceof NoResolver) noResolver = true;
+    else if (error instanceof DnsError) dnsError ||= error.message;
     else if (!siteFailure(error)) console.warn(`A Edge shelf falhou ao ler a prévia de ${url}: ${error instanceof Error ? error.message : String(error)}`);
     return "retry";
   })));
   if (noResolver) console.warn("A Edge shelf não conferiu o DNS dos sites (Deno.resolveDns indisponível ou sem permissão de rede) e deixou as prévias para daqui a 1 h, sem pedir nada aos sites.");
+  if (dnsError) console.warn(`A Edge shelf recebeu um erro do Deno.resolveDns (${dnsError}) e deixou para daqui a 1 h os sites em que ele aconteceu.`);
   const results = items.map(({ id, url }, i) => found[i] === "retry" ? { id, url, retry: true } : { id, url, path: found[i] });
   const sent = found.filter((path, i): path is string => typeof path === "string" && path !== "retry" && path !== items[i].path);
   try { return await rpc(admin, "app_shelf_preview_save", { p_results: results, p_removed: removed }); }

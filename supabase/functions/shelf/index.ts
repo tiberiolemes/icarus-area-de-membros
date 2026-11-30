@@ -20,14 +20,22 @@ async function refreshGithub(d: Dependencies, admin: SupabaseClient): Promise<nu
   return await rpc(admin, "app_shelf_github_save", { p_results: results });
 }
 
+const limited = (error: unknown) => error instanceof HttpError && error.status === 429;
+
 /** Os números do GitHub e a prévia dos sites fora dele, ao mesmo tempo e independentes: o limite ou a falha de uma rodada não
  * impede a outra nem esconde o que ela gravou. `updated` soma as rodadas que deram certo; com as duas falhando, o limite do banco
- * responde 429 e, sem ele, vale o erro do GitHub. */
+ * responde 429 e, sem ele, vale o erro do GitHub. Uma rodada que falha sem ser pelo limite, com a outra respondendo 200, vai ao log
+ * (a prévia sem a migration, por exemplo), só com o nome da rodada e o status. */
 export async function refreshShelf(d: Dependencies, admin: SupabaseClient): Promise<{ updated: number }> {
   const rounds = await Promise.allSettled([refreshGithub(d, admin), refreshPreviews(d, admin)]);
   const done = rounds.flatMap((round) => round.status === "fulfilled" ? [round.value] : []);
   const errors = rounds.flatMap((round) => round.status === "rejected" ? [round.reason] : []);
-  if (!done.length) throw errors.find((error) => error instanceof HttpError && error.status === 429) ?? errors[0];
+  if (!done.length) throw errors.find(limited) ?? errors[0];
+  rounds.forEach((round, i) => {
+    if (round.status === "fulfilled" || limited(round.reason)) return;
+    const error = round.reason, detail = error instanceof HttpError ? `${error.status} ${error.code}` : error instanceof Error ? error.name : typeof error;
+    console.warn(`A Edge shelf respondeu 200, mas a rodada ${i ? "da prévia dos sites" : "do GitHub"} falhou (${detail}).`);
+  });
   return { updated: done.reduce((sum, value) => sum + value, 0) };
 }
 

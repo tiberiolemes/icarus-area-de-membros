@@ -12,10 +12,10 @@ const item = (n: number, name = `dono/repo-${n}`) => ({ id: `0000000${n}-0000-40
 type Reply = Response | (() => Response | Promise<Response>);
 type Previews = { items: { id: string; url: string; path: string | null }[]; trash: string[] };
 
-function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [], trash: [] }, sites = {}, storage = {}, refusePreview, failSave, failGithubSave, dns = {}, resolver }: {
+function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [], trash: [] }, sites = {}, storage = {}, refusePreview, failSave, failGithubSave, failPreviewClaim, dns = {}, resolver }: {
   claim?: { id: string; repo: string }[]; github?: Record<string, Reply>; env?: Record<string, string>; refuse?: string;
   previews?: Previews; sites?: Record<string, Reply>; storage?: { upload?: () => Response; remove?: () => Response }; refusePreview?: string; failSave?: () => Response;
-  failGithubSave?: () => Response; dns?: Record<string, string[]>; resolver?: Dependencies["resolveDns"] | null;
+  failGithubSave?: () => Response; failPreviewClaim?: () => Response; dns?: Record<string, string[]>; resolver?: Dependencies["resolveDns"] | null;
 } = {}) {
   const requests: { url: URL; headers: Headers; init: RequestInit }[] = [];
   const lookups: string[] = [];
@@ -34,7 +34,7 @@ function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [
       return json(body.p_results.filter((r) => !r.retry).length);
     }
     if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_preview_claim")
-      return refusePreview ? json({ code: "P0001", message: refusePreview, details: null, hint: null }, 400) : json(previews);
+      return failPreviewClaim ? failPreviewClaim() : refusePreview ? json({ code: "P0001", message: refusePreview, details: null, hint: null }, 400) : json(previews);
     if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_preview_save") {
       const body = JSON.parse(String(init.body));
       previewSaves.push(body);
@@ -191,13 +191,24 @@ Deno.test("shelf: as duas rodadas são independentes; a falha de uma não escond
     ["falha no save do GitHub", { ...one, failGithubSave: dbFailure, ...previews }],
     ["limite da prévia", { ...one, refusePreview: limit }],
     ["falha no save da prévia", { ...one, ...previews, failSave: dbFailure }],
+    // Migration da prévia não aplicada: o PostgREST não acha a função.
+    ["prévia sem a migration", { ...one, failPreviewClaim: () => json({ code: "PGRST202", message: "Could not find the function public.app_shelf_preview_claim", details: null, hint: null }, 404) }],
   ];
   for (const [label, options] of cases) {
-    const { post, saves, previewSaves } = deps(options);
-    const res = await post();
-    assertEquals([res.status, await res.json()], [200, { updated: 1 }], label);
-    // A rodada que falhou no save chegou a tentar gravar; a outra gravou.
-    assertEquals([saves.length, previewSaves.length], [label === "limite do GitHub" ? 0 : 1, label === "limite da prévia" ? 0 : 1], label);
+    const warned = await warnings(async () => {
+      const { post, saves, previewSaves } = deps(options);
+      const res = await post();
+      assertEquals([res.status, await res.json()], [200, { updated: 1 }], label);
+      // A rodada que falhou no save chegou a tentar gravar; a outra gravou.
+      assertEquals([saves.length, previewSaves.length], [label === "limite do GitHub" ? 0 : 1, label.startsWith("limite da prévia") || label === "prévia sem a migration" ? 0 : 1], label);
+    });
+    // O limite é esperado e fica fora do log; a outra falha aparece, com a rodada e o status, sem chave nem link.
+    if (label.startsWith("limite")) assertEquals(warned, [], label);
+    else {
+      assertEquals(warned.length, 1, label);
+      assert(warned[0].includes(label.includes("GitHub") ? "GitHub" : "prévia") && warned[0].includes("503"), warned[0]);
+      for (const secret of ["local-test-secret", "local-public", "site-1", "PGRST202"]) assert(!warned[0].includes(secret), warned[0]);
+    }
   }
 });
 
@@ -526,6 +537,7 @@ Deno.test("prévia: a lixeira sai do bucket e depois do banco; falha no bucket d
 
 Deno.test("prévia: recusa definitiva do save tira a imagem enviada; falha ambígua a deixa para a varredura", async () => {
   const sites = { "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)) };
+  const warned = await warnings(async () => {
   const refused = deps({ previews: { items: [site(1)], trash: [] }, sites, failSave: () => json({ code: "P0001", message: "Resultado da prévia inválido.", details: null, hint: null }, 400) });
   // A rodada do GitHub, vazia, deu certo, então a resposta é 200 com o que ela gravou.
   assertEquals(await (await refused.post()).json(), { updated: 0 });
@@ -537,6 +549,9 @@ Deno.test("prévia: recusa definitiva do save tira a imagem enviada; falha ambí
     assertEquals(ambiguous.uploads().length, 1);
     assertEquals(ambiguous.removals(), []);
   }
+  });
+  // A rodada da prévia falhou nas três, com o GitHub dando certo: um aviso em cada.
+  assertEquals(warned.map((text) => text.includes("prévia") && /\b(422|503)\b/.test(text)), [true, true, true]);
 });
 
 Deno.test("prévia: falha ao tirar do bucket a imagem recusada pelo banco vai ao log, sem segredo", async () => {
@@ -548,9 +563,10 @@ Deno.test("prévia: falha ao tirar do bucket a imagem recusada pelo banco vai ao
     assertEquals(await (await refused.post()).json(), { updated: 0 });
     assertEquals(refused.removals().length, 1);
   });
-  assertEquals(warned.length, 1);
-  assert(warned[0].includes("icarus-brand") && warned[0].includes("bucket fora do ar"), warned[0]);
-  assert(!warned[0].includes("local-test-secret") && !warned[0].includes("local-public"), warned[0]);
+  // O aviso do bucket e o da rodada da prévia, que falhou com o GitHub dando certo.
+  assertEquals(warned.length, 2);
+  assert(warned.some((text) => text.includes("icarus-brand") && text.includes("bucket fora do ar")), warned.join("\n"));
+  for (const text of warned) assert(!text.includes("local-test-secret") && !text.includes("local-public"), text);
 });
 
 Deno.test("prévia: GitHub e prévias somam na mesma rodada", async () => {
@@ -581,9 +597,11 @@ Deno.test("prévia: nome público que resolve para a rede interna é recusado se
   const internal = ["127.0.0.1", "0.0.0.0", "10.1.2.3", "100.64.0.1", "100.127.255.254", "169.254.169.254", "172.16.0.1", "172.31.255.255", "192.0.0.8",
     "192.0.2.1", "192.168.1.1", "198.18.0.1", "198.19.255.1", "198.51.100.1", "203.0.113.1", "224.0.0.1", "239.255.255.250", "240.0.0.1", "255.255.255.255",
     "::", "::1", "::ffff:127.0.0.1", "::ffff:a9fe:a9fe", "::7f00:1", "64:ff9b::a00:1", "fc00::1", "fd12:3456::1", "fe80::1", "febf::1", "ff02::1",
-    "2001:db8::1", "fe80::1%en0", "não é IP", "1.300.0.1"];
+    "2001:db8::1", "fe80::1%en0", "não é IP", "1.300.0.1",
+    // 6to4 com o IPv4 de dentro interno (127.0.0.1, 10.0.0.1) e Teredo, que esconde o IPv4.
+    "2002:7f00:1::", "2002:a00:1::1", "2001:0::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2"];
   const external = ["93.184.215.14", "100.63.255.255", "100.128.0.1", "172.15.255.255", "172.32.0.1", "192.0.1.1", "198.20.0.1", "223.255.255.255",
-    "2606:4700:10::6814:179a", "::ffff:93.184.215.14", "64:ff9b::808:808"];
+    "2606:4700:10::6814:179a", "::ffff:93.184.215.14", "64:ff9b::808:808", "2002:5db8:d70e::1"];
   const names: [string, string[]][] = [
     // Os dois nomes da vida real: o curinga do nip.io e o do localtest.me resolvem para o loopback.
     ["127.0.0.1.nip.io", ["127.0.0.1"]], ["app.localtest.me", ["127.0.0.1"]],
@@ -614,21 +632,25 @@ Deno.test("prévia: redirecionamento e imagem com nome que resolve para a rede i
   assertEquals(outside().map((r) => r.url.href).sort(), ["https://cdn.example.com/t.png", "https://site-1.example.com/", "https://site-2.example.com/"]);
 });
 
-Deno.test("prévia: nome sem endereço ou DNS sem resposta adiam o item, sem pedido e sem aviso", async () => {
+Deno.test("prévia: nome sem endereço ou DNS sem resposta adiam o item, sem pedido; o erro inesperado do DNS avisa uma vez por rodada, sem o nome", async () => {
   const resolver = (name: string, type: "A" | "AAAA") => name === "site-1.example.com" ? Promise.reject(new Deno.errors.NotFound("no records found"))
     // Só o A respondeu: sem o AAAA conferido, o pedido não sai.
-    : name === "site-2.example.com" && type === "AAAA" ? Promise.reject(new Deno.errors.TimedOut("DNS sem resposta"))
+    : name === "site-2.example.com" && type === "AAAA" ? Promise.reject(new Deno.errors.TimedOut("DNS sem resposta para site-2.example.com"))
+    : name === "site-4.example.com" ? Promise.reject(new Deno.errors.ConnectionRefused("10.0.0.2:53 recusou"))
     : Promise.resolve(type === "A" ? ["93.184.215.14"] : []);
   const warned = await warnings(async () => {
-    const { post, previewSaves, outside } = deps({ resolver, previews: { items: [site(1), site(2), site(3)], trash: [] }, sites: {
+    const { post, previewSaves, outside } = deps({ resolver, previews: { items: [site(1), site(2), site(3), site(4)], trash: [] }, sites: {
       "https://site-3.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),
     } });
     assertEquals(await (await post()).json(), { updated: 1 });
-    assertEquals(previewSaves[0].p_results.slice(0, 2), [site(1), site(2)].map(({ id, url }) => ({ id, url, retry: true })));
+    assertEquals([0, 1, 3].map((i) => previewSaves[0].p_results[i]), [site(1), site(2), site(4)].map(({ id, url }) => ({ id, url, retry: true })));
     assertMatch(String(previewSaves[0].p_results[2].path), shelfPath);
     assertEquals(outside().map((r) => r.url.href), ["https://site-3.example.com/", "https://cdn.example.com/og.png"]);
   });
-  assertEquals(warned, []);
+  // O NotFound de site-1 é nome sem endereço e fica fora; dos dois erros inesperados, só o primeiro vai ao log.
+  assertEquals(warned.length, 1);
+  assertMatch(warned[0], /Deno\.resolveDns.*(TimedOut|ConnectionRefused)/);
+  for (const secret of ["site-", "10.0.0.2"]) assert(!warned[0].includes(secret), warned[0]);
 });
 
 Deno.test("prévia: sem resolvedor de DNS na Edge, nada sai para os sites, os itens tentam de novo e o log avisa uma vez", async () => {

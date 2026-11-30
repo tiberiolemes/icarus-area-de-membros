@@ -648,7 +648,7 @@ export const teamArticles: HelpArticle[] = [
       {
         title: "Limites de arquivo",
         list: [
-          "PDF, PNG, JPG e WebP de até 20 MB. O envio otimiza o arquivo e guarda só a versão otimizada, que precisa ficar com até 5 MB (PDF) ou 500 KB (imagem). A imagem é guardada em WebP.",
+          "PDF, PNG, JPG e WebP de até 20 MB. O envio otimiza o arquivo e guarda só a versão otimizada, que precisa ficar com até 5 MB (PDF) ou 500 KB (imagem). A imagem é guardada em WebP, ou em JPEG no Safari.",
           "ZIP, TXT e MP3 de até 500 MB.",
           "A otimização não tem perda visível: a imagem é reduzida só quando passa do necessário e o PDF é comprimido sem perda. A tela mostra quanto o arquivo diminuiu. Um PDF que continue acima de 5 MB depois de otimizado é recusado; nesse caso, exporte de novo com imagens menores.",
           "O envio precisa terminar em até 15 minutos. Em conexão lenta, um arquivo grande não chega a tempo e aparece o aviso de prazo expirado. Nesse caso, reduza o arquivo.",

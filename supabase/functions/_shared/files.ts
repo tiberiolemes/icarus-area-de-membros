@@ -55,3 +55,17 @@ export function imageSize(mime: string, bytes: Uint8Array): { width: number; hei
   if (chunk === "VP8X") return bytes.length < 31 ? null : { width: (view.getUint32(24, true) & 0xffffff) + 1, height: (view.getUint32(27, true) & 0xffffff) + 1 };
   return null;
 }
+/** Quantos quadros (Image Descriptor, 0x2C) o GIF tem até o trailer (0x3B), bloco a bloco: pula a tabela de cores global, cada
+ * extensão (rótulo e sub-blocos até o de tamanho 0) e, em cada quadro, a tabela local, o tamanho do código LZW e os sub-blocos de
+ * dados. Para no fim dos bytes ou num byte fora do formato. */
+export function gifFrames(bytes: Uint8Array) {
+  const table = (packed: number) => packed & 0x80 ? 3 << ((packed & 7) + 1) : 0;
+  const blocks = (i: number) => { while (i < bytes.length && bytes[i]) i += bytes[i] + 1; return i + 1; };
+  let frames = 0;
+  for (let i = 13 + table(bytes[10]); i < bytes.length && bytes[i] !== 0x3b;) {
+    if (bytes[i] === 0x21) i = blocks(i + 2);
+    else if (bytes[i] === 0x2c) { frames++; i = blocks(i + 11 + table(bytes[i + 9])); }
+    else break;
+  }
+  return frames;
+}

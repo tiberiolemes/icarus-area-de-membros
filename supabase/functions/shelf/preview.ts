@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { rpc, throttle, type Dependencies } from "../_shared/client.ts";
-import { imageSize, matchesSignature } from "../_shared/files.ts";
+import { gifFrames, imageSize, matchesSignature } from "../_shared/files.ts";
 import { HttpError } from "../_shared/http.ts";
 
 type Claim = { items: { id: string; url: string; path: string | null }[]; trash: string[] };
@@ -10,7 +10,7 @@ type Found = string | null | "retry";
 
 const bucket = "icarus-brand";
 const types = [["image/png", "png"], ["image/jpeg", "jpg"], ["image/webp", "webp"], ["image/gif", "gif"]] as const;
-const htmlLimit = 512 * 1024, imageLimit = 1024 * 1024, maxSide = 4096, maxRedirects = 3;
+const htmlLimit = 512 * 1024, imageLimit = 1024 * 1024, maxSide = 4096, maxRedirects = 3, maxImages = 3;
 // Ordem de preferência; property e name valem igual.
 const imageKeys = ["og:image", "og:image:secure_url", "twitter:image"];
 
@@ -25,11 +25,54 @@ export function allowedUrl(value: string, base?: string): URL | null {
   return url;
 }
 
-/** GET com redirecionamento manual: no máximo 3, cada destino conferido de novo, 5 segundos por pedido. null é endereço recusado. */
+// Faixas IPv4 fora da internet pública: não especificado, privadas, CGNAT, loopback, link-local, protocolos do IETF, documentação,
+// benchmark e, em 224.0.0.0/3, multicast, reservada e broadcast.
+const ipv4 = (text: string) => {
+  const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text)?.slice(1).map(Number);
+  return parts?.every((part) => part < 256) ? parts.reduce((n, part) => n * 256 + part, 0) : undefined;
+};
+const reserved = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24",
+  "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"].map((range) => [ipv4(range.split("/")[0])!, 2 ** (32 - Number(range.split("/")[1]))]);
+const reservedV4 = (n: number) => reserved.some(([base, size]) => Math.floor(n / size) === Math.floor(base / size));
+
+/** Endereço resolvido que a Edge não pede. No IPv4, as faixas acima (e texto fora do formato). No IPv6, tudo fora do unicast global
+ * (2000::/3), o que cobre ::, ::1, fc00::/7, fe80::/10 e ff00::/8, e a documentação 2001:db8::/32; o IPv4 mapeado (::ffff:0:0/96) e
+ * o do NAT64 (64:ff9b::/96) valem pelo IPv4 de dentro. O WHATWG URL normaliza o IPv6 e recusa o que não for um. */
+function internalAddress(ip: string) {
+  if (!ip.includes(":")) { const n = ipv4(ip); return n === undefined || reservedV4(n); }
+  let host: string;
+  try { host = new URL(`http://[${ip}]/`).hostname.slice(1, -1); } catch { return true; }
+  const mapped = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (mapped) return reservedV4(parseInt(mapped[1], 16) * 65536 + parseInt(mapped[2], 16));
+  return (parseInt(host.split(":")[0] || "0", 16) & 0xe000) !== 0x2000 || host.startsWith("2001:db8:");
+}
+
+/** O runtime sem Deno.resolveDns, ou sem permissão de rede para ele: a rodada adia as prévias e avisa uma vez no log. */
+class NoResolver extends Error {}
+const unavailable = (error: unknown) => error instanceof Error && ["NotCapable", "PermissionDenied", "NotSupported"].includes(error.name);
+
+/** Antes de cada pedido, os endereços A e AAAA do nome. false é nome que resolve para a rede interna (127.0.0.1.nip.io, DNS do
+ * atacante), mesmo entre endereços públicos. Nome sem endereço ou DNS sem resposta em um dos tipos vira falha do site (TypeError),
+ * e o item tenta de novo; NotFound é só o tipo sem registro, como o AAAA de quem tem só IPv4. O fetch resolve o nome outra vez,
+ * então um DNS que troca a resposta entre os dois (rebinding) ainda passa. */
+async function publicName(d: Dependencies, host: string, signal: AbortSignal) {
+  if (!d.resolveDns) throw new NoResolver();
+  const answers = await Promise.allSettled((["A", "AAAA"] as const).map((type) => d.resolveDns!(host, type, { signal })));
+  const errors = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason] : []);
+  if (errors.some(unavailable)) throw new NoResolver();
+  const addresses = answers.flatMap((answer) => answer.status === "fulfilled" ? answer.value : []);
+  if (!addresses.length || errors.some((error) => !(error instanceof Error && error.name === "NotFound"))) throw new TypeError(`DNS sem resposta para ${host}.`);
+  return !addresses.some(internalAddress);
+}
+
+/** GET com redirecionamento manual: no máximo 3, cada destino conferido de novo, pelo endereço e pelo DNS, 5 segundos por pedido com
+ * a consulta ao DNS. null é endereço recusado. */
 async function follow(d: Dependencies, start: URL, accept: string) {
   let url = start;
   for (let hop = 0; ; hop++) {
-    const response = await d.fetch(url, { redirect: "manual", headers: { Accept: accept, "User-Agent": "Icarus" }, signal: AbortSignal.timeout(5_000) });
+    const signal = AbortSignal.timeout(5_000);
+    if (!await publicName(d, url.hostname, signal)) return null;
+    const response = await d.fetch(url, { redirect: "manual", headers: { Accept: accept, "User-Agent": "Icarus" }, signal });
     if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url };
     await response.body?.cancel().catch(() => {});
     const next = hop < maxRedirects ? allowedUrl(response.headers.get("location") ?? "", url.href) : null;
@@ -85,21 +128,10 @@ export function imageCandidates(html: string) {
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
 
-/** A prévia de um site: a página (HTML, até 512 KB), a imagem dela (até 1 MB, PNG, JPEG, WebP ou GIF pela assinatura, até
- * 4096 px de cada lado) e o envio ao bucket. Imagem igual à guardada fica com o caminho de hoje, sem novo envio. */
-async function sitePreview(d: Dependencies, storage: Storage, link: string, current: string | null): Promise<Found> {
-  const start = allowedUrl(link);
-  const page = start && await follow(d, start, "text/html,application/xhtml+xml");
-  if (!page) return null;
-  const pageStatus = status(page.response);
-  if (pageStatus !== "ok" || !/^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(page.response.headers.get("content-type") ?? "")) {
-    await page.response.body?.cancel().catch(() => {});
-    return pageStatus === "retry" ? "retry" : null;
-  }
-  // A primeira candidata que passa na conferência do endereço; uma og:image em http não esconde a twitter:image em https.
-  const imageUrl = imageCandidates(new TextDecoder().decode(await readUpTo(page.response, htmlLimit, true) ?? undefined))
-    .map((source) => allowedUrl(source, page.url.href)).find(Boolean);
-  const image = imageUrl && await follow(d, imageUrl, "image/*");
+/** Uma imagem candidata: até 1 MB, PNG, JPEG, WebP ou GIF de um quadro pela assinatura, até 4096 px de cada lado. null é endereço
+ * recusado ou imagem que não serve, e a Edge passa à candidata seguinte; "retry" é falha passageira. */
+async function siteImage(d: Dependencies, url: URL) {
+  const image = await follow(d, url, "image/*");
   if (!image) return null;
   const imageStatus = status(image.response);
   if (imageStatus !== "ok" || Number(image.response.headers.get("content-length")) > imageLimit) {
@@ -112,6 +144,29 @@ async function sitePreview(d: Dependencies, storage: Storage, link: string, curr
   if (!bytes || !type) return null;
   const size = imageSize(type[0], bytes);
   if (!size || !size.width || !size.height || size.width > maxSide || size.height > maxSide) return null;
+  // GIF animado fica de fora: o cartão não tem como pausar a animação.
+  return type[0] === "image/gif" && gifFrames(bytes) > 1 ? null : { bytes, type };
+}
+
+/** A prévia de um site: a página (HTML, até 512 KB), a primeira imagem dela que serve, entre até 3 endereços diferentes, e o envio ao
+ * bucket. Imagem igual à guardada fica com o caminho de hoje, sem novo envio. */
+async function sitePreview(d: Dependencies, storage: Storage, link: string, current: string | null): Promise<Found> {
+  const start = allowedUrl(link);
+  const page = start && await follow(d, start, "text/html,application/xhtml+xml");
+  if (!page) return null;
+  const pageStatus = status(page.response);
+  if (pageStatus !== "ok" || !/^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(page.response.headers.get("content-type") ?? "")) {
+    await page.response.body?.cancel().catch(() => {});
+    return pageStatus === "retry" ? "retry" : null;
+  }
+  // As candidatas que passam na conferência do endereço, sem repetir; uma og:image em http não esconde a twitter:image em https,
+  // e a imagem recusada (DNS interno, tipo, tamanho, GIF animado) dá lugar à seguinte.
+  const sources = imageCandidates(new TextDecoder().decode(await readUpTo(page.response, htmlLimit, true) ?? undefined))
+    .map((source) => allowedUrl(source, page.url.href)?.href).filter((href) => href !== undefined);
+  let found: Awaited<ReturnType<typeof siteImage>> = null;
+  for (const href of [...new Set(sources)].slice(0, maxImages)) if ((found = await siteImage(d, new URL(href)))) break;
+  if (found === "retry" || !found) return found;
+  const { bytes, type } = found;
   const hash = hex(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 16);
   if (current?.startsWith(`shelf/${hash}-`)) return current;
   const path = `shelf/${hash}-${crypto.randomUUID().slice(0, 8)}.${type[1]}`;
@@ -134,10 +189,13 @@ export async function refreshPreviews(d: Dependencies, admin: SupabaseClient): P
   const removal = trash.length ? (await storage.remove(trash).catch((error) => ({ error }))).error : null;
   if (removal) console.warn(`A Edge shelf não apagou a lixeira de prévias do bucket icarus-brand: ${removal instanceof Error ? removal.message : String(removal)}`);
   const removed = trash.length && !removal ? trash : [];
+  let noResolver = false;
   const found = await Promise.all(items.map(({ url, path }) => sitePreview(d, storage, url, path).catch((error): Found => {
-    if (!siteFailure(error)) console.warn(`A Edge shelf falhou ao ler a prévia de ${url}: ${error instanceof Error ? error.message : String(error)}`);
+    if (error instanceof NoResolver) noResolver = true;
+    else if (!siteFailure(error)) console.warn(`A Edge shelf falhou ao ler a prévia de ${url}: ${error instanceof Error ? error.message : String(error)}`);
     return "retry";
   })));
+  if (noResolver) console.warn("A Edge shelf não conferiu o DNS dos sites (Deno.resolveDns indisponível ou sem permissão de rede) e deixou as prévias para daqui a 1 h, sem pedir nada aos sites.");
   const results = items.map(({ id, url }, i) => found[i] === "retry" ? { id, url, retry: true } : { id, url, path: found[i] });
   const sent = found.filter((path, i): path is string => typeof path === "string" && path !== "retry" && path !== items[i].path);
   try { return await rpc(admin, "app_shelf_preview_save", { p_results: results, p_removed: removed }); }

@@ -1,7 +1,12 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { env, required, HttpError, type Env } from "./http.ts";
-export type Dependencies = { env: Env; fetch: typeof fetch; client: typeof createClient; waitUntil?: (task: Promise<unknown>) => void };
-export const defaults: Dependencies = { env, fetch, client: createClient };
+// resolveDns: o Deno.resolveDns, que a Edge shelf usa para conferir o endereço dos sites antes de cada pedido.
+export type Dependencies = { env: Env; fetch: typeof fetch; client: typeof createClient; waitUntil?: (task: Promise<unknown>) => void;
+  resolveDns?: (name: string, type: "A" | "AAAA", options?: { signal?: AbortSignal }) => Promise<string[]> };
+// Ausente no runtime, o resolveDns fica undefined, e a shelf adia as prévias em vez de pedir sem conferir.
+export const defaults: Dependencies = { env, fetch, client: createClient, resolveDns: Deno.resolveDns };
+/** A frase com que app_private.throttle recusa (P0001); o teste de integração a confere com a migration mais recente que o define. */
+export const throttleMessage = "Muitas solicitações. Aguarde um minuto.";
 export function clients(d: Dependencies, token?: string, session?: { id: string; aal: string }) {
   const [url, anon, service] = required(d.env, "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY");
   // O verifier confere senha com a chave de serviço: com o CAPTCHA do Auth ligado, a chave pública é recusada sem token do navegador.
@@ -13,7 +18,7 @@ export async function rpc(client: SupabaseClient, name: string, args: Record<str
   if (error) {
     const code = error.code;
     // app_private.throttle recusa com P0001 e esta frase fixa; as outras recusas P0001 seguem no 422 genérico.
-    if (code === "PT429" || (code === "P0001" && error.message === "Muitas solicitações. Aguarde um minuto.")) throw new HttpError(429, "RATE_LIMITED", "Muitas tentativas. Aguarde um minuto e tente novamente.");
+    if (code === "PT429" || (code === "P0001" && error.message === throttleMessage)) throw new HttpError(429, "RATE_LIMITED", "Muitas tentativas. Aguarde um minuto e tente novamente.");
     if (code === "PT503" && name === "app_checkout_begin") throw new HttpError(503, "CONFIGURATION_REQUIRED", "Cobranças em Produção estão desativadas.");
     throw new HttpError(code === "42501" ? 403 : code === "23505" ? 409 : code === "P0001" || code === "22023" ? 422 : 503, code === "42501" ? "FORBIDDEN" : code === "23505" ? "CONFLICT" : "REQUEST_REJECTED", "Operação não autorizada ou indisponível. Confira os dados e tente novamente.");
   }

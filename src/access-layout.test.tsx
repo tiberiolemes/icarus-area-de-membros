@@ -6,7 +6,8 @@ vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
 });
-import { cache } from "./api";
+import type { Session } from "@supabase/supabase-js";
+import { cache, client } from "./api";
 import { AuthProvider } from "./auth";
 import { AccessLayout } from "./access-layout";
 import { accessScreenProblem, classicScreen, readAccessScreen, type AccessScreen } from "./access-screen";
@@ -203,6 +204,19 @@ it.each(["/cadastro", "/recuperar", "/redefinir-senha", "/confirmar-email", "/au
     expect(heading.closest(".access-screen[data-layout='split'] main")).not.toBeNull();
   },
 );
+
+it.each([["/primeira-senha", "Nova senha"], ["/redefinir-senha", "Senha"]])("%s usa a dica da senha do cadastro, fiel à regra do servidor", async (url, label) => {
+  // A nova senha só abre com a sessão do link de recuperação.
+  const session = { access_token: "a", refresh_token: "r", token_type: "bearer", expires_in: 3600,
+    user: { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-11-30" } } as Session;
+  if (url === "/redefinir-senha") vi.spyOn(client().auth, "onAuthStateChange").mockImplementation((callback) => {
+    queueMicrotask(() => void callback("PASSWORD_RECOVERY", session));
+    return { data: { subscription: { id: "auth-test", callback: vi.fn(), unsubscribe: vi.fn() } } };
+  });
+  mount(url);
+  expect(await screen.findByLabelText(label)).toHaveAccessibleDescription("12 ou mais caracteres, com maiúscula, minúscula, número e símbolo.");
+  expect(screen.queryByText(/letras e números|A política do servidor também será verificada/)).not.toBeInTheDocument();
+});
 
 it("os documentos legais continuam na moldura pública", async () => {
   mount("/termos");

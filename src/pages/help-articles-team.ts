@@ -867,7 +867,7 @@ export const teamArticles: HelpArticle[] = [
     ],
     trouble: [
       ["As estrelas não atualizam", "A consulta ao GitHub roda no servidor no máximo uma vez por dia por item. Se o GitHub recusar, a página mantém o último número e tenta de novo depois. Quem cuida do servidor pode configurar um token do GitHub para aumentar o limite."],
-      ["Um item de outro site ficou sem imagem", "A imagem aparece depois que alguém abre a página. Ela só vem quando o site tem imagem de compartilhamento em PNG, JPG, WebP ou GIF de até 1 MB e até 4096 pixels de cada lado, e quando o endereço é público, com `https://`. Se o site não responder, a plataforma tenta de novo em uma hora; sem imagem, confere de novo no dia seguinte."],
+      ["Um item de outro site ficou sem imagem", "A imagem aparece depois que alguém abre a página. Ela só vem quando o site tem imagem de compartilhamento em PNG, JPG, WebP ou GIF sem animação de até 1 MB e até 4096 pixels de cada lado, e quando o endereço é público, com `https://`. Se o site não responder, a plataforma tenta de novo em uma hora; sem imagem, confere de novo no dia seguinte."],
       ["Não consigo excluir uma categoria", "Mude os itens dela para outra categoria ou para Sem categoria e exclua de novo."],
     ],
     related: ["modulos", "portal-publico"],

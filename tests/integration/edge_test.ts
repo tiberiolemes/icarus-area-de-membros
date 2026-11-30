@@ -9,7 +9,7 @@ import { createHandler as orderStatus } from "../../supabase/functions/order-sta
 import { createHandler as passwordSetup } from "../../supabase/functions/password-setup/index.ts";
 import { deliverPaidInvite, finishPaidOrder, normalizeEvent } from "../../supabase/functions/_shared/payment.ts";
 import { publicStorageUrl } from "../../supabase/functions/_shared/storage.ts";
-import { clients, type Dependencies } from "../../supabase/functions/_shared/client.ts";
+import { clients, throttleMessage, type Dependencies } from "../../supabase/functions/_shared/client.ts";
 import { constantEqual, sha256 } from "../../supabase/functions/_shared/http.ts";
 import { imageSize } from "../../supabase/functions/_shared/files.ts";
 
@@ -1370,4 +1370,15 @@ Deno.test("arquivo acima de 100 KB ou que não é imagem é descartado", async (
     assert(!requests.some((r) => r.url.includes("app_upload_access") || r.url.includes("/storage/")), "nada guardado");
     equal(requests.find((r) => r.url.endsWith("app_gravatar_done"))?.body, { p_actor_id: id, p_upload_id: null });
   }
+});
+Deno.test("a frase que vira 429 é a que app_private.throttle levanta na migration mais recente que o define", () => {
+  // O banco publicado não muda; quem trocar a frase num lado só quebra esta conferência, e não a conversão para 429 em silêncio.
+  let body = "";
+  for (const name of [...Deno.readDirSync("supabase/migrations")].map((f) => f.name).filter((n) => n.endsWith(".sql")).sort()) {
+    const found = Deno.readTextFileSync(`supabase/migrations/${name}`).match(/create\s+(?:or\s+replace\s+)?function\s+app_private\.throttle\s*\([^$]*\$(\w*)\$([\s\S]*?)\$\1\$/i);
+    if (found) body = found[2];
+  }
+  assert(body, "definição de app_private.throttle");
+  const raised = [...body.matchAll(/(?:app_private\.fail\(\s*|raise\s+exception\s+)'((?:[^']|'')*)'/gi)].map((m) => m[1].replaceAll("''", "'"));
+  equal(raised, [throttleMessage]);
 });

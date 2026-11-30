@@ -118,6 +118,8 @@ export function AccessFrame({ children }: { children: ReactNode }) {
     </AccessLayout>
   );
 }
+// Os 12 caracteres dos campos, com os tipos que o Auth exige (password_requirements); igual no cadastro, no convite e na nova senha.
+const passwordHint = "12 ou mais caracteres, com maiúscula, minúscula, número e símbolo.";
 export function PasswordSetup() {
   return (
     <AccessFrame>
@@ -141,7 +143,7 @@ export function PasswordSetup() {
       >
         <Password
           label="Nova senha"
-          hint="Use pelo menos 12 caracteres, com letras e números."
+          hint={passwordHint}
           name="password"
           autoComplete="new-password"
           required
@@ -639,7 +641,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
               <input type="email" autoComplete="username" value={username} readOnly hidden />
               <Password
                 label="Senha"
-                hint="12 ou mais caracteres, com maiúscula, minúscula, número e símbolo."
+                hint={passwordHint}
                 name="password"
                 autoComplete="new-password"
                 required
@@ -662,7 +664,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
           <>
             <Password
               label="Senha"
-              hint="Use pelo menos 12 caracteres, com letras e números. A política do servidor também será verificada."
+              hint={passwordHint}
               name="password"
               autoComplete="new-password"
               required

@@ -12,11 +12,13 @@ const item = (n: number, name = `dono/repo-${n}`) => ({ id: `0000000${n}-0000-40
 type Reply = Response | (() => Response | Promise<Response>);
 type Previews = { items: { id: string; url: string; path: string | null }[]; trash: string[] };
 
-function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [], trash: [] }, sites = {}, storage = {}, refusePreview, failSave }: {
+function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [], trash: [] }, sites = {}, storage = {}, refusePreview, failSave, failGithubSave, dns = {}, resolver }: {
   claim?: { id: string; repo: string }[]; github?: Record<string, Reply>; env?: Record<string, string>; refuse?: string;
   previews?: Previews; sites?: Record<string, Reply>; storage?: { upload?: () => Response; remove?: () => Response }; refusePreview?: string; failSave?: () => Response;
+  failGithubSave?: () => Response; dns?: Record<string, string[]>; resolver?: Dependencies["resolveDns"] | null;
 } = {}) {
   const requests: { url: URL; headers: Headers; init: RequestInit }[] = [];
+  const lookups: string[] = [];
   const saves: unknown[] = [];
   const previewSaves: { p_results: Record<string, unknown>[]; p_removed: string[] }[] = [];
   const values: Record<string, string> = { SUPABASE_URL: "http://127.0.0.1:58521", SUPABASE_ANON_KEY: "local-public", SUPABASE_SERVICE_ROLE_KEY: "local-test-secret", APP_ORIGIN: "http://127.0.0.1:8088", ICARUS_MODE: "local", ...env };
@@ -28,6 +30,7 @@ function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [
     if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_github_save") {
       const body = JSON.parse(String(init.body)) as { p_results: Record<string, unknown>[] };
       saves.push(body);
+      if (failGithubSave) return failGithubSave();
       return json(body.p_results.filter((r) => !r.retry).length);
     }
     if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_preview_claim")
@@ -45,12 +48,18 @@ function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [
     if (reply) { const response = await (typeof reply === "function" ? reply() : reply); return response.url ? response : at(response, url.href); }
     throw Error(`Pedido inesperado: ${init.method ?? "GET"} ${url.href}`);
   }) as typeof globalThis.fetch;
-  const d: Dependencies = { env: (name) => values[name], fetch, client: createClient };
+  // DNS falso: o nome de `dns` responde os endereços dele, e outro nome, um IPv4 público. Tipo sem endereço recusa com NotFound, como o Deno.
+  const resolveDns = (name: string, type: "A" | "AAAA") => {
+    lookups.push(`${type} ${name}`);
+    const found = (dns[name] ?? ["93.184.215.14"]).filter((ip) => ip.includes(":") === (type === "AAAA"));
+    return found.length ? Promise.resolve(found) : Promise.reject(new Deno.errors.NotFound(`no records found for ${name}`));
+  };
+  const d: Dependencies = { env: (name) => values[name], fetch, client: createClient, resolveDns: resolver === null ? undefined : resolver ?? resolveDns };
   const post = (body?: string) => createHandler(d)(new Request("http://127.0.0.1:58521/functions/v1/shelf", { method: "POST", body }));
   const outside = () => requests.filter((r) => !["http://127.0.0.1:58521", "https://api.github.com"].includes(r.url.origin));
   const uploads = () => requests.filter((r) => r.url.pathname.startsWith("/storage/v1/object/icarus-brand/shelf/"));
   const removals = () => requests.filter((r) => r.url.pathname === "/storage/v1/object/icarus-brand" && r.init.method === "DELETE").map((r) => JSON.parse(String(r.init.body)).prefixes);
-  return { post, requests, saves, previewSaves, outside, uploads, removals, github: () => requests.filter((r) => r.url.origin === "https://api.github.com") };
+  return { post, requests, saves, previewSaves, outside, uploads, removals, lookups, github: () => requests.filter((r) => r.url.origin === "https://api.github.com") };
 }
 
 Deno.test("shelf: sem item vencido, não chama o GitHub", async () => {
@@ -164,12 +173,41 @@ Deno.test("shelf: repositório fora do formato não vai ao GitHub", async () => 
   assertEquals(github(), []);
 });
 
-Deno.test("shelf: limite do banco vira 429", async () => {
-  const { post, requests } = deps({ refuse: "Muitas solicitações. Aguarde um minuto." });
+Deno.test("shelf: limite do banco nas duas rodadas vira 429", async () => {
+  const { post, requests } = deps({ refuse: "Muitas solicitações. Aguarde um minuto.", refusePreview: "Muitas solicitações. Aguarde um minuto." });
   const res = await post();
   assertEquals(res.status, 429);
   assertEquals((await res.json()).error.code, "RATE_LIMITED");
-  assertEquals(requests.map((r) => r.url.pathname), ["/rest/v1/rpc/app_shelf_github_claim"]);
+  assertEquals(requests.map((r) => r.url.pathname).sort(), ["/rest/v1/rpc/app_shelf_github_claim", "/rest/v1/rpc/app_shelf_preview_claim"]);
+});
+
+const limit = "Muitas solicitações. Aguarde um minuto.", dbFailure = () => json({ code: "XX000", message: "falha", details: null, hint: null }, 500);
+
+Deno.test("shelf: as duas rodadas são independentes; a falha de uma não esconde o que a outra gravou", async () => {
+  const one = { claim: [item(1)], github: { "dono/repo-1": () => json(repo(5)) } };
+  const previews = { previews: { items: [site(1)], trash: [] }, sites: { "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)) } };
+  const cases: [string, Parameters<typeof deps>[0]][] = [
+    ["limite do GitHub", { refuse: limit, ...previews }],
+    ["falha no save do GitHub", { ...one, failGithubSave: dbFailure, ...previews }],
+    ["limite da prévia", { ...one, refusePreview: limit }],
+    ["falha no save da prévia", { ...one, ...previews, failSave: dbFailure }],
+  ];
+  for (const [label, options] of cases) {
+    const { post, saves, previewSaves } = deps(options);
+    const res = await post();
+    assertEquals([res.status, await res.json()], [200, { updated: 1 }], label);
+    // A rodada que falhou no save chegou a tentar gravar; a outra gravou.
+    assertEquals([saves.length, previewSaves.length], [label === "limite do GitHub" ? 0 : 1, label === "limite da prévia" ? 0 : 1], label);
+  }
+});
+
+Deno.test("shelf: as duas rodadas falhando, o limite do banco responde 429; sem limite, vale o erro do GitHub", async () => {
+  const one = { claim: [item(1)], github: { "dono/repo-1": () => json(repo(5)) } };
+  const limited = await deps({ ...one, failGithubSave: dbFailure, refusePreview: limit }).post();
+  assertEquals([limited.status, (await limited.json()).error.code], [429, "RATE_LIMITED"]);
+  const failed = await deps({ ...one, failGithubSave: () => json({ code: "P0001", message: "Resultado do GitHub inválido.", details: null, hint: null }, 400),
+    previews: { items: [site(1)], trash: [] }, sites: { "https://site-1.example.com/": html("") }, failSave: dbFailure }).post();
+  assertEquals([failed.status, (await failed.json()).error.code], [422, "REQUEST_REJECTED"]);
 });
 
 // Prévia do site: imagens mínimas com o cabeçalho de cada formato, que é o que a Edge lê.
@@ -179,14 +217,21 @@ function png(width: number, height: number) {
   view.setUint32(16, width); view.setUint32(20, height);
   return bytes;
 }
-// GIF com tabela de cores global, a extensão de controle e o primeiro quadro, que pode passar da tela lógica.
-function gif(width: number, height: number, frame = { left: 0, top: 0, width, height }) {
-  const bytes = new Uint8Array(48), view = new DataView(bytes.buffer);
+// GIF com tabela de cores global e, em cada quadro, a extensão de controle, a tabela local e um sub-bloco de dados, que podem pegar
+// os bytes 0x2C e 0x21 que só a leitura bloco a bloco separa do começo de um quadro. O quadro pode passar da tela lógica.
+function gif(width: number, height: number, frame = { left: 0, top: 0, width, height }, frames = 1) {
+  const bytes = new Uint8Array(20 + 29 * frames), view = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("GIF89a"));
   view.setUint16(6, width, true); view.setUint16(8, height, true);
   bytes[10] = 0x80;
-  bytes.set([0x21, 0xf9, 4, 0, 0, 0, 0, 0, 0x2c], 19);
-  view.setUint16(28, frame.left, true); view.setUint16(30, frame.top, true); view.setUint16(32, frame.width, true); view.setUint16(34, frame.height, true);
+  bytes.set([0x2c, 0x21, 0x2c, 0x21, 0x2c, 0x21], 13);
+  let i = 19;
+  for (let n = 0; n < frames; n++, i += 29) {
+    bytes.set([0x21, 0xf9, 4, 0, 0, 0, 0, 0, 0x2c], i);
+    view.setUint16(i + 9, frame.left, true); view.setUint16(i + 11, frame.top, true); view.setUint16(i + 13, frame.width, true); view.setUint16(i + 15, frame.height, true);
+    bytes.set([0x80, 0x2c, 0x21, 0x2c, 0x21, 0x2c, 0x21, 2, 2, 0x2c, 0x21, 0], i + 17);
+  }
+  bytes[i] = 0x3b;
   return bytes;
 }
 function jpeg(width: number, height: number) {
@@ -351,6 +396,7 @@ Deno.test("prévia: PNG, JPEG, WebP e GIF pela assinatura, até 1 MB e 4096 px d
     ["primeiro quadro do GIF mais largo que a tela", image(gif(100, 100, { left: 0, top: 0, width: 5000, height: 10 }))],
     ["primeiro quadro do GIF deslocado para fora", image(gif(1200, 630, { left: 0, top: 4000, width: 1200, height: 200 }))],
     ["GIF sem quadro", image(Object.assign(gif(600, 300), { 27: 0x3b }))],
+    ["GIF animado, com dois quadros", image(gif(600, 300, undefined, 2), "image/gif")],
     ["sem dimensões", image(png(0, 630))],
     ["content-length acima de 1 MB", image(png(1200, 630), "image/png", { "content-length": "1048577" })],
     ["arquivo acima de 1 MB", image(big)],
@@ -481,12 +527,13 @@ Deno.test("prévia: a lixeira sai do bucket e depois do banco; falha no bucket d
 Deno.test("prévia: recusa definitiva do save tira a imagem enviada; falha ambígua a deixa para a varredura", async () => {
   const sites = { "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)) };
   const refused = deps({ previews: { items: [site(1)], trash: [] }, sites, failSave: () => json({ code: "P0001", message: "Resultado da prévia inválido.", details: null, hint: null }, 400) });
-  assertEquals((await refused.post()).status, 422);
+  // A rodada do GitHub, vazia, deu certo, então a resposta é 200 com o que ela gravou.
+  assertEquals(await (await refused.post()).json(), { updated: 0 });
   assertEquals(refused.removals(), [[refused.uploads()[0].url.pathname.replace("/storage/v1/object/icarus-brand/", "")]]);
   // O banco pode ter gravado antes de a resposta se perder: apagar agora quebraria a imagem.
   for (const failSave of [() => json({ code: "XX000", message: "falha", details: null, hint: null }, 500), () => { throw new TypeError("error sending request: Connection reset"); }]) {
     const ambiguous = deps({ previews: { items: [site(1)], trash: [] }, sites, failSave });
-    assertEquals((await ambiguous.post()).status, 503);
+    assertEquals(await (await ambiguous.post()).json(), { updated: 0 });
     assertEquals(ambiguous.uploads().length, 1);
     assertEquals(ambiguous.removals(), []);
   }
@@ -498,7 +545,7 @@ Deno.test("prévia: falha ao tirar do bucket a imagem recusada pelo banco vai ao
     const refused = deps({ previews: { items: [site(1)], trash: [] }, sites,
       failSave: () => json({ code: "P0001", message: "Resultado da prévia inválido.", details: null, hint: null }, 400),
       storage: { remove: () => json({ statusCode: "500", error: "Internal", message: "bucket fora do ar" }, 500) } });
-    assertEquals((await refused.post()).status, 422);
+    assertEquals(await (await refused.post()).json(), { updated: 0 });
     assertEquals(refused.removals().length, 1);
   });
   assertEquals(warned.length, 1);
@@ -506,13 +553,101 @@ Deno.test("prévia: falha ao tirar do bucket a imagem recusada pelo banco vai ao
   assert(!warned[0].includes("local-test-secret") && !warned[0].includes("local-public"), warned[0]);
 });
 
-Deno.test("prévia: GitHub e prévias somam na mesma rodada; limite da prévia vira 429", async () => {
+Deno.test("prévia: GitHub e prévias somam na mesma rodada", async () => {
   const both = deps({ claim: [item(1)], github: { "dono/repo-1": json(repo(5)) }, previews: { items: [site(1)], trash: [] }, sites: {
     "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),
   } });
   assertEquals(await (await both.post()).json(), { updated: 2 });
-  const limited = deps({ refusePreview: "Muitas solicitações. Aguarde um minuto." });
-  const res = await limited.post();
-  assertEquals(res.status, 429);
-  assertEquals((await res.json()).error.code, "RATE_LIMITED");
+});
+
+Deno.test("prévia: GIF animado e imagem recusada dão lugar à candidata seguinte, cada endereço uma vez, até 3 por site", async () => {
+  const { post, previewSaves, outside, uploads } = deps({ previews: { items: [site(1), site(2)], trash: [] }, sites: {
+    // A mesma imagem em og:image e og:image:secure_url é pedida uma vez só.
+    "https://site-1.example.com/": html(og("https://cdn.example.com/anim.gif") + '<meta property="og:image:secure_url" content="https://cdn.example.com/anim.gif">'
+      + '<meta name="twitter:image" content="https://cdn.example.com/t.png">'),
+    "https://cdn.example.com/anim.gif": image(gif(600, 300, undefined, 2), "image/gif"), "https://cdn.example.com/t.png": image(png(1200, 630)),
+    "https://site-2.example.com/": html([1, 2, 3, 4].map((n) => og(`https://cdn.example.com/${n}.png`)).join("")),
+    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`https://cdn.example.com/${n}.png`, () => new Response("não", { status: 404 })])),
+  } });
+  assertEquals(await (await post()).json(), { updated: 1 });
+  assertMatch(String(previewSaves[0].p_results[0].path), /\.png$/);
+  assertEquals(previewSaves[0].p_results[1], { ...site(2), path: null });
+  assertEquals(uploads().length, 1);
+  assertEquals(outside().map((r) => r.url.href).sort(), ["https://cdn.example.com/1.png", "https://cdn.example.com/2.png", "https://cdn.example.com/3.png",
+    "https://cdn.example.com/anim.gif", "https://cdn.example.com/t.png", "https://site-1.example.com/", "https://site-2.example.com/"]);
+});
+
+Deno.test("prévia: nome público que resolve para a rede interna é recusado sem pedido", async () => {
+  const internal = ["127.0.0.1", "0.0.0.0", "10.1.2.3", "100.64.0.1", "100.127.255.254", "169.254.169.254", "172.16.0.1", "172.31.255.255", "192.0.0.8",
+    "192.0.2.1", "192.168.1.1", "198.18.0.1", "198.19.255.1", "198.51.100.1", "203.0.113.1", "224.0.0.1", "239.255.255.250", "240.0.0.1", "255.255.255.255",
+    "::", "::1", "::ffff:127.0.0.1", "::ffff:a9fe:a9fe", "::7f00:1", "64:ff9b::a00:1", "fc00::1", "fd12:3456::1", "fe80::1", "febf::1", "ff02::1",
+    "2001:db8::1", "fe80::1%en0", "não é IP", "1.300.0.1"];
+  const external = ["93.184.215.14", "100.63.255.255", "100.128.0.1", "172.15.255.255", "172.32.0.1", "192.0.1.1", "198.20.0.1", "223.255.255.255",
+    "2606:4700:10::6814:179a", "::ffff:93.184.215.14", "64:ff9b::808:808"];
+  const names: [string, string[]][] = [
+    // Os dois nomes da vida real: o curinga do nip.io e o do localtest.me resolvem para o loopback.
+    ["127.0.0.1.nip.io", ["127.0.0.1"]], ["app.localtest.me", ["127.0.0.1"]],
+    ...internal.map((ip, n): [string, string[]] => [`interno-${n}.example.com`, [ip]]),
+    // Um endereço interno entre públicos também recusa: o fetch pode usar qualquer um deles.
+    ["misto.example.com", ["93.184.215.14", "2606:4700:10::6814:179a", "::1"]],
+    ...external.map((ip, n): [string, string[]] => [`publico-${n}.example.com`, [ip]]),
+  ];
+  const opened = names.filter(([name]) => name.startsWith("publico-")).map(([name]) => `https://${name}/`);
+  const { post, previewSaves, outside, lookups } = deps({ dns: Object.fromEntries(names),
+    previews: { items: names.map(([name], n) => site(n, `https://${name}/`)), trash: [] }, sites: Object.fromEntries(opened.map((url) => [url, html("")])) });
+  assertEquals(await (await post()).json(), { updated: 0 });
+  assertEquals(previewSaves[0].p_results, names.map(([name], n) => ({ ...site(n, `https://${name}/`), path: null })));
+  assertEquals(outside().map((r) => r.url.href).sort(), opened.sort());
+  assert(lookups.includes("A 127.0.0.1.nip.io") && lookups.includes("AAAA 127.0.0.1.nip.io"), "A e AAAA");
+});
+
+Deno.test("prévia: redirecionamento e imagem com nome que resolve para a rede interna são recusados sem pedido", async () => {
+  const { post, previewSaves, outside } = deps({ dns: { "interno.example.com": ["10.0.0.1"], "img-interna.example.com": ["93.184.215.14", "fd00::1"] },
+    previews: { items: [site(1), site(2)], trash: [] }, sites: {
+      "https://site-1.example.com/": moved("https://interno.example.com/"),
+      "https://site-2.example.com/": html(og("https://img-interna.example.com/og.png") + '<meta name="twitter:image" content="https://cdn.example.com/t.png">'),
+      "https://cdn.example.com/t.png": image(png(1200, 630)),
+    } });
+  assertEquals(await (await post()).json(), { updated: 1 });
+  assertEquals(previewSaves[0].p_results[0], { ...site(1), path: null });
+  assertMatch(String(previewSaves[0].p_results[1].path), shelfPath);
+  assertEquals(outside().map((r) => r.url.href).sort(), ["https://cdn.example.com/t.png", "https://site-1.example.com/", "https://site-2.example.com/"]);
+});
+
+Deno.test("prévia: nome sem endereço ou DNS sem resposta adiam o item, sem pedido e sem aviso", async () => {
+  const resolver = (name: string, type: "A" | "AAAA") => name === "site-1.example.com" ? Promise.reject(new Deno.errors.NotFound("no records found"))
+    // Só o A respondeu: sem o AAAA conferido, o pedido não sai.
+    : name === "site-2.example.com" && type === "AAAA" ? Promise.reject(new Deno.errors.TimedOut("DNS sem resposta"))
+    : Promise.resolve(type === "A" ? ["93.184.215.14"] : []);
+  const warned = await warnings(async () => {
+    const { post, previewSaves, outside } = deps({ resolver, previews: { items: [site(1), site(2), site(3)], trash: [] }, sites: {
+      "https://site-3.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),
+    } });
+    assertEquals(await (await post()).json(), { updated: 1 });
+    assertEquals(previewSaves[0].p_results.slice(0, 2), [site(1), site(2)].map(({ id, url }) => ({ id, url, retry: true })));
+    assertMatch(String(previewSaves[0].p_results[2].path), shelfPath);
+    assertEquals(outside().map((r) => r.url.href), ["https://site-3.example.com/", "https://cdn.example.com/og.png"]);
+  });
+  assertEquals(warned, []);
+});
+
+Deno.test("prévia: sem resolvedor de DNS na Edge, nada sai para os sites, os itens tentam de novo e o log avisa uma vez", async () => {
+  const kept = "shelf/0123456789abcdef-01234567.png";
+  const unavailable: [string, Dependencies["resolveDns"] | null][] = [
+    ["ausente", null],
+    ["sem permissão", () => Promise.reject(new Deno.errors.NotCapable('Requires net access to "10.0.0.2:53", run again with the --allow-net flag'))],
+    ["negado", () => Promise.reject(new Deno.errors.PermissionDenied('Requires net access to "10.0.0.2:53"'))],
+    ["sem suporte", () => Promise.reject(new Deno.errors.NotSupported("resolveDns"))],
+  ];
+  for (const [label, resolver] of unavailable) {
+    const warned = await warnings(async () => {
+      const { post, previewSaves, outside } = deps({ resolver, previews: { items: [site(1, "https://site-1.example.com/", kept), site(2)], trash: [] } });
+      assertEquals(await (await post()).json(), { updated: 0 }, label);
+      assertEquals(previewSaves[0].p_results, [site(1), site(2)].map(({ id, url }) => ({ id, url, retry: true })), label);
+      assertEquals(outside(), [], label);
+    });
+    assertEquals(warned.length, 1, label);
+    assert(warned[0].includes("DNS"), warned[0]);
+    for (const secret of ["10.0.0.2", "site-1", "site-2", "local-test-secret"]) assert(!warned[0].includes(secret), warned[0]);
+  }
 });

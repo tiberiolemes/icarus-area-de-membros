@@ -17,7 +17,12 @@ alter table app_private.installation_brand
   add constraint installation_brand_access_logo_check check ((access_logo_path is null) = (access_logo_ratio is null));
 
 -- A instalação existente mantém o visual de hoje (Clássico) até o admin salvar; a nova nasce na Tela dividida.
-update app_private.installation_brand set access_layout = 'classic' where singleton and exists (select 1 from public.profiles);
+-- A escolha fica numa função para supabase/tests/access_screen.sql provar os dois casos; só o dono a executa.
+create function app_private.access_screen_initial_layout() returns text language sql stable set search_path = '' as $$
+  select case when exists (select 1 from public.profiles) then 'classic' else 'split' end
+$$;
+revoke execute on function app_private.access_screen_initial_layout() from public, anon, authenticated, service_role;
+update app_private.installation_brand set access_layout = app_private.access_screen_initial_layout() where singleton;
 
 -- O fundo otimizado chega em JPEG no Safari. Preserve o contrato do bucket e interrompa a atualização se ele tiver sido reconfigurado.
 update storage.buckets set allowed_mime_types = array['image/png', 'image/webp', 'image/svg+xml', 'image/jpeg']

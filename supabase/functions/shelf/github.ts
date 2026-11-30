@@ -22,10 +22,14 @@ export async function fetchRepo(d: Dependencies, repo: string): Promise<GithubRe
   // O GitHub redireciona repositório renomeado dentro da própria API; resposta final de outro endereço não vale.
   const status = response.url.startsWith("https://api.github.com/") ? response.status : 0;
   if (status !== 200) {
-    await response.body?.cancel().catch(() => {});
+    const message = status === 403 ? await response.text().catch(() => "") : "";
+    if (status !== 403) await response.body?.cancel().catch(() => {});
     // Token inválido ou revogado pararia toda rodada sem rastro; o aviso vai ao log da função, sem o valor do token.
     if (status === 401 && token) console.warn("O GitHub recusou o GITHUB_TOKEN da Edge shelf (401). Troque ou remova o secret.");
-    return status === 404 || status === 451 ? "gone" : status === 401 || status === 403 || status === 429 ? "limited" : "retry";
+    // O 403 é limite com x-ratelimit-remaining 0, retry-after ou a mensagem do limite secundário; sem eles, é repositório
+    // bloqueado, definitivo como o 451, e não pode voltar sempre primeiro no claim e travar a rodada.
+    const limit403 = status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after") || /rate limit/i.test(message));
+    return status === 401 || status === 429 || limit403 ? "limited" : status === 403 || status === 404 || status === 451 ? "gone" : "retry";
   }
   const data = await response.json().catch(() => null);
   const stars = data?.stargazers_count, pushed = data?.pushed_at;

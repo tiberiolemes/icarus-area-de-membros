@@ -1,6 +1,6 @@
 import { rpc } from "../_shared/client.ts";
 import { HttpError } from "../_shared/http.ts";
-import { formats, matchesSignature } from "../_shared/files.ts";
+import { formats, imageSize, matchesSignature } from "../_shared/files.ts";
 import { checkBrandFile, requireAdmin, type Actor } from "./brand.ts";
 import { normalizeBrandSvg } from "./svg.ts";
 
@@ -30,7 +30,11 @@ export async function saveAccessScreen(a: Actor, form: FormData) {
     if (!(background instanceof File) || !format || background.type !== format.mime || background.size < 1 || background.size > 512000) {
       throw new HttpError(422, "INVALID_FILE", "A imagem do plano de fundo precisa ser PNG, JPG ou WebP de até 500 KB.");
     }
-    if (!matchesSignature(format.mime, new Uint8Array(await background.slice(0, 16).arrayBuffer()))) throw new HttpError(422, "INVALID_FILE", "O conteúdo não corresponde ao tipo informado.");
+    const bytes = new Uint8Array(await background.arrayBuffer());
+    const size = matchesSignature(format.mime, bytes) ? imageSize(format.mime, bytes) : null;
+    if (!size?.width || !size.height) throw new HttpError(422, "INVALID_FILE", "O conteúdo não corresponde ao tipo informado.");
+    // O teto da logo: a tela de acesso decodifica a imagem inteira no aparelho de quem entra, e 500 KB comprimidos cabem numa enorme.
+    if (size.width > 4096 || size.height > 4096) throw new HttpError(422, "INVALID_FILE", "A imagem do plano de fundo precisa ter no máximo 4096 px de cada lado.");
     files.push({ key: "background_path", variant: "access_background", prefix: "access/background-", file: background, type: format.mime, svg: false });
   }
   const sent: string[] = [];

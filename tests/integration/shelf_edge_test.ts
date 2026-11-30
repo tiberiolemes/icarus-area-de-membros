@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import type { Dependencies } from "../../supabase/functions/_shared/client.ts";
 import { createHandler } from "../../supabase/functions/shelf/index.ts";
 
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json", ...headers } });
 // O fetch de verdade preenche `url` com o endereço final, depois dos redirecionamentos; a resposta falsa precisa dele.
 const at = (response: Response, url: string) => Object.defineProperty(response, "url", { value: url });
 const repo = (stars: number, pushed_at: string | null = "2026-11-20T10:00:00Z") => ({ stargazers_count: stars, pushed_at, full_name: "x/y" });
@@ -75,11 +75,29 @@ Deno.test("shelf: repositório que sumiu apaga os números", async () => {
 });
 
 Deno.test("shelf: limite do GitHub para a rodada e adia o resto", async () => {
-  for (const status of [403, 401, 429]) {
-    const { post, saves, github } = deps({ claim: [item(1), item(2), item(3)], github: { "dono/repo-1": json(repo(5)), "dono/repo-2": json({ message: "API rate limit exceeded" }, status), "dono/repo-3": json(repo(9)) } });
-    assertEquals(await (await post()).json(), { updated: 1 });
-    assertEquals(saves, [{ p_results: [{ ...item(1), stars: 5, pushed_at: "2026-11-20T10:00:00Z" }, { ...item(2), retry: true }, { ...item(3), retry: true }] }], String(status));
-    assertEquals(github().map((r) => r.url.pathname), ["/repos/dono/repo-1", "/repos/dono/repo-2"], String(status));
+  const limits: [string, () => Response][] = [
+    ["403 com x-ratelimit-remaining 0", () => json({ message: "API rate limit exceeded for 203.0.113.7." }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" })],
+    ["403 com retry-after", () => json({ message: "You have exceeded a secondary rate limit." }, 403, { "x-ratelimit-remaining": "41", "retry-after": "60" })],
+    // O GitHub documenta o limite secundário também sem os dois cabeçalhos, só com a mensagem.
+    ["403 com a mensagem do limite secundário", () => json({ message: "You have exceeded a secondary rate limit. Please wait a few minutes before you try again." }, 403, { "x-ratelimit-remaining": "41" })],
+    ["401", () => json({ message: "Bad credentials" }, 401)],
+    ["429", () => json({ message: "API rate limit exceeded" }, 429)],
+  ];
+  for (const [label, reply] of limits) {
+    const { post, saves, github } = deps({ claim: [item(1), item(2), item(3)], github: { "dono/repo-1": json(repo(5)), "dono/repo-2": reply, "dono/repo-3": json(repo(9)) } });
+    assertEquals(await (await post()).json(), { updated: 1 }, label);
+    assertEquals(saves, [{ p_results: [{ ...item(1), stars: 5, pushed_at: "2026-11-20T10:00:00Z" }, { ...item(2), retry: true }, { ...item(3), retry: true }] }], label);
+    assertEquals(github().map((r) => r.url.pathname), ["/repos/dono/repo-1", "/repos/dono/repo-2"], label);
+  }
+});
+
+Deno.test("shelf: 403 sem sinal de limite é repositório bloqueado, apaga os números dele e segue", async () => {
+  const blocked = { message: "Repository access blocked", block: { reason: "tos", created_at: "2026-11-01T00:00:00Z" } };
+  for (const headers of [{ "x-ratelimit-remaining": "58" }, {}] as Record<string, string>[]) {
+    const { post, saves, github } = deps({ claim: [item(1), item(2)], github: { "dono/repo-1": json(blocked, 403, headers), "dono/repo-2": json(repo(8)) } });
+    assertEquals(await (await post()).json(), { updated: 2 });
+    assertEquals(saves, [{ p_results: [{ ...item(1), stars: null, pushed_at: null }, { ...item(2), stars: 8, pushed_at: "2026-11-20T10:00:00Z" }] }], JSON.stringify(headers));
+    assertEquals(github().length, 2);
   }
 });
 

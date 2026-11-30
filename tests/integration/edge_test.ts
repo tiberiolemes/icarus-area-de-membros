@@ -928,6 +928,13 @@ function webpLogo(chunk: "VP8 " | "VP8L" | "VP8X", width: number, height: number
   if (chunk === "VP8X") { view.setUint32(24, width - 1, true); view.setUint32(27, height - 1, true); }
   return bytes;
 }
+// SOI, um APP1 de `exif` bytes (o SOF fica depois dos 32 primeiros) e o SOF com altura e largura.
+function jpegImage(width: number, height: number, sof = 0xc0, exif = 14) {
+  const bytes = new Uint8Array(64 + exif), view = new DataView(bytes.buffer), at = 6 + exif;
+  bytes.set([0xff, 0xd8, 0xff, 0xe1]); view.setUint16(4, exif + 2);
+  bytes.set([0xff, sof, 0, 17, 8], at); view.setUint16(at + 5, height); view.setUint16(at + 7, width);
+  return bytes;
+}
 const logoPath = (variant: string, n: number) => `logo/${variant}-${n}${id.slice(1)}.png`;
 function brandDeps(route: Route = () => undefined, role = "admin") {
   return deps((url, init) => url.pathname.endsWith("app_bootstrap") ? response({ profile: { role } }) : route(url, init));
@@ -939,7 +946,7 @@ function sendLogo(d: Dependencies, file: File, variant = "light", courseId?: str
 }
 const touchedBrand = (requests: { url: string }[]) => requests.some((r) => r.url.includes("app_brand_asset") || r.url.includes("/storage/"));
 
-Deno.test("imageSize lê as dimensões do cabeçalho PNG e WebP", () => {
+Deno.test("imageSize lê as dimensões do cabeçalho PNG, WebP e JPEG", () => {
   equal(imageSize("image/png", pngLogo(960, 240)), { width: 960, height: 240 });
   equal(imageSize("image/webp", webpLogo("VP8 ", 961, 241)), { width: 961, height: 241 });
   equal(imageSize("image/webp", webpLogo("VP8L", 962, 242)), { width: 962, height: 242 });
@@ -947,6 +954,12 @@ Deno.test("imageSize lê as dimensões do cabeçalho PNG e WebP", () => {
   equal(imageSize("image/png", pngLogo(960, 240).slice(0, 20)), null);
   equal(imageSize("image/webp", webpLogo("VP8X", 960, 240).slice(0, 30)), null);
   equal(imageSize("image/jpeg", new Uint8Array(64)), null);
+  equal(imageSize("image/jpeg", jpegImage(1920, 1080)), { width: 1920, height: 1080 });
+  equal(imageSize("image/jpeg", jpegImage(4097, 2304, 0xc2, 300)), { width: 4097, height: 2304 });
+  // Bytes 0xFF de preenchimento antes do marcador e o DHT (0xC4), que não é SOF, no caminho.
+  const padded = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xc4, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 0, 200, 1, 44, ...new Array(40).fill(0)]);
+  equal(imageSize("image/jpeg", padded), { width: 300, height: 200 });
+  equal(imageSize("image/jpeg", jpegImage(1920, 1080).slice(0, 24)), null);
 });
 Deno.test("logo recusa tipo, tamanho, dimensões e variante antes do banco e do Storage", async () => {
   const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);
@@ -1135,7 +1148,8 @@ Deno.test("tela de acesso com logo e fundo envia, grava e só depois apaga os an
 });
 Deno.test("logo SVG sobe limpa com a proporção dela, fundo JPEG é aceito e arquivo novo que o banco não gravou sai do bucket", async () => {
   const svgPath = `access/logo-${other}.svg`, jpgPath = `access/background-${id}.jpg`;
-  const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);
+  // O teto de 4096 px vale nos dois lados; o SOF progressivo vem depois de um EXIF.
+  const jpeg = jpegImage(4096, 2304, 0xc2, 200);
   let stored: File | undefined, ratio: unknown;
   const { d, requests } = brandDeps((url, init) => {
     if (url.pathname.endsWith("app_brand_asset_begin")) return response(JSON.parse(String(init.body)).p_variant === "access_logo" ? svgPath : jpgPath);
@@ -1157,11 +1171,16 @@ Deno.test("logo SVG sobe limpa com a proporção dela, fundo JPEG é aceito e ar
 Deno.test("arquivo ou personalização recusados param antes do banco e do Storage", async () => {
   const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);
   const image = { ...accessSettings, background: "image" }, invalid = "Personalização da tela de acesso inválida.", kind = "A imagem do plano de fundo precisa ser PNG, JPG ou WebP de até 500 KB.";
+  const huge = "A imagem do plano de fundo precisa ter no máximo 4096 px de cada lado.", content = "O conteúdo não corresponde ao tipo informado.";
   for (const [settings, files, message] of [
     [image, { background: new File([new TextEncoder().encode("GIF89a")], "fundo.gif", { type: "image/gif" }) }, kind],
     [image, { background: new File([pngLogo(1920, 1080, 512001)], "fundo.png", { type: "image/png" }) }, kind],
     [image, { background: new File([pngLogo(1920, 1080)], "fundo.png", { type: "image/webp" }) }, kind],
-    [image, { background: new File([jpeg], "fundo.png", { type: "image/png" }) }, "O conteúdo não corresponde ao tipo informado."],
+    [image, { background: new File([jpeg], "fundo.png", { type: "image/png" }) }, content],
+    [image, { background: new File([jpeg], "fundo.jpg", { type: "image/jpeg" }) }, content],
+    [image, { background: new File([pngLogo(4097, 1080)], "fundo.png", { type: "image/png" }) }, huge],
+    [image, { background: new File([webpLogo("VP8X", 1920, 4097)], "fundo.webp", { type: "image/webp" }) }, huge],
+    [image, { background: new File([jpegImage(5000, 3000)], "fundo.jpg", { type: "image/jpeg" }) }, huge],
     [accessSettings, { logo: new File([pngLogo(239, 60)], "logo.png", { type: "image/png" }) }, "A logo precisa ter pelo menos 240 × 60 px e no máximo 4096 px de cada lado."],
     [{ ...accessSettings, background: "grid" }, { background: accessFiles().background }, invalid],
     ["{", {}, invalid],

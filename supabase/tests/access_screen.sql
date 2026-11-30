@@ -25,6 +25,9 @@ begin
  raise exception 'Operação permitida: %', label;
 end $$;
 
+-- A escolha da 202611300001: o banco ainda sem perfis é instalação nova e fica na Tela dividida.
+select pg_temp.ok(not exists (select 1 from public.profiles) and app_private.access_screen_initial_layout() = 'split', 'sem perfis, a atualização escolhe a tela dividida');
+
 create temporary table actors as
 select role, gen_random_uuid() as actor_id, gen_random_uuid() as session_id
 from unnest(array['admin', 'admin_aal1', 'member', 'instructor']) as role;
@@ -63,6 +66,8 @@ create function pg_temp.stored() returns app_private.installation_brand language
 $$;
 create function pg_temp.path(kind text, ext text) returns text language sql as $$ select 'access/' || kind || '-' || gen_random_uuid() || '.' || ext $$;
 
+-- Com perfis, a instalação já existia e mantém o Clássico até o admin salvar.
+select pg_temp.ok(app_private.access_screen_initial_layout() = 'classic', 'com perfis, a atualização escolhe o Clássico');
 select pg_temp.ok((select access_layout = 'split' and not access_flipped and access_title = '' and access_description = ''
  and access_text_color = 'white' and access_background = 'default' and access_background_path is null
  and access_logo_path is null and access_logo_ratio is null from pg_temp.stored()), 'instalação limpa nasce na tela dividida com os padrões');
@@ -77,6 +82,8 @@ from unnest(array['anon', 'authenticated']) r;
 select pg_temp.ok(has_function_privilege('service_role', 'public.app_access_screen_commit(uuid,jsonb,double precision)', 'execute')
  and has_function_privilege('service_role', 'public.app_brand_asset_begin(uuid,text,text)', 'execute'), 'Edge executa commit e begin');
 select pg_temp.ok(not has_function_privilege(r, 'app_private.access_screen_json()', 'execute'), 'JSON da tela de acesso fechado para ' || r)
+from unnest(array['anon', 'authenticated', 'service_role']) r;
+select pg_temp.ok(not has_function_privilege(r, 'app_private.access_screen_initial_layout()', 'execute'), 'escolha do layout inicial fechada para ' || r)
 from unnest(array['anon', 'authenticated', 'service_role']) r;
 select pg_temp.ok(has_function_privilege('anon', 'public.app_public_context(text)', 'execute')
  and obj_description('public.app_public_context(text)'::regprocedure, 'pg_proc') like 'anon-ok:%'

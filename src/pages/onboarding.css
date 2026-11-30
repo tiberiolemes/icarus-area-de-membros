@@ -7,12 +7,8 @@
   font: var(--stitch-type-body-md-weight) var(--stitch-type-body-md-size) / var(--stitch-type-body-md-line) var(--stitch-font-family);
 }
 
-.student-onboarding[data-theme="dark"] {
+[data-theme="dark"] .student-onboarding {
   --onboarding-divider: transparent;
-}
-
-.student-onboarding[data-theme="light"] {
-  color-scheme: light;
 }
 
 .student-onboarding .public-layout {
@@ -27,10 +23,6 @@
 .student-onboarding .public-top img {
   width: 112px;
   height: auto;
-}
-
-.student-onboarding[data-theme="light"] .public-top img {
-  filter: none;
 }
 
 .student-onboarding .public-top a {

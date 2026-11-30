@@ -16,6 +16,7 @@ import {
 } from "../api";
 import type { Profile } from "../api";
 import { useAuth, useBootstrap } from "../auth";
+import { useProfileTheme } from "../theme";
 import { Captcha, captchaToken, resetCaptcha } from "../captcha";
 import { brandAssetUrl } from "../brand";
 import { AccessBrand, AccessLayout, InstallationLogo, accessColor } from "../access-layout";
@@ -258,6 +259,9 @@ function Login({ target }: { target: string }) {
         successMessage=""
         disabled={loading || checking || (!!session && !factors.length)}
         onSave={async (data, form) => {
+          // Desafio por resolver é recusa local, antes do try: nada chegou ao Auth, então a senha e o desafio ficam.
+          // A etapa do código não tem desafio: a senha já passou por ele.
+          const token = factors.length ? undefined : captchaToken(data);
           try {
             if (factors.length) {
               const factorId = factors.length === 1
@@ -284,7 +288,7 @@ function Login({ target }: { target: string }) {
               const { error } = await client().auth.signInWithPassword({
                 email: value(data, "email"),
                 password: String(data.get("password") ?? ""),
-                options: { captchaToken: captchaToken(data) },
+                options: { captchaToken: token },
               });
               if (error?.code === "email_not_confirmed") {
                 setNeedsConfirmation(true);
@@ -970,11 +974,10 @@ export function Onboarding() {
   const boot = useBootstrap(),
     navigate = useNavigate(),
     [params] = useSearchParams();
+  // Como no shell, o tema do perfil vai para a raiz e a moldura o herda: um data-theme próprio aqui divergia da raiz.
+  useProfileTheme(boot.data?.profile.theme, boot.data?.profile.id);
   return (
-    <div
-      className="student-onboarding"
-      data-theme={boot.data?.profile.theme ?? "light"}
-    >
+    <div className="student-onboarding">
       <PublicFrame>
         <div className="student-onboarding-content">
           <QueryState query={boot}>

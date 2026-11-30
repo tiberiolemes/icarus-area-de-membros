@@ -77,6 +77,8 @@ function mount(path: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  document.documentElement.dataset.theme = "light";
+  fixture.profile.theme = "dark";
   fixture.profile.bio = "";
   rpc.mockImplementation(async (name: string) =>
     name === "app_notification_preferences" ? { items: [] } : undefined,
@@ -94,10 +96,9 @@ it.each([
     const name = screen.getByRole("textbox", { name: "Nome da empresa" });
     const stage = screen.getByRole("radio", { name: "Expansão" });
     const submit = screen.getByRole("button", { name: "Concluir e continuar" });
-    expect(submit.closest(".student-onboarding")).toHaveAttribute(
-      "data-theme",
-      "dark",
-    );
+    // O tema do perfil vai para a raiz, e a moldura não declara outro: logo, botões e tokens leem o mesmo tema.
+    expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    expect(submit.closest("[data-theme]")).toBe(document.documentElement);
     fireEvent.click(submit);
     expect((await screen.findByText(/Confira os campos/)).closest('[role="alert"]')).toBeVisible();
     expect(rpc).not.toHaveBeenCalled();
@@ -120,6 +121,14 @@ it.each([
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["bootstrap"] });
   },
 );
+
+it("a moldura não declara tema próprio e herda a raiz", () => {
+  document.documentElement.dataset.theme = "dark";
+  Object.assign(fixture.profile, { theme: null });
+  mount("/onboarding");
+  const frame = screen.getByRole("heading", { name: "Complete seu perfil" }).closest("[data-theme]");
+  expect(frame).toHaveAttribute("data-theme", "dark");
+});
 
 it("mantém as respostas e foca o erro de onboarding antes de permitir nova tentativa", async () => {
   rpc.mockRejectedValueOnce(new Error("Cadastro indisponível"));

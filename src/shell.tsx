@@ -37,6 +37,7 @@ import {
 import { edge, roleLabel, rpc, safeUrl, signOut, type Profile } from "./api";
 import { FallbackAvatar } from "./avatar-fallback";
 import { useBootstrap } from "./auth";
+import { useProfileTheme } from "./theme";
 import { usePrivateImageQuery } from "./media";
 import { NotificationBell } from "./pages/notifications";
 import { FeedbackButton } from "./pages/feedback";
@@ -343,9 +344,7 @@ export function Shell() {
     ? <small className="mobile-frame-plan" data-role="admin"><AdminBadge /></small>
     : profile.plan_name && <small className="mobile-frame-plan" title={profile.plan_name}>{profile.plan_name}</small>;
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = profile.theme ?? "light";
-  }, [profile.theme, profile.id]);
+  useProfileTheme(profile.theme ?? "light", profile.id);
   useEffect(() => setOpen(false), [pathname]);
   // Uma vez por sessão e em segundo plano: o servidor busca e guarda a foto do Gravatar de quem ainda não tem.
   useEffect(() => {

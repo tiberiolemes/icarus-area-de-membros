@@ -225,7 +225,8 @@
       place-items: start stretch;
     }
     & .access-panel > .access {
-      max-width: none;
+      max-width: 480px;
+      margin-inline: auto;
       padding: 24px 16px;
     }
     & .access-visual {
@@ -277,5 +278,12 @@
   }
   .access-visual-description {
     display: none;
+  }
+}
+/* Coluna a partir de 600 px: o formulário fica na largura do cartão do Clássico, centralizado. */
+@container access (600px <= width < 768px) {
+  .access-panel > .access {
+    max-width: 480px;
+    margin-inline: auto;
   }
 }

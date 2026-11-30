@@ -463,6 +463,10 @@
 @container access (width < 768px) {
   .admin-access-fullscreen .access-visual { padding-inline-end: 72px; }
 }
+/* Tela cheia e Flutuante seguem na faixa até 960 px, e o bloco delas em access-layout.css zera esse respiro. */
+@container access (width < 960px) {
+  .admin-access-fullscreen .access-screen:is([data-layout="full"], [data-layout="floating"]) .access-visual { padding-inline-end: 72px; }
+}
 /* Celular: as três abas numa linha só, sem os ícones; na tela cheia, o título do exemplo no tamanho do celular, como em style.css. */
 @media (max-width: 480px) {
   .admin-access-fullscreen .admin-access-sample-title { font-size: 24px; }

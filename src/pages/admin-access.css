@@ -162,13 +162,15 @@
   white-space: normal;
 }
 .admin-settings .admin-access-tabs button:hover { background: transparent; color: var(--stitch-text-heading); }
+/* Aba marcada com os tokens das abas de Configurações (admin-settings.css), que aparecem nos dois temas. */
 .admin-settings .admin-access-tabs [aria-selected="true"],
 .admin-settings .admin-access-tabs [aria-selected="true"]:hover {
-  background: var(--stitch-surface-card);
+  border-color: var(--stitch-border-strong);
+  background: var(--stitch-surface-segment-active);
   color: var(--stitch-text-heading);
   font-weight: 600;
-  box-shadow: var(--stitch-shadow-card);
 }
+/* Contorno para dentro, como nas abas da aula: as abas encostam umas nas outras e no limite do segmento. */
 .admin-settings .admin-access-tabs button:focus-visible { outline-offset: -3px; }
 .admin-access-panel {
   display: grid;

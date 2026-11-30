@@ -1334,8 +1334,8 @@ export const teamArticles: HelpArticle[] = [
         list: [
           "Nas sete telas de acesso: entrar, criar conta, esqueci a senha, nova senha, confirmar email, primeira senha do convite e código de segurança.",
           "O questionário **Complete seu perfil**, do primeiro acesso, continua com a moldura própria.",
-          "A logo fica acima do formulário e, com o [portal público](/ajuda/portal-publico) ligado, leva ao catálogo.",
-          "No celular, a área do título vira uma faixa no topo, só com o título, e o formulário vem logo abaixo.",
+          "Nos layouts com área de título, a logo fica acima do formulário; no **Clássico**, no topo da página, como antes. Com o [portal público](/ajuda/portal-publico) ligado, ela leva ao catálogo.",
+          "No celular, nos layouts com área de título, essa área vira uma faixa no topo, só com o título, e o formulário vem logo abaixo.",
         ],
       },
     ],

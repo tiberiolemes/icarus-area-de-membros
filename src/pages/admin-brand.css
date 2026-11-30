@@ -23,6 +23,9 @@
 
 .brand-legal a { justify-self: start; }
 
+/* Vindo de Tela de acesso: o título da seção não fica sob o topo fixo. */
+#cor-da-marca { scroll-margin-top: calc(var(--stitch-topbar-height) + var(--stitch-space-md)); }
+
 .admin-settings .brand-workspace .form { max-width: none; margin: 0; }
 
 .admin-settings .brand-workspace .field input:not([type="file"]) {

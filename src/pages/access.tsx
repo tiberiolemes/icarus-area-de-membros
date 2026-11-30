@@ -427,13 +427,19 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
   const [entry] = useState(Math.random);
   const step = mode === "register" && route.state?.signup === entry ? 2 : 1;
   const [username, setUsername] = useState("");
-  const stepTitle = useRef<HTMLHeadingElement>(null), shownStep = useRef(step), emailError = useRef(false), progress = useId();
+  const stepOne = useRef<HTMLDivElement>(null), stepTitle = useRef<HTMLHeadingElement>(null), shownStep = useRef(step);
+  const backToData = useRef<() => void>(undefined), progress = useId();
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    // Na volta pelo erro de email, o aviso do envio fica com o foco, que o voltar do histórico levaria ao título.
-    (emailError.current ? document.querySelector<HTMLElement>('form [role="alert"]') : stepTitle.current)?.focus();
-    emailError.current = false;
+    // O avançar do navegador pode trazer a etapa 2 com a 1 inválida (editada depois de voltar): volta e mostra o erro no campo.
+    if (step === 2 && !Array.from(stepOne.current?.querySelectorAll("input") ?? []).every((input) => input.checkValidity())) {
+      navigate(-1);
+      return;
+    }
+    stepTitle.current?.focus();
+    backToData.current?.();
+    backToData.current = undefined;
   }, [step]);
   const returnTo = encodeURIComponent(target);
   const loginPath = `/entrar?returnTo=${returnTo}`;
@@ -518,8 +524,10 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
         }
         successMessage={mode === "reset" ? undefined : ""}
         secondaryAction={step === 2 && <button type="button" onClick={() => navigate(-1)}>Voltar</button>}
-        // O Continuar conta como envio e zera o "não salvo"; na etapa 2, os dados da etapa 1 ainda se perdem ao sair.
-        dirty={step === 2 || undefined}
+        // O Continuar conta como envio e zera o "não salvo"; depois dele, sair ainda perde o que foi digitado.
+        dirty={username ? true : undefined}
+        // Cada troca de etapa é uma entrada do histórico: o aviso do envio anterior fala de campos que saíram de vista.
+        errorKey={mode === "register" ? route.key : undefined}
         onSave={async (data, form) => {
           const email = value(data, "email"),
             password = value(data, "password");
@@ -558,11 +566,14 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
                     encodeURIComponent(target),
                 },
               });
-              // Erro sobre o email volta à etapa 1, onde o campo está à vista.
-              if (["email_address_invalid", "email_address_not_authorized", "email_exists"].includes(error?.code ?? "")) {
-                emailError.current = true;
-                navigate(-1);
-              }
+              // Erro sobre o email volta à etapa 1, onde o campo está à vista, e só então aparece (a troca apaga o aviso anterior).
+              // Só da etapa 2: se a pessoa já voltou pelo navegador durante o envio, outro voltar sairia do cadastro.
+              if (["email_address_invalid", "email_address_not_authorized", "email_exists", "user_already_exists"].includes(error?.code ?? "")
+                && shownStep.current === 2)
+                await new Promise<void>((resolve) => {
+                  backToData.current = resolve;
+                  navigate(-1);
+                });
               if (error) throw error;
             }
             if (mode === "forgot") {
@@ -609,7 +620,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
       >
         {mode === "register" ? (
           <>
-            <div hidden={step !== 1}>
+            <div ref={stepOne} hidden={step !== 1}>
               <div className="signup-pair">
                 <Field label="Nome completo">
                   <input name="full_name" autoComplete="name" required maxLength={160} />

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -140,7 +140,7 @@ it("Voltar e o voltar do navegador preservam o que foi digitado", async () => {
   expectData();
 });
 
-it("na etapa 2, sair por um link avisa que o que foi digitado se perde", async () => {
+it("depois do Continuar, sair por um link nas duas etapas avisa que o que foi digitado se perde", async () => {
   mount();
   await fillData();
   await advance();
@@ -150,6 +150,11 @@ it("na etapa 2, sair por um link avisa que o que foi digitado se perde", async (
   fireEvent.click(within(legal).getByRole("link", { name: "Termos de uso" }));
   expect(confirm).toHaveBeenCalledOnce();
   expect(screen.getByText("Etapa 2 de 2")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+  expect(await screen.findByText("Etapa 1 de 2")).toBeVisible();
+  fireEvent.click(screen.getByRole("link", { name: "Entrar" }));
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("Etapa 1 de 2")).toBeVisible();
   expectData();
 });
 
@@ -185,20 +190,28 @@ it("Criar conta envia todos os campos", async () => {
   });
 });
 
+const authError = (code: string, status = 400) => ({ data: { user: null, session: null },
+  error: Object.assign(new Error("Auth error"), { name: "AuthApiError", status, code }) }) as never;
+
 // O voltar do histórico chega antes ou depois do quadro em que o Form foca o aviso; sob carga, a segunda ordem acontece.
-it.each([["antes", 0], ["depois", 50]])("erro de email volta à etapa 1 com o aviso (voltar %s do foco no aviso)", async (_, delay) => {
+it.each([
+  ["email_address_invalid", "Confira o endereço de email.", 0],
+  ["email_address_invalid", "Confira o endereço de email.", 50],
+  ["user_already_exists", "Não foi possível concluir o acesso.", 0],
+  ["email_exists", "Não foi possível concluir o acesso.", 0],
+])("erro de email (%s) volta à etapa 1 com o aviso \"%s\" (voltar do histórico em %i ms)", async (code, message, delay) => {
   const go = history.go.bind(history);
   vi.spyOn(history, "go").mockImplementation((n) => void setTimeout(() => go(n), delay));
   const signUp = mount();
-  signUp.mockResolvedValue({ data: { user: null, session: null },
-    error: Object.assign(new Error("Unable to validate email address: invalid format"), { name: "AuthApiError", status: 400, code: "email_address_invalid" }) } as never);
+  signUp.mockResolvedValue(authError(code, 422));
   await fillData();
   await advance();
   fillPassword();
   fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
   expect(await screen.findByText("Etapa 1 de 2")).toBeVisible();
-  const alert = screen.getByRole("alert");
-  expect(alert).toHaveTextContent("Confira o endereço de email.");
+  // O aviso só aparece depois da volta, que apaga o do envio anterior.
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(message);
   expect(alert).toBeVisible();
   await waitFor(() => expect(alert).toHaveFocus());
   expect(screen.getByLabelText("Email")).toBeVisible();
@@ -218,6 +231,43 @@ it("erro de senha fraca fica na etapa 2 com o aviso, sem apagar o resto", async 
   expect(screen.getByLabelText("Senha")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: /Li e aceito/ })).toBeChecked();
   expectData();
+  // Voltar leva à etapa 1 sem o aviso da senha, que lá não está à vista.
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+  expect(await screen.findByText("Etapa 1 de 2")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+});
+
+it("voltar pelo navegador com o envio pendente e erro de email fica no cadastro, na etapa 1", async () => {
+  // Uma entrada antes do cadastro que não é ele: um voltar a mais sairia da tela.
+  window.history.replaceState(null, "", "/outra");
+  window.history.pushState(null, "", "/cadastro?returnTo=%2Fapp%2Fcursos");
+  const signUp = mount();
+  let answer!: (value: unknown) => void;
+  signUp.mockReturnValue(new Promise((resolve) => { answer = resolve; }) as never);
+  await fillData();
+  await advance();
+  fillPassword();
+  fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+  window.history.back();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Seus dados" })).toHaveFocus());
+  await act(async () => answer(authError("email_address_invalid")));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Confira o endereço de email.");
+  expect(window.location.pathname).toBe("/cadastro");
+  expect(screen.getByText("Etapa 1 de 2")).toBeVisible();
+  expectData();
+});
+
+it("o avançar do navegador não mostra a etapa 2 com a etapa 1 inválida", async () => {
+  mount();
+  await fillData();
+  await advance();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+  expect(await screen.findByText("Etapa 1 de 2")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "x" } });
+  window.history.forward();
+  await waitFor(() => expect(screen.getByText("Informe um email válido.")).toBeVisible());
+  expect(screen.getByText("Etapa 1 de 2")).toBeVisible();
+  expect(screen.getByLabelText("Email")).toBeVisible();
 });
 
 it.each([

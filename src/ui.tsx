@@ -410,6 +410,7 @@ export function Form({
   draft,
   draftReady = true,
   dirty: dirtyProp,
+  errorKey,
 }: {
   children: ReactNode;
   onSave: (data: FormData, form: HTMLFormElement) => Promise<unknown>;
@@ -425,6 +426,8 @@ export function Form({
   draftReady?: boolean;
   /** Alteração pendente medida pela tela; sem ele, qualquer evento input conta, mesmo digitar e apagar. */
   dirty?: boolean;
+  /** Ao mudar, some o aviso do último envio: a tela trocou o que está à vista (a etapa do cadastro, por exemplo). */
+  errorKey?: unknown;
 }) {
   const formId = useId();
   const guard = useSingleSubmit(),
@@ -441,6 +444,12 @@ export function Form({
   const canRecoverDraft = draftReady && draftFieldsReady;
   const readFields = useCallback(() => formRef.current ? savingFields.current ?? draftFields(formRef.current) : [], []);
   const localDraft = useDraft(label, draft, readFields, canRecoverDraft);
+  // Ajuste na própria renderização, sem um quadro com o aviso antigo.
+  const [errorFor, setErrorFor] = useState(errorKey);
+  if (errorFor !== errorKey) {
+    setErrorFor(errorKey);
+    setError("");
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // A trava vem antes da validação: o segundo clique depois do sucesso não acusa o campo que o envio limpou.

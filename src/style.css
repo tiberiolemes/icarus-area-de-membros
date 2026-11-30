@@ -1016,6 +1016,13 @@ img.brand-custom[data-brand-shape="compact"] {
   color: var(--ic-text);
   font-weight: 600;
 }
+/* No Clássico, menos folga em volta do cartão só com o cadastro nele, para cada etapa caber em 1280 × 800; o topo já tem a dele. */
+.public-main:has(.signup-form) {
+  padding-block: 0 var(--stitch-space-md);
+}
+.public-main:has(.signup-form) > .access {
+  padding-block: var(--stitch-space-lg);
+}
 /* Cadastro em duas etapas: indicador com barra de duas partes e campos mais juntos que nos outros formulários de acesso. */
 .access .page-heading:has(+ .signup-progress) {
   margin-bottom: 0;

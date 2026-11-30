@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Action, Field, Form, useSingleSubmit } from "./ui";
 
@@ -214,4 +214,17 @@ const refresh = async () => {};
     "upload.tsx:2 onClick chama função assíncrona do arquivo (upload)",
     "submit.tsx:2 onSubmit chama função assíncrona do arquivo (send)",
   ]);
+});
+
+it("Form: uma errorKey nova apaga o aviso do último envio; a mesma chave o mantém", async () => {
+  const onSave = vi.fn().mockRejectedValue(new Error("Falha temporária."));
+  const form = (key: number) => <Form onSave={onSave} errorKey={key}><Field label="Nome"><input name="nome" defaultValue="Ana" /></Field></Form>;
+  const { rerender } = render(form(1));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Falha temporária.");
+  rerender(form(1));
+  expect(screen.getByRole("alert")).toHaveTextContent("Falha temporária.");
+  rerender(form(2));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(screen.getByRole("textbox", { name: "Nome" })).toHaveValue("Ana");
 });

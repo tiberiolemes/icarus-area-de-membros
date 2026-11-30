@@ -37,19 +37,23 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const context = { name: "Escola", registration_enabled: false, modules: { shelf: true }, shelf_name: "Ferramentas" };
 
 let portal = true;
-function shelfFetch(reply: () => Response = () => json(shelf())) {
+function shelfFetch(reply: () => Response = () => json(shelf()), edge: () => Response = () => json({ updated: 0 })) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/auth/v1/user")) return json({ id: "membro-1", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
-    const name = url.split("/rpc/")[1] ?? url, args = init?.body ? JSON.parse(String(init.body)) : {};
+    const name = url.split(/\/rpc\/|\/functions\/v1\//)[1] ?? url, args = init?.body ? JSON.parse(String(init.body)) : {};
     calls.push({ name, args });
     if (name === "app_public_context") return json({ ...context, portal_enabled: portal });
     if (name === "app_shelf" || name === "app_portal_shelf") return reply();
+    if (name === "shelf") return edge();
     return json({});
   }));
   return calls;
 }
+const due = () => json({ ...shelf(), github_due: true });
+const named = (calls: { name: string }[], name: string) => calls.filter((call) => call.name === name).length;
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 function Location() {
   const { pathname, search } = useLocation();
   return <output data-testid="location">{pathname + search}</output>;
@@ -75,12 +79,15 @@ function clipboard(writeText: (text: string) => Promise<void>) {
   return spy;
 }
 
-// Cada teste parte do cache e do armazenamento vazios; nada da página fica entre um teste e outro.
+// Cada teste parte do cache e do armazenamento vazios; nada da página fica entre um teste e outro. O relógio anda 1 hora
+// por teste, mais que os 10 minutos da marca da Edge shelf (no módulo da página) somados ao que um teste avança.
+let clock = Date.parse("2026-11-30T12:00:00Z");
 beforeEach(() => {
   cache.clear(); localStorage.clear(); sessionStorage.clear(); portal = true;
   vi.stubGlobal("scrollTo", vi.fn());
+  vi.setSystemTime(clock += 60 * 60_000);
 });
-afterEach(() => { cleanup(); cache.clear(); dropPortalStatic(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, "clipboard"); });
+afterEach(() => { cleanup(); cache.clear(); dropPortalStatic(); vi.unstubAllGlobals(); vi.useRealTimers(); Reflect.deleteProperty(navigator, "clipboard"); });
 
 describe("página do membro", () => {
   it("mostra o nome, a frase, o contador e as seções na ordem do DTO", async () => {
@@ -212,6 +219,66 @@ describe("página do membro", () => {
   it("a ajuda da tela é o artigo da Prateleira, que some com o módulo", () => {
     expect(helpPathFor("/app/prateleira")).toBe("/ajuda/prateleira");
     expect(articles.find(({ slug }) => slug === "prateleira")).toMatchObject({ module: "shelf", category: "cursos-e-aulas" });
+  });
+});
+
+describe("estrelas e data do GitHub", () => {
+  it("com item vencido, montar chama a Edge shelf uma vez, e sem dado novo não pede a Prateleira de novo", async () => {
+    const calls = shelfFetch(due);
+    mountMember();
+    await screen.findByRole("heading", { level: 1, name: "Ferramentas" });
+    await waitFor(() => expect(named(calls, "shelf")).toBe(1));
+    await settle();
+    expect(calls.find(({ name }) => name === "shelf")?.args).toEqual({});
+    expect([named(calls, "shelf"), named(calls, "app_shelf")]).toEqual([1, 1]);
+  });
+
+  it("sem item vencido, não chama a Edge", async () => {
+    const calls = shelfFetch();
+    mountMember();
+    await screen.findByRole("heading", { level: 1, name: "Ferramentas" });
+    await settle();
+    expect(named(calls, "shelf")).toBe(0);
+  });
+
+  it("com dado novo, pede a Prateleira de novo", async () => {
+    const calls = shelfFetch(due, () => json({ updated: 1 }));
+    mountMember();
+    await waitFor(() => expect(named(calls, "app_shelf")).toBe(2));
+    await settle();
+    expect(named(calls, "shelf")).toBe(1);
+  });
+
+  it("com a Edge recusando, a página continua igual e sem alerta", async () => {
+    const calls = shelfFetch(due, () => json({ error: { code: "SERVICE_UNAVAILABLE", message: "Serviço indisponível. Tente novamente." } }, 503));
+    mountMember();
+    await waitFor(() => expect(named(calls, "shelf")).toBe(1));
+    await settle();
+    expect(screen.getByRole("heading", { level: 1, name: "Ferramentas" })).toBeInTheDocument();
+    expect(screen.getByText("Mostrando 3 de 3")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(named(calls, "app_shelf")).toBe(1);
+  });
+
+  it("montar de novo antes de 10 minutos não chama, e depois de 10 minutos chama", async () => {
+    const calls = shelfFetch(due);
+    mountMember();
+    await waitFor(() => expect(named(calls, "shelf")).toBe(1));
+    for (const [elapsed, expected] of [[9 * 60_000 + 59_000, 1], [10 * 60_000 + 1_000, 2]]) {
+      cleanup(); cache.clear();
+      vi.setSystemTime(clock + elapsed);
+      mountMember();
+      await screen.findByRole("heading", { level: 1, name: "Ferramentas" });
+      await settle();
+      expect(named(calls, "shelf")).toBe(expected);
+    }
+  });
+
+  it("na página do visitante, dado novo pede a Prateleira do portal de novo", async () => {
+    const calls = shelfFetch(due, () => json({ updated: 2 }));
+    mountVisitor();
+    await waitFor(() => expect(named(calls, "app_portal_shelf")).toBe(2));
+    expect(named(calls, "shelf")).toBe(1);
   });
 });
 

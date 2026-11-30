@@ -112,11 +112,18 @@ select pg_temp.ok(has_function_privilege('anon', 'public.app_public_context(text
  and obj_description('public.app_portal_sitemap()'::regprocedure, 'pg_proc') like 'anon-ok: %', 'funções recriadas com os mesmos grants e comentários');
 
 -- Nome e frase.
+-- A trava das gravações de admin: chave bigint, que o pg_locks guarda em classid (32 bits altos) e objid (32 bits baixos).
+create function pg_temp.shelf_locked() returns boolean language sql as $$
+ select exists(select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 1
+  and classid = ((hashtextextended('icarus.shelf', 0) >> 32) & 4294967295)::oid and objid = (hashtextextended('icarus.shelf', 0) & 4294967295)::oid)
+$$;
+select pg_temp.ok(not pg_temp.shelf_locked(), 'sem a trava da Prateleira antes da primeira gravação');
 select pg_temp.audits('shelf') as shelf_audits \gset
 set local role authenticated;
 select pg_temp.login('admin');
 select pg_temp.ok(public.app_admin_save_shelf('  Ferramentas  ', ' Indicações da equipe ') = '{"name":"Ferramentas","intro":"Indicações da equipe"}', 'nome e frase aparados');
 reset role;
+select pg_temp.ok(pg_temp.shelf_locked(), 'gravação de admin segura a trava da Prateleira até o fim da transação');
 select pg_temp.ok(pg_temp.audits('shelf') = :shelf_audits + 1, 'nome e frase auditados uma vez');
 set local role authenticated;
 select pg_temp.ok(public.app_admin_save_shelf('Ferramentas', 'Indicações da equipe') = '{"name":"Ferramentas","intro":"Indicações da equipe"}', 'repetir devolve o mesmo');
@@ -255,6 +262,8 @@ select pg_temp.refused('select public.app_shelf()', 'Este recurso está desativa
 select pg_temp.login('admin');
 select pg_temp.ok(public.app_shelf() ? 'items', 'admin lê a Prateleira com o módulo desligado');
 select pg_temp.ok(jsonb_array_length(public.app_admin_shelf()->'items') = 3, 'painel lê com o módulo desligado');
+select pg_temp.ok(public.app_shelf()->'github_due' = 'false' and public.app_admin_shelf()->'github_due' = 'false',
+ 'com o módulo desligado, nada vence, mesmo com item do GitHub nunca consultado');
 reset role;
 update app_private.installation_modules set enabled = true where key = 'shelf';
 set local role authenticated;
@@ -385,6 +394,7 @@ select pg_temp.ok(public.app_shelf_github_save(jsonb_build_array(jsonb_build_obj
 reset role;
 select pg_temp.ok((select github_stars = 1234 and github_pushed_at is not null and github_checked_at between now() - interval '23 hours 1 minute' and now() - interval '22 hours 59 minutes'
  from public.shelf_items where id = pg_temp.ref('organizador')), 'retry mantém os números e adia uma hora');
+select pg_temp.ok(app_private.shelf_json()->'github_due' = 'false', 'item adiado pelo retry não vence para a página antes de 1 h');
 set local role service_role;
 select pg_temp.refused(format('select public.app_shelf_github_save(%L)', p), 'Resultado do GitHub inválido.', l) from (values
  (jsonb_build_array(jsonb_build_object('id', pg_temp.ref('organizador'), 'repo', 'dono/organizador', 'stars', -1, 'pushed_at', null)), 'estrelas negativas'),

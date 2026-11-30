@@ -147,8 +147,9 @@ O modelo também tem vínculos aplicados pelo código. Por exemplo, `courses.pla
 | [`reauthenticate`](../supabase/functions/reauthenticate/index.ts) | Confirma a identidade para operações sensíveis e emite comprovante temporário. | Sessão, nova validação de senha e MFA quando exigido. |
 | [`password-setup`](../supabase/functions/password-setup/index.ts) | Conclui a primeira senha de uma conta convidada. | Sessão válida para essa etapa e verificação do estado da conta. |
 | [`portal`](../supabase/functions/portal/index.ts) | Monta o HTML das páginas públicas do portal, o `sitemap.xml`, o `robots.txt`, as capas e as imagens de compartilhamento. | Pública. Só responde com o portal ligado, pelas RPCs do visitante com a chave pública; capa e imagem usam a credencial de serviço depois de o banco confirmar o curso público. |
+| [`shelf`](../supabase/functions/shelf/index.ts) | Atualiza as estrelas e a data da última atualização dos itens da Prateleira pela API pública do GitHub, chamada pela página quando há item vencido. | Pública, sem dado do pedido. O banco escolhe até 10 itens vencidos e limita a 30 rodadas por minuto; as duas RPCs usam a credencial de serviço. |
 
-O arquivo de configuração do Supabase neste repositório define `verify_jwt = false` para as dez funções. Quando há autenticação de usuário, o [cliente compartilhado](../supabase/functions/_shared/client.ts) valida o token pelo Auth e confirma a sessão no backend. Veja [a configuração do Supabase](../supabase/config.toml) e as regras de cada endpoint no [contrato](CONTRACT.md#funções-edge-integrações).
+O arquivo de configuração do Supabase neste repositório define `verify_jwt = false` para as onze funções. Quando há autenticação de usuário, o [cliente compartilhado](../supabase/functions/_shared/client.ts) valida o token pelo Auth e confirma a sessão no backend. Veja [a configuração do Supabase](../supabase/config.toml) e as regras de cada endpoint no [contrato](CONTRACT.md#funções-edge-integrações).
 
 ## Variáveis de configuração
 
@@ -158,6 +159,7 @@ O arquivo de configuração do Supabase neste repositório define `verify_jwt = 
 | Runtime Edge | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Conexão dos clientes da Edge. A chave de serviço fica no servidor. |
 | Runtime Edge | `APP_ORIGIN`, `ICARUS_MODE`, `ICARUS_PUBLIC_SUPABASE_URL` ou `SUPABASE_PUBLIC_URL` | Origem permitida, modo da instalação e endereço público para links do Storage. |
 | Runtime Edge | `PORTAL_SHELL_URL` (opcional) | Endereço do `index.html` publicado que a Edge `portal` lê; sem ele, `APP_ORIGIN/index.html`. |
+| Runtime Edge | `GITHUB_TOKEN` (opcional) | Token do GitHub, sem nenhuma permissão, que aumenta o limite de consultas da Edge `shelf`; sem ele, a API pública. |
 | Asaas no servidor | `ASAAS_ENV`, `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_ITEM_IMAGE_BASE64` | Ambiente do checkout, credenciais e imagem do item. |
 | Bunny no servidor | `BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_KEY`, `BUNNY_ALLOWED_DOMAIN` | Biblioteca, assinatura e domínio permitido para vídeo. |
 | E-mail | `EMAIL_CONFIGURED` e configuração SMTP do Supabase Auth | Indicação de configuração na interface e transporte configurado no Auth. |

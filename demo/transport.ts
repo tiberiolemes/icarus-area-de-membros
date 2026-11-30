@@ -971,6 +971,8 @@ export const transport: typeof fetch = async (input, init) => {
     const refused = portal("app_portal_lesson", { p_id: a.id });
     return refused instanceof Response ? refused : Response.json(await lessonMedia(recordsFor("lessons").find((row) => row.id === a.id)?.video_id));
   }
+  // A demonstração não consulta o GitHub: a rodada da Prateleira, do membro ou do visitante, não atualiza nada.
+  if (path === "/functions/v1/shelf") return Response.json({ updated: 0 });
   if (!profile) return fail("Entre com uma conta da demonstração.", 401, "PGRST301");
   if (path === "/functions/v1/media") {
     const lesson = a.kind === "lesson" && findLesson(a.id, profile);

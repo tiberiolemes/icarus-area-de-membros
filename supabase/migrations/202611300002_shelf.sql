@@ -51,10 +51,11 @@ alter table public.shelf_items enable row level security;
 revoke all on table public.shelf_categories, public.shelf_items from public, anon, authenticated, service_role;
 
 -- Sem p_admin, o DTO da página: só publicados e só categorias com item publicado. github_due diz se algum item publicado
--- do GitHub passou das 24 h (ou da hora do retry), para a página só chamar a Edge shelf quando houver o que atualizar.
+-- do GitHub passou das 24 h (ou da hora do retry), para a página só chamar a Edge shelf quando houver o que atualizar;
+-- com o módulo desligado é falso, como o claim, que não reserva nada.
 create function app_private.shelf_json(p_admin boolean default false) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('name', b.shelf_name, 'intro', b.shelf_intro,
-    'github_due', exists(select 1 from public.shelf_items where status = 'published' and github_repo is not null
+    'github_due', app_private.module_enabled('shelf') and exists(select 1 from public.shelf_items where status = 'published' and github_repo is not null
       and (github_checked_at is null or github_checked_at < now() - interval '24 hours')),
     'categories', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name)
         || case when p_admin then jsonb_build_object('item_count', (select count(*) from public.shelf_items i where i.category_id = c.id)) else '{}' end

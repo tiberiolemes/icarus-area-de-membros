@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Copy, ExternalLink } from "lucide-react";
-import { useRpc } from "../api";
+import { cache, edge, useRpc } from "../api";
 import {
   byShelfName, filterShelf, githubImage, optionLabel, pushedText, readShelfFilters, shelfCosts, shelfKinds, shelfLevels, starsText,
   verificationPrompt, type Shelf, type ShelfItem,
@@ -81,8 +81,17 @@ function ShelfSection({ id, title, items, categories }: { id: string; title: str
   );
 }
 
-/** A página do membro e a do visitante: busca e filtros no endereço, sem consultar o servidor de novo. */
-export function ShelfView({ data }: { data: Shelf }) {
+// Marca da aba: a Edge shelf roda no máximo uma vez a cada 10 minutos, mesmo trocando de página e voltando.
+let githubRefresh = 0;
+
+/** A página do membro e a do visitante: busca e filtros no endereço, sem consultar o servidor de novo. Com item do GitHub
+ * vencido, pede a rodada da Edge shelf sem esperar nem mostrar nada; com dado novo, lê `refreshKey` de novo. */
+export function ShelfView({ data, refreshKey }: { data: Shelf; refreshKey: readonly unknown[] }) {
+  useEffect(() => {
+    if (!data.github_due || Date.now() - githubRefresh < 10 * 60_000) return;
+    githubRefresh = Date.now();
+    edge<{ updated: number }>("shelf").then(({ updated }) => { if (updated > 0) void cache.invalidateQueries({ queryKey: refreshKey }); }, () => {});
+  }, [data.github_due]); // refreshKey é fixo em cada página
   const [params, setParams] = useSearchParams();
   const filters = readShelfFilters(params);
   const { featured, rest, shown, total } = filterShelf(data, filters);
@@ -138,10 +147,10 @@ export function ShelfView({ data }: { data: Shelf }) {
 }
 
 export function PortalShelf() {
-  return <PortalRoute<Shelf> name="app_portal_shelf" args={{}}>{(data) => <ShelfView data={data} />}</PortalRoute>;
+  return <PortalRoute<Shelf> name="app_portal_shelf" args={{}}>{(data) => <ShelfView data={data} refreshKey={["app_portal_shelf", {}]} />}</PortalRoute>;
 }
 
 export function MemberShelf() {
   const query = useRpc<Shelf>("app_shelf");
-  return <QueryState query={query}>{query.data && <ShelfView data={query.data} />}</QueryState>;
+  return <QueryState query={query}>{query.data && <ShelfView data={query.data} refreshKey={["app_shelf", {}]} />}</QueryState>;
 }

@@ -50,6 +50,9 @@ it("com o portal e o módulo ligados, visitante e aluno veem os dois publicados,
   expect(await member("app_shelf")).toEqual(shelf);
   expect((await visitor("app_public_context")).shelf_name).toBe("Prateleira");
   expect((await visitor<{ shelf: boolean }>("app_portal_sitemap")).shelf).toBe(true);
+  // A Edge shelf responde sem GitHub, também para o visitante sem sessão.
+  const { transport, url } = await import("../demo/transport");
+  expect(await (await transport(url + "/functions/v1/shelf", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).toEqual({ updated: 0 });
 });
 
 it("na demonstração, o estado salvo antes da Prateleira abre com os padrões", async () => {

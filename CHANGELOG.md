@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.1 · 2026-11-30
+
+- Em **Entrar**, clicar no botão antes de a verificação de segurança terminar não apaga mais a senha digitada nem reinicia a verificação. Aparece o aviso "Conclua a verificação de segurança e tente novamente.", e basta clicar de novo quando ela terminar, sem digitar a senha outra vez. O envio que chega ao servidor continua limpando a senha e renovando a verificação, como antes.
+- No questionário **Complete seu perfil** com o tema escuro, o botão **Sair e usar outra conta** fica legível. Ele aparecia com o texto claro sobre fundo branco e agora segue o fundo dos outros cartões da tela, nos dois temas.
+- Para atualizar da 2.19.0, publique só o frontend. Nenhuma migration nem Edge Function muda.
+
 ## 2.19.0 · 2026-11-30
 
 - **Criar conta** passa a ter duas etapas, com "Etapa 1 de 2" ou "Etapa 2 de 2" e uma barra de duas partes. Em **Seus dados** ficam **Nome completo**, **Telefone (opcional)** e **Email**, com **Continuar** e "Já tem conta? **Entrar**". **Continuar** só avança com o nome e o email válidos. Em **Sua senha** ficam a **Senha**, os aceites dos termos e de marketing, a verificação de segurança e **Criar conta**, com **Voltar**. Voltar, pelo botão ou pelo navegador, mantém o que foi digitado, e recarregar a página começa na primeira etapa. A verificação de segurança só aparece na segunda etapa, para o token não vencer antes do envio, e o erro do servidor sobre o email leva de volta à primeira etapa, com o aviso. O gerenciador de senhas continua associando a senha nova ao email.

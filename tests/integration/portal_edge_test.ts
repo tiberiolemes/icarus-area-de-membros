@@ -2,7 +2,7 @@ import { assert, assertEquals, assertNotEquals, assertStringIncludes } from "jsr
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import type { Dependencies } from "../../supabase/functions/_shared/client.ts";
 import { imageSize } from "../../supabase/functions/_shared/files.ts";
-import { escapeHtml, jsonScript, plainParagraphs, robotsTxt, sitemapXml } from "../../supabase/functions/portal/html.ts";
+import { escapeHtml, githubImage, jsonScript, plainParagraphs, pushedText, robotsTxt, sitemapXml, starsText } from "../../supabase/functions/portal/html.ts";
 import { createHandler, publicPath } from "../../supabase/functions/portal/index.ts";
 
 const shell = await Deno.readTextFile("index.html");
@@ -13,6 +13,9 @@ const fonts: Record<string, Uint8Array> = {
 const preview = "33333333-3333-4333-8333-333333333333", closed = "44444444-4444-4444-8444-444444444444", cover = "55555555-5555-4555-8555-555555555555";
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 const refuse = (message: string) => json({ code: "P0001", message, details: null, hint: null }, 400);
+// A, do GitHub e em destaque; B, fora dele. Os mesmos itens de src/shelf-page.test.tsx.
+const organizer = { id: "item-a", name: "Organizador", url: "https://github.com/dono/organizador", kind: "tool", category_id: "cat-automacao", description: "Organiza as tarefas do dia.", uses: ["Listar", "Lembrar"], alternative_to: "Planilhas", getting_started: "npm i -g organizador\norganizador hoje", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true, github: { repo: "dono/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" } };
+const editor = { id: "item-b", name: "Editor", url: "https://exemplo.com.br/editor", kind: "app", category_id: "cat-escrita", description: "Escreve rascunhos.", uses: [] as string[], alternative_to: "", getting_started: "", level: "medium", requirements: [] as string[], cost: "freemium", tested: false, featured: false, github: null };
 const card = { slug: "estrategia", title: "Estratégia", summary: "Do posicionamento à primeira turma.", cover_id: cover, cover_focus: "30% 40%", module_count: 2, lesson_count: 12, duration_seconds: 12000, rating: { average: 4.8, count: 23 } };
 function fixtures() {
   return {
@@ -29,7 +32,13 @@ function fixtures() {
     app_portal_lesson: { lesson: { id: preview, title: "Boas-vindas", body: "<p>Comece por aqui.</p>", type: "video", duration_seconds: 300, has_media: true }, course: { slug: "estrategia", title: "Estratégia" }, module: { slug: "modulo-1", title: "Módulo 1" } } as Record<string, unknown>,
     app_portal_sitemap: { courses: [{ slug: "estrategia", previews: [{ module_slug: "modulo-1", id: preview }] }] } as Record<string, unknown>,
     app_portal_cover: `course-cover/${cover}/${cover}.webp` as string | null,
+    app_portal_shelf: { name: "Ferramentas", intro: "Indicações da equipe", github_due: false, categories: [{ id: "cat-escrita", name: "Escrita" }, { id: "cat-automacao", name: "Automação" }], items: [organizer, editor] } as Record<string, unknown> & { items: Record<string, unknown>[] },
   };
+}
+/** Contexto com a Prateleira ligada e o nome "Ferramentas", como app_public_context devolve desde a 2.18.0. */
+function withShelf(data = fixtures()) {
+  data.app_public_context = { ...data.app_public_context, modules: { shelf: true }, shelf_name: "Ferramentas" };
+  return data;
 }
 type Data = ReturnType<typeof fixtures>;
 type Route = (url: URL, init: RequestInit) => Response | Promise<Response> | undefined;
@@ -487,4 +496,195 @@ Deno.test("portal: logo clara pela origem pública do Storage, descrição até 
   assertStringIncludes(await (await get(deps({ data, env: { SUPABASE_URL: "http://kong:8000" } }).handler, "/")).text(), '<a class="portal-brand" href="/"><strong class="installation-name">Escola</strong></a>');
   data.app_public_context = { ...data.app_public_context, logo_light: "../segredo.svg" };
   assertStringIncludes(await (await get(deps({ data }).handler, "/")).text(), '<strong class="installation-name">Escola</strong>');
+});
+
+Deno.test("portal: Prateleira com meta, canônico, imagem, ItemList, cartões na marcação do React e ilha", async () => {
+  const { handler, requests } = deps({ data: withShelf() });
+  const res = await get(handler, "/prateleira");
+  assertEquals([res.status, res.headers.get("content-type")], [200, "text/html; charset=utf-8"]);
+  const html = await res.text();
+  assertStringIncludes(html, "<title>Ferramentas · Escola</title>");
+  assertStringIncludes(html, '<meta name="description" content="Indicações da equipe"/>');
+  assertStringIncludes(html, '<meta name="robots" content="index,follow"/>');
+  assertStringIncludes(html, '<link rel="canonical" href="http://127.0.0.1:8088/prateleira"/>');
+  assert(/^http:\/\/127\.0\.0\.1:8088\/portal-arquivos\/imagem\/prateleira\/[0-9a-f]{16}\.png$/.test(ogImage(html)), ogImage(html));
+  assertStringIncludes(html, '<meta property="og:image:alt" content="Ferramentas"/>');
+  assertEquals(JSON.parse(between(html, '<script type="application/ld+json">', "</script>")), { "@context": "https://schema.org", "@type": "ItemList", name: "Ferramentas", itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Organizador", url: "https://github.com/dono/organizador" },
+    { "@type": "ListItem", position: 2, name: "Editor", url: "https://exemplo.com.br/editor" },
+  ] });
+  assertStringIncludes(html, '<div id="portal-static" class="public-layout portal">');
+  assertStringIncludes(html, 'href="/entrar?returnTo=%2Fapp%2Fprateleira">Entrar</a>');
+  assertStringIncludes(html, '<main id="main" class="public-main portal-main"><div class="shelf" data-tour="shelf"><section class="shelf-hero"><h1>Ferramentas</h1><p>Indicações da equipe</p></section><div class="shelf-tools"><form class="search stitch-search" role="search" aria-label="Buscar itens">');
+  assertStringIncludes(html, 'name="q" placeholder="Buscar por nome, uso ou requisito" type="search"');
+  // Categorias em ordem alfabética do pt-BR; tipos e níveis na ordem das listas.
+  assertStringIncludes(html, '<div class="shelf-filters"><select aria-label="Filtrar por categoria"><option value="">Todas as categorias</option><option value="Automação">Automação</option><option value="Escrita">Escrita</option></select>');
+  assertStringIncludes(html, '<select aria-label="Filtrar por tipo"><option value="">Todos os tipos</option><option value="app">App</option><option value="skill">Skill</option><option value="terminal">Terminal</option><option value="library">Biblioteca</option><option value="model">Modelo</option><option value="components">Componentes</option><option value="mcp">MCP</option><option value="plugin">Plugin</option><option value="data">Dados</option><option value="tool">Ferramenta</option></select>');
+  assertStringIncludes(html, '<select aria-label="Filtrar por nível"><option value="">Todos os níveis</option><option value="easy">Fácil</option><option value="medium">Médio</option><option value="advanced">Avançado</option></select>');
+  assertStringIncludes(html, '<label class="check"><input type="checkbox"/>Sem custo</label><label class="check"><input type="checkbox"/>Só os testados</label></div></div><p class="shelf-count" role="status">Mostrando 2 de 2</p>');
+  assertEquals(html.split('class="shelf-card"').length - 1, 2);
+  assertEquals(html.split('class="shelf-thumb"').length - 1, 1);
+  assertEquals(html.split('src="https://opengraph.githubassets.com/1/dono/organizador"').length - 1, 1);
+  assertStringIncludes(html, '<section class="shelf-section" aria-labelledby="shelf-featured"><h2 id="shelf-featured">Comece por estas</h2><ul class="shelf-grid"><li class="shelf-card"><article aria-labelledby="shelf-item-item-a">');
+  assertStringIncludes(html, '<p class="shelf-eyebrow"><span>Automação</span><span class="shelf-kind">Ferramenta</span><span class="badge shelf-tested">Testado por mim</span></p>'
+    + '<img class="shelf-thumb" src="https://opengraph.githubassets.com/1/dono/organizador" alt="" loading="lazy" width="1200" height="600" referrerpolicy="no-referrer"/>'
+    + '<h3 id="shelf-item-item-a">Organizador</h3><p class="shelf-repo">dono/organizador</p><p class="shelf-alternative">Alternativa a Planilhas</p><p class="shelf-description">Organiza as tarefas do dia.</p>'
+    + '<div class="shelf-block"><h4>Para que serve</h4><ul><li>Listar</li><li>Lembrar</li></ul></div>'
+    + '<div class="shelf-block"><h4>Como começar</h4><pre class="shelf-start">npm i -g organizador\norganizador hoje</pre></div>'
+    + '<div class="shelf-block"><h4>Precisa de</h4><ul class="shelf-tags"><li>Fácil</li><li>Node 20</li></ul></div>'
+    + '<p class="shelf-meta">Grátis · 1,2 mil estrelas · Última atualização em 20 de nov. de 2026</p><div class="shelf-actions">');
+  assertStringIncludes(html, 'href="https://github.com/dono/organizador" target="_blank" rel="noopener noreferrer">');
+  assertStringIncludes(html, 'Abrir <span class="sr-only">Organizador, em nova aba</span></a>');
+  assertStringIncludes(html, 'Copiar link <span class="sr-only">de Organizador</span></button></span>');
+  assertStringIncludes(html, 'Copiar pedido de verificação para a sua IA <span class="sr-only">sobre Organizador</span></button></span><span class="shelf-copied" role="status"></span></div></article></li></ul></section>');
+  // B: sem imagem, repositório, alternativa, usos, comandos, requisitos nem números do GitHub.
+  assertStringIncludes(html, '<section class="shelf-section" aria-labelledby="shelf-rest"><h2 id="shelf-rest">Outras indicações</h2><ul class="shelf-grid"><li class="shelf-card"><article aria-labelledby="shelf-item-item-b">'
+    + '<p class="shelf-eyebrow"><span>Escrita</span><span class="shelf-kind">App</span></p><h3 id="shelf-item-item-b">Editor</h3><p class="shelf-description">Escreve rascunhos.</p>'
+    + '<div class="shelf-block"><h4>Precisa de</h4><ul class="shelf-tags"><li>Médio</li></ul></div><p class="shelf-meta">Freemium</p>');
+  assertEquals(html.split('<span class="shelf-copied" role="status"></span>').length - 1, 2);
+  const island = JSON.parse(between(html, '<script type="application/json" id="portal-data">', "</script>"));
+  assertEquals(island.queries.map((q: unknown[]) => q[0]), [["app_public_context", {}], ["app_portal_shelf", {}]]);
+  assertStringIncludes(html, '["app_portal_shelf",{}]');
+  assertEquals(island.queries[1][1].items.length, 2);
+  assertEquals(rpcs(requests).sort(), ["app_portal_shelf", "app_public_context"]);
+  assert(requests.every((r) => !r.url.pathname.startsWith("/rest/") || r.headers.get("apikey") === "local-public"), "RPC do visitante com a chave pública");
+
+  // Com consulta: fora do índice, o mesmo canônico e todos os itens (busca e filtros são da página React).
+  const query = await (await get(deps({ data: withShelf() }).handler, "/prateleira?q=x&tipo=app")).text();
+  assertStringIncludes(query, '<meta name="robots" content="noindex,follow"/>');
+  assertStringIncludes(query, '<link rel="canonical" href="http://127.0.0.1:8088/prateleira"/>');
+  assertStringIncludes(query, "Mostrando 2 de 2");
+  assertStringIncludes(query, '["app_portal_shelf",{}]');
+  const slash = await get(deps({ data: withShelf() }).handler, "/prateleira/");
+  assertEquals(slash.status, 200);
+  const slashed = await slash.text();
+  assertStringIncludes(slashed, '<link rel="canonical" href="http://127.0.0.1:8088/prateleira"/>');
+  assertStringIncludes(slashed, 'content="index,follow"');
+});
+
+Deno.test("portal: Prateleira sem frase, sem destaque e sem itens publicados", async () => {
+  const data = withShelf();
+  data.app_portal_shelf = { ...data.app_portal_shelf, intro: "", items: [{ ...editor, cost: "paid", category_id: null }] };
+  const html = await (await get(deps({ data }).handler, "/prateleira")).text();
+  assertStringIncludes(html, '<p class="shelf-eyebrow"><span class="shelf-kind">App</span></p>');
+  assertStringIncludes(html, '<p class="shelf-meta">Pago</p>');
+  assertStringIncludes(html, '<meta name="description" content="Ferramentas de Escola."/>');
+  assertStringIncludes(html, '<section class="shelf-hero"><h1>Ferramentas</h1></section>');
+  assertStringIncludes(html, '<h2 id="shelf-rest">Indicações</h2>');
+  assert(!html.includes("shelf-featured") && !html.includes("shelf-thumb"));
+  assertStringIncludes(html, "Mostrando 1 de 1");
+  // Sem itens, como o React: só o topo e o vazio, sem busca, filtros nem contador.
+  data.app_portal_shelf = { ...data.app_portal_shelf, intro: "Indicações da equipe", categories: [], items: [] };
+  const empty = await (await get(deps({ data }).handler, "/prateleira")).text();
+  assertStringIncludes(empty, '<div class="shelf" data-tour="shelf"><section class="shelf-hero"><h1>Ferramentas</h1><p>Indicações da equipe</p></section><div class="empty">');
+  assertStringIncludes(empty, "<div><p>Nenhum item publicado ainda.</p></div></div></div></main>");
+  for (const absent of ["shelf-tools", "shelf-count", "shelf-section", "Mostrando"]) assert(!empty.includes(absent), absent);
+  assertEquals(JSON.parse(between(empty, '<script type="application/ld+json">', "</script>")).itemListElement, []);
+});
+
+Deno.test("portal: Prateleira desligada dá 404 com o index.html, portal desligado devolve o index.html com 200 e a imagem não toca o Storage", async () => {
+  const res = await get(deps({ data: withShelf(), refusal: { app_portal_shelf: "Prateleira indisponível." } }).handler, "/prateleira");
+  assertEquals(res.status, 404);
+  const html = await res.text();
+  assertStringIncludes(html, '<meta name="robots" content="noindex,nofollow"/>');
+  assert(!html.includes("portal-static"));
+  for (const refusal of [{ app_portal_shelf: "Prateleira indisponível." }, { app_portal_shelf: "Portal indisponível." }]) {
+    const { handler, requests } = deps({ data: withShelf(), refusal });
+    const image = await get(handler, "/portal-arquivos/imagem/prateleira/0123456789abcdef.png");
+    assertEquals(image.status, 404, refusal.app_portal_shelf);
+    await image.body?.cancel();
+    assert(!requests.some((r) => r.url.pathname.startsWith("/storage/")), refusal.app_portal_shelf);
+  }
+  for (const path of ["/prateleira", "/prateleira/", "/prateleira?q=x"]) {
+    const off = await get(deps({ data: withShelf(), refusal: { app_portal_shelf: "Portal indisponível." } }).handler, path);
+    assertEquals(off.status, 200, path);
+    assertEquals(await off.text(), shell, path);
+  }
+  for (const path of ["/prateleira/x", "/Prateleira", "/prateleiras"]) {
+    const other = await get(deps({ data: withShelf() }).handler, path);
+    assertEquals(other.status, 404, path);
+    assertEquals(await other.text(), shell, path);
+  }
+});
+
+Deno.test("portal: Cursos e o nome da Prateleira no topo das páginas do portal, com aria-current só no endereço exato", async () => {
+  const links = (current: string, name = "Ferramentas") => `</a><nav class="portal-links" aria-label="Seções do portal"><a href="/"${current === "catalog" ? ' aria-current="page"' : ""}>Cursos</a>`
+    + `<a href="/prateleira"${current === "shelf" ? ' aria-current="page"' : ""}>${name}</a></nav><nav class="portal-actions" aria-label="Acesso">`;
+  const pages = [["/", "catalog"], ["/?q=x", "catalog"], ["/cursos/estrategia", ""], [`/cursos/estrategia/modulo-1/~${preview}`, ""], ["/prateleira", "shelf"], ["/prateleira/", "shelf"]];
+  for (const [path, current] of pages) {
+    const html = await (await get(deps({ data: withShelf() }).handler, path)).text();
+    assertStringIncludes(html, links(current), path);
+    assertEquals(html.split('aria-current="page"').length - 1, current ? 1 : 0, path);
+  }
+  // Sem o nome no contexto, o rótulo padrão, como shelfLabel no React.
+  const unnamed = withShelf();
+  unnamed.app_public_context = { ...unnamed.app_public_context, shelf_name: null };
+  assertStringIncludes(await (await get(deps({ data: unnamed }).handler, "/")).text(), links("catalog", "Prateleira"));
+  const off = fixtures();
+  for (const modules of [{}, { shelf: false }, undefined]) {
+    off.app_public_context = { ...off.app_public_context, modules, shelf_name: null };
+    for (const [path] of pages) assert(!(await (await get(deps({ data: off }).handler, path)).text()).includes("portal-links"), `${path} ${JSON.stringify(modules)}`);
+  }
+});
+
+Deno.test("portal: nome da Prateleira e do item com marcação saem escapados no HTML, no JSON-LD e na ilha", async () => {
+  const evil = '</script><b>&"', item = "<img src=x onerror=alert(1)>";
+  const data = withShelf();
+  data.app_public_context = { ...data.app_public_context, shelf_name: evil };
+  data.app_portal_shelf = { ...data.app_portal_shelf, name: evil, intro: evil, categories: [{ id: "cat-automacao", name: item }],
+    items: [{ ...organizer, name: item, alternative_to: item, uses: [item], getting_started: evil, requirements: [item], github: { repo: "dono/organizador", stars: 1, pushed_at: null } }] };
+  for (const path of ["/", "/prateleira"]) {
+    const html = await (await get(deps({ data }).handler, path)).text();
+    assert(!html.includes("<b>&") && !html.includes("<img src=x"), path);
+    assertStringIncludes(html, '<a href="/prateleira"', path);
+    assertStringIncludes(html, ">&lt;/script&gt;&lt;b&gt;&amp;&quot;</a></nav>", path);
+  }
+  const html = await (await get(deps({ data }).handler, "/prateleira")).text();
+  assertStringIncludes(html, "<title>&lt;/script&gt;&lt;b&gt;&amp;&quot; · Escola</title>");
+  assertStringIncludes(html, "<h1>&lt;/script&gt;&lt;b&gt;&amp;&quot;</h1>");
+  assertStringIncludes(html, '<h3 id="shelf-item-item-a">&lt;img src=x onerror=alert(1)&gt;</h3>');
+  assertStringIncludes(html, '<pre class="shelf-start">&lt;/script&gt;&lt;b&gt;&amp;&quot;</pre>');
+  assertStringIncludes(html, '<option value="&lt;img src=x onerror=alert(1)&gt;">');
+  assertStringIncludes(html, '<p class="shelf-meta">Grátis · 1 estrela</p>');
+  const island = between(html, '<script type="application/json" id="portal-data">', "</script>");
+  const ld = between(html, '<script type="application/ld+json">', "</script>");
+  assertStringIncludes(island, "\\u003c/script");
+  assertStringIncludes(ld, "\\u003c/script");
+  assertStringIncludes(ld, "\\u003cimg src=x");
+  assertEquals(JSON.parse(island).queries[1][1].name, evil);
+  assertEquals(JSON.parse(ld).itemListElement[0].name, item);
+});
+
+Deno.test("portal: sitemap.xml com a Prateleira logo depois da raiz só com shelf verdadeiro", async () => {
+  const data = fixtures();
+  data.app_portal_sitemap = { ...data.app_portal_sitemap, shelf: true };
+  const locs = async () => [...(await (await get(deps({ data }).handler, "/sitemap.xml")).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assertEquals(await locs(), ["http://127.0.0.1:8088/", "http://127.0.0.1:8088/prateleira", "http://127.0.0.1:8088/cursos/estrategia", `http://127.0.0.1:8088/cursos/estrategia/modulo-1/~${preview}`]);
+  data.app_portal_sitemap = { ...data.app_portal_sitemap, shelf: false };
+  assert(!(await locs()).includes("http://127.0.0.1:8088/prateleira"));
+  assertEquals(sitemapXml("https://a.b", { courses: [] }), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://a.b/</loc></url>\n</urlset>\n');
+});
+
+Deno.test("portal: imagem da Prateleira na versão atual pela chave prateleira e 302 na antiga", async () => {
+  const html = await (await get(deps({ data: withShelf() }).handler, "/prateleira")).text();
+  const current = ogImage(html).match(/([0-9a-f]{16})\.png$/)![1];
+  const stale = await get(deps({ data: withShelf() }).handler, "/portal-arquivos/imagem/prateleira/0123456789abcdef.png");
+  assertEquals(stale.status, 302);
+  assertEquals(stale.headers.get("location"), `http://127.0.0.1:8088/portal-arquivos/imagem/prateleira/${current}.png`);
+  await stale.body?.cancel();
+  const stored = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const hit = deps({ data: withShelf(), route: (url) => url.pathname === `/storage/v1/object/icarus-brand/share/prateleira-${current}.png` ? new Response(stored) : undefined });
+  const res = await get(hit.handler, `/portal-arquivos/imagem/prateleira/${current}.png`);
+  assertEquals([res.status, res.headers.get("content-type"), res.headers.get("cache-control")], [200, "image/png", "public, max-age=31536000, immutable"]);
+  assertEquals(new Uint8Array(await res.arrayBuffer()), stored);
+  assertEquals(rpcs(hit.requests).sort(), ["app_portal_shelf", "app_public_context"]);
+  const renamed = withShelf();
+  renamed.app_portal_shelf = { ...renamed.app_portal_shelf, intro: "Outra frase" };
+  assertNotEquals(ogImage(await (await get(deps({ data: renamed }).handler, "/prateleira")).text()), ogImage(html));
+});
+
+Deno.test("portal: rótulos, estrelas, data e imagem da Prateleira iguais aos de src/shelf.ts", () => {
+  assertEquals([starsText(1), starsText(950), starsText(1240)], ["1 estrela", "950 estrelas", "1,2 mil estrelas"]);
+  assertEquals(pushedText("2026-11-20T12:00:00Z"), "Última atualização em 20 de nov. de 2026");
+  assertEquals(githubImage("dono/organizador"), "https://opengraph.githubassets.com/1/dono/organizador");
 });

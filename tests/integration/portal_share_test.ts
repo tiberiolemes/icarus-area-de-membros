@@ -199,3 +199,9 @@ Deno.test("share: imagem guardada é servida sem gerar; ausente é gerada, guard
   assertEquals(error.status, 503);
   assert(!broken.requests.some((r) => r.method === "DELETE"));
 });
+
+Deno.test("share: contagem de itens da Prateleira", () => {
+  assertEquals(shareFacts({ item_count: 12 }), ["12 itens"]);
+  assertEquals(shareFacts({ item_count: 1 }), ["1 item"]);
+  assertEquals(shareFacts({ item_count: 0 }), []);
+});

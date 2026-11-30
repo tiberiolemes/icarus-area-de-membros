@@ -6,7 +6,8 @@ export const trimShelfText = (text: string, multiline = false) => multiline
   ? text.replaceAll("\r\n", "\n").replace(/^[\p{Zs}\t\n\r]+|[\p{Zs}\t\n\r]+$/gu, "")
   : text.replace(/^\p{Zs}+|\p{Zs}+$/gu, "");
 
-/** Ordem alfabética das categorias, a mesma no filtro da página e no painel (o banco ordena pela colação dele). */
+/** Ordem alfabética das categorias, a mesma no filtro da página e no painel (o banco ordena pela colação dele). Gêmea em
+ * supabase/functions/portal/html.ts, com as listas abaixo: mudar uma pede mudar a outra. */
 export const byShelfName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, "pt-BR");
 
 // Listas, rótulos, estrelas, data e imagem, daqui até githubImage: gêmeas de supabase/functions/portal/html.ts (Edge portal).

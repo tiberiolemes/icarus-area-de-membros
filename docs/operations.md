@@ -264,9 +264,9 @@ header {
 
 ## Portal público no servidor web
 
-Com o **Portal público** ligado, o catálogo (`/`), as páginas de curso e de aula de prévia (`/cursos/...`), o `sitemap.xml`, o `robots.txt` e os arquivos em `/portal-arquivos/` vêm da Edge `portal`. Ela devolve o `index.html` publicado com título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo visível já no HTML, para o Google e as prévias de link do WhatsApp, LinkedIn e Facebook. Com o portal desligado, ela devolve o mesmo `index.html` sem alteração (com `noindex,nofollow`) e 404 nos arquivos, mas continua na frente de todo acesso a `/`, inclusive dos membros, sem ganho. Por isso, acrescente o trecho abaixo só quando for ligar o portal.
+Com o **Portal público** ligado, o catálogo (`/`), as páginas de curso e de aula de prévia (`/cursos/...`), a Prateleira (`/prateleira`, com o módulo ligado), o `sitemap.xml`, o `robots.txt` e os arquivos em `/portal-arquivos/` vêm da Edge `portal`. Ela devolve o `index.html` publicado com título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo visível já no HTML, para o Google e as prévias de link do WhatsApp, LinkedIn e Facebook. Com o portal desligado, ela devolve o mesmo `index.html` sem alteração (com `noindex,nofollow`) e 404 nos arquivos, mas continua na frente de todo acesso a `/`, inclusive dos membros, sem ganho. Por isso, acrescente o trecho abaixo só quando for ligar o portal.
 
-Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página. Se o Caddy nem chegar à Edge (DNS, TLS ou conexão recusada), o `handle_errors` entrega o mesmo `index.html` em `/` e `/cursos/...`, com o status 502 do próprio Caddy, e a aplicação abre normalmente; o `sitemap.xml`, o `robots.txt` e os arquivos continuam com o 502 sem corpo.
+Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos três do portal, senão o `try_files` reescreve `/cursos/...` e `/prateleira` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página. Se o Caddy nem chegar à Edge (DNS, TLS ou conexão recusada), o `handle_errors` entrega o mesmo `index.html` em `/`, `/cursos/...` e `/prateleira`, com o status 502 do próprio Caddy, e a aplicação abre normalmente; o `sitemap.xml`, o `robots.txt` e os arquivos continuam com o 502 sem corpo.
 
 ```caddyfile
 dominio.com.br {
@@ -274,8 +274,9 @@ dominio.com.br {
     header {
         # cabeçalhos da seção anterior
     }
-    @portal_html path / /cursos/*
-    @portal_files path /sitemap.xml /robots.txt /portal-arquivos/*
+    @portal_html path / /cursos/* /prateleira /prateleira/
+    @portal_sitemap path /sitemap.xml
+    @portal_files path /robots.txt /portal-arquivos/*
     handle @portal_html {
         reverse_proxy https://projeto.supabase.co {
             rewrite /functions/v1/portal{uri}
@@ -288,6 +289,14 @@ dominio.com.br {
                 rewrite * /index.html
                 file_server
             }
+        }
+    }
+    handle @portal_sitemap {
+        reverse_proxy https://projeto.supabase.co {
+            rewrite /functions/v1/portal{uri}
+            header_up Host {upstream_hostport}
+            header_down Content-Type "application/xml; charset=utf-8"
+            header_down -Content-Security-Policy
         }
     }
     handle @portal_files {
@@ -310,14 +319,14 @@ dominio.com.br {
 }
 ```
 
-O Supabase hospedado entrega o HTML das Edge Functions como texto puro no domínio dele, por isso o Caddy fixa o `Content-Type` das páginas e remove a CSP da resposta, para valer só a do site. Numa instalação Docker, a origem do `reverse_proxy` é a da API local.
+O Supabase hospedado entrega o HTML das Edge Functions como texto puro no domínio dele, por isso o Caddy fixa o `Content-Type` das páginas e remove a CSP da resposta, para valer só a do site. O XML do `sitemap.xml` também chega como `text/plain`, por isso ele tem o matcher próprio `@portal_sitemap`, que fixa `application/xml`. Numa instalação Docker, a origem do `reverse_proxy` é a da API local.
 
 - A Edge lê o `index.html` em `APP_ORIGIN/index.html` ou no endereço de `PORTAL_SHELL_URL`, com prazo de 5 segundos e sem seguir redirecionamento, e o revalida com `If-None-Match` a cada pedido. Se ele estiver fora do ar, redirecionado ou sem `<div id="root"></div>` e o `meta robots` com `noindex,nofollow` (deploy em andamento, servidor mal configurado), a Edge responde 503 e o `handle_response` entrega o `index.html` estático. O pedido do `index.html` leva o cabeçalho `X-Icarus-Portal-Shell: 1`, e a Edge que o recebe responde 503 na hora, então uma origem que aponte de volta para a própria Edge não entra em laço.
 - As fontes da imagem de compartilhamento vêm de `/brand/Inter-Regular.ttf` e `/brand/Inter-SemiBold.ttf` na mesma origem do `index.html`.
 - Imagens de compartilhamento e capas saem com `Cache-Control: public, max-age=31536000, immutable`, porque o endereço muda com o conteúdo. As páginas, o `sitemap.xml` e o `robots.txt` saem com `no-cache`.
 - Ao desligar o portal, esconder ou despublicar um curso, a próxima resposta da Edge já é a página de hoje ou 404 com `noindex`, e a imagem e a capa deixam de ser servidas pela origem. Cópias em cache (navegador, CDN e prévias de link já geradas nas redes) e a imagem guardada no bucket `icarus-brand` podem continuar existindo até expirarem ou serem removidas.
 
-Confira com `caddy validate` antes de recarregar. Depois, `curl -sI https://dominio.com.br/` deve trazer 200, `text/html; charset=utf-8` e uma só `Content-Security-Policy`; `curl -sI https://dominio.com.br/index.html`, 200 sem redirecionamento; e `curl -s https://dominio.com.br/ | grep -c portal-static`, 1 com o portal ligado e 0 com ele desligado.
+Confira com `caddy validate` antes de recarregar. Depois, `curl -sI https://dominio.com.br/` deve trazer 200, `text/html; charset=utf-8` e uma só `Content-Security-Policy`; `curl -sI https://dominio.com.br/index.html`, 200 sem redirecionamento; `curl -s https://dominio.com.br/ | grep -c portal-static`, 1 com o portal ligado e 0 com ele desligado; `curl -s https://dominio.com.br/prateleira | grep -c portal-static`, 1 com o portal e a Prateleira ligados; e `curl -sI https://dominio.com.br/sitemap.xml | grep -i content-type`, `application/xml; charset=utf-8`.
 
 ## Edge Functions e secrets
 

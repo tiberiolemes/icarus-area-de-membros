@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { clients, defaults, type Dependencies } from "../_shared/client.ts";
 import { appOrigin, HttpError, type Env } from "../_shared/http.ts";
-import { catalogPage, coursePage, injectPage, lessonPage, robotsTxt, sitemapXml, type CatalogArgs, type PortalCard, type PortalCatalog, type PortalContext, type PortalCourse, type PortalLesson, type PortalPage, type PortalSitemap } from "./html.ts";
+import { catalogPage, coursePage, injectPage, lessonPage, robotsTxt, shelfPage, sitemapXml, type CatalogArgs, type PortalCard, type PortalCatalog, type PortalContext, type PortalCourse, type PortalLesson, type PortalPage, type PortalShelf, type PortalSitemap } from "./html.ts";
 import { shareFacts, shareImage, shareVersion, type ShareCard } from "./share.ts";
 
 const slug = "[a-z0-9]+(?:-[a-z0-9]+)*", uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", version = "[0-9a-f]{16}";
@@ -10,8 +10,10 @@ const routes = {
   course: route(`/cursos/(${slug})/?`),
   // O `~` pode chegar codificado (%7E) de quem normaliza o endereço.
   lesson: route(`/cursos/(${slug})/(${slug})/(?:~|%7[Ee])(${uuid})`),
+  shelf: route("/prateleira/?"),
   cover: route(`/portal-arquivos/capa/(${slug})/(${uuid})`),
   catalogImage: route(`/portal-arquivos/imagem/catalogo/(${version})\\.png`),
+  shelfImage: route(`/portal-arquivos/imagem/prateleira/(${version})\\.png`),
   courseImage: route(`/portal-arquivos/imagem/curso/(${slug})/(${version})\\.png`),
 };
 const coverTypes: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
@@ -28,7 +30,7 @@ async function call<T>(client: SupabaseClient, name: string, args?: Record<strin
   const { data, error } = await client.rpc(name, args);
   if (!error) return data as T;
   if (error.message === "Portal indisponível.") throw new Refused(true);
-  if (error.message === "Curso indisponível." || error.message === "Aula indisponível.") throw new Refused(false);
+  if (["Curso indisponível.", "Aula indisponível.", "Prateleira indisponível."].includes(error.message)) throw new Refused(false);
   throw unavailable();
 }
 
@@ -73,12 +75,13 @@ async function share(ctx: PortalContext, title: string, description: string, fac
 // O cartão do catálogo usa o total sem busca (ruling 14); o summary do curso já vem em texto puro de app_private.plain_text.
 const catalogShare = (ctx: PortalContext, data: PortalCatalog) => share(ctx, data.title, data.subtitle ?? "", shareFacts({ course_count: data.total }));
 const courseShare = (ctx: PortalContext, course: PortalCard) => share(ctx, course.title, course.summary ?? "", shareFacts(course));
-const imagePath = (key: string) => key === "catalogo" ? "/portal-arquivos/imagem/catalogo/" : `/portal-arquivos/imagem/curso/${key.slice(6)}/`;
+const shelfShare = (ctx: PortalContext, data: PortalShelf) => share(ctx, data.name, data.intro ?? "", shareFacts({ item_count: data.items.length }));
+const imagePath = (key: string) => key === "catalogo" || key === "prateleira" ? `/portal-arquivos/imagem/${key}/` : `/portal-arquivos/imagem/curso/${key.slice(6)}/`;
 
 async function shareResponse(d: Dependencies, admin: SupabaseClient, origin: string, key: string, current: Share, requested: string, logoPath: string | null) {
   if (current.version !== requested) return new Response(null, { status: 302, headers: { Location: `${origin}${imagePath(key)}${current.version}.png`, "Cache-Control": "no-cache" } });
   // A versão é sempre a calculada aqui, nunca a do endereço; os dois formatos ainda são conferidos antes do Storage.
-  if (!/^(catalogo|curso-[a-z0-9-]+)$/.test(key) || !/^[0-9a-f]{16}$/.test(current.version)) throw unavailable();
+  if (!/^(catalogo|prateleira|curso-[a-z0-9-]+)$/.test(key) || !/^[0-9a-f]{16}$/.test(current.version)) throw unavailable();
   const png = await shareImage(d, admin, key, current.version, current.card, logoPath, new URL(shellUrl(d)));
   return new Response(png as Uint8Array<ArrayBuffer>, { headers: { "Content-Type": "image/png", "Cache-Control": immutable } });
 }
@@ -132,6 +135,10 @@ async function respond(d: Dependencies, req: Request): Promise<Response> {
     const [ctx, data] = await file(Promise.all([context(), call<PortalCatalog>(c.user, "app_portal_catalog")]));
     return shareResponse(d, c.admin, origin, "catalogo", await catalogShare(ctx, data), m[1], ctx.logo_dark ?? null);
   }
+  if ((m = path.match(routes.shelfImage))) {
+    const [ctx, data] = await file(Promise.all([context(), call<PortalShelf>(c.user, "app_portal_shelf")]));
+    return shareResponse(d, c.admin, origin, "prateleira", await shelfShare(ctx, data), m[1], ctx.logo_dark ?? null);
+  }
   if ((m = path.match(routes.courseImage))) {
     const [ctx, data] = await file(Promise.all([context(), call<PortalCourse>(c.user, "app_portal_course", { p_slug: m[1] })]));
     return shareResponse(d, c.admin, origin, `curso-${m[1]}`, await courseShare(ctx, data.course), m[2], ctx.logo_dark ?? null);
@@ -141,6 +148,12 @@ async function respond(d: Dependencies, req: Request): Promise<Response> {
     const [ctx, data, all] = await Promise.all([context(), call<PortalCatalog>(c.user, "app_portal_catalog", args), args.p_query ? call<PortalCatalog>(c.user, "app_portal_catalog") : null]);
     const image = await catalogShare(ctx, all ?? data);
     return catalogPage(ctx, data, origin, `${origin}${imagePath("catalogo")}${image.version}.png`, args, logoUrl(d.env, ctx.logo_light));
+  });
+  // Busca e filtros ficam no endereço e são da página React: com consulta, fora do índice, com o mesmo canônico.
+  if (routes.shelf.test(path)) return page(d, req.signal, async () => {
+    const [ctx, data] = await Promise.all([context(), call<PortalShelf>(c.user, "app_portal_shelf")]);
+    const image = await shelfShare(ctx, data);
+    return shelfPage(ctx, data, origin, `${origin}${imagePath("prateleira")}${image.version}.png`, logoUrl(d.env, ctx.logo_light), !url.search);
   });
   if ((m = path.match(routes.course))) {
     const courseSlug = m[1];

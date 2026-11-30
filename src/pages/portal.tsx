@@ -22,16 +22,21 @@ import { PublicFrame } from "./access";
 export function PortalRoute<T>({ name, args, children }: { name: string; args: Record<string, unknown>; children: (data: T) => ReactNode }) {
   const { pathname, search } = useLocation();
   const { session } = useAuth();
+  // O contexto vem na ilha da Edge com o portal ligado; desligado, é o único pedido antes de ir para a área, como hoje.
+  const context = useRpc<{ portal_enabled?: boolean }>("app_public_context");
+  const open = !session && context.data?.portal_enabled === true;
   // A chave é a do useRpc, a mesma da ilha #portal-data; ao buscar ou paginar, a lista anterior fica até a nova chegar.
-  const query = useQuery({ queryKey: [name, args], queryFn: () => rpc<T>(name, args), enabled: !session, placeholderData: keepPreviousData });
-  const pending = !session && query.isPending;
+  const query = useQuery({ queryKey: [name, args], queryFn: () => rpc<T>(name, args), enabled: open, placeholderData: keepPreviousData });
+  const pending = !session && (context.isPending || (open && query.isPending));
   useLayoutEffect(() => {
     if (!pending) dropPortalStatic();
     return () => dropPortalStatic();
   }, [pending]);
   const member = memberPath(pathname);
   const error = query.error as { code?: string; message?: string } | null;
-  if (session || error?.message === "Portal indisponível.") return <Navigate replace to={member + search} />;
+  if (session || (context.data && !open) || error?.message === "Portal indisponível.") return <Navigate replace to={member + search} />;
+  // Sem o contexto, nem a moldura do visitante: o carregando, ou a falha com nova tentativa.
+  if (!context.data) return <QueryState query={context}>{null}</QueryState>;
   return (
     <PublicFrame portal={{ returnTo: member }}>
       {/* Recusa do servidor (curso ou aula indisponível) é página inexistente; queda de conexão mostra o erro com nova tentativa. */}

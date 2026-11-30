@@ -23,7 +23,7 @@ const catalog = (items: PortalCard[], fields: Partial<PortalCatalog> = {}): Port
 const home = { p_query: "", p_page: 1, p_sort: "recent" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
-let registration = false;
+let registration = false, portal: boolean | undefined = true, contextGate = Promise.resolve();
 function portalFetch(reply: (args: Record<string, unknown>) => Response = () => json(catalog([card("estrategia"), card("vendas")]))) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -31,7 +31,10 @@ function portalFetch(reply: (args: Record<string, unknown>) => Response = () => 
     if (url.endsWith("/auth/v1/user")) return json({ id: "membro-1", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
     const name = url.split("/rpc/")[1] ?? url, args = init?.body ? JSON.parse(String(init.body)) : {};
     calls.push({ name, args });
-    if (name === "app_public_context") return json({ name: "Escola", registration_enabled: registration });
+    if (name === "app_public_context") {
+      await contextGate;
+      return json({ name: "Escola", registration_enabled: registration, portal_enabled: portal });
+    }
     if (name.startsWith("app_portal_")) return reply(args);
     return json({});
   }));
@@ -55,7 +58,10 @@ function island(queries: unknown) {
   return doc;
 }
 
-beforeEach(() => { cache.clear(); localStorage.clear(); sessionStorage.clear(); registration = false; vi.stubGlobal("scrollTo", vi.fn()); });
+beforeEach(() => {
+  cache.clear(); localStorage.clear(); sessionStorage.clear(); registration = false; portal = true; contextGate = Promise.resolve();
+  vi.stubGlobal("scrollTo", vi.fn());
+});
 afterEach(() => { cleanup(); cache.clear(); dropPortalStatic(); vi.unstubAllGlobals(); });
 
 describe("ilha de dados do portal", () => {
@@ -133,7 +139,7 @@ describe("catálogo do visitante", () => {
     const calls = portalFetch();
     document.body.insertAdjacentHTML("afterbegin", '<div id="portal-static"><h1>Cursos de gestão</h1></div><script type="application/json" id="portal-data"></script>');
     document.getElementById("portal-data")!.textContent = JSON.stringify({ queries: [
-      [["app_public_context", {}], { name: "Escola", registration_enabled: false }], [["app_portal_catalog", home], catalog([card("estrategia")])]] });
+      [["app_public_context", {}], { name: "Escola", registration_enabled: false, portal_enabled: true }], [["app_portal_catalog", home], catalog([card("estrategia")])]] });
     seedPortalData(document, cache);
     mount();
     expect(screen.getByRole("heading", { level: 1, name: "Cursos de gestão" })).toBeInTheDocument();
@@ -147,7 +153,47 @@ describe("catálogo do visitante", () => {
 });
 
 describe("rota pública", () => {
-  it("com o portal desligado, leva à área de membros", async () => {
+  it.each([
+    ["/?q=estr", "/app/cursos?q=estr", <PortalHome />],
+    ["/cursos/a/b/~id", "/app/cursos/a/b/~id", <PortalRoute name="app_portal_lesson" args={{ p_id: "id" }}>{() => <h1>Aula</h1>}</PortalRoute>],
+  ])("com o portal desligado, %s vai direto para %s, sem a moldura do visitante nem pedir o portal", async (url, target, page) => {
+      portal = false;
+      let release = () => {};
+      contextGate = new Promise<void>((resolve) => { release = resolve; });
+      const calls = portalFetch();
+      mount(url, page);
+      // Enquanto o contexto não chega, só o carregando, como na tela de hoje.
+      expect(await screen.findByRole("status", { name: "Carregando conteúdo" })).toBeInTheDocument();
+      expect(screen.queryByRole("banner")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Entrar" })).toBeNull();
+      release();
+      expect(await screen.findByTestId("location")).toHaveTextContent(target);
+      expect(calls.filter((call) => call.name.startsWith("app_portal_"))).toEqual([]);
+    });
+
+  it("contexto sem portal_enabled (banco ainda sem a migration) vale como portal desligado", async () => {
+    portal = undefined;
+    const calls = portalFetch();
+    mount("/");
+    expect(await screen.findByTestId("location")).toHaveTextContent("/app/cursos");
+    expect(calls.filter((call) => call.name.startsWith("app_portal_"))).toEqual([]);
+  });
+
+  it("falha ao ler o contexto mostra o erro com nova tentativa, sem a moldura do visitante", async () => {
+    let fail = true;
+    portalFetch();
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => fail && String(input).endsWith("/app_public_context")
+      ? json({ code: "PGRST002", message: "Could not query the database" }, 503) : base(input, init));
+    mount();
+    expect(await screen.findByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).toBeNull();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Cursos de gestão" })).toBeInTheDocument();
+  });
+
+  it("portal desligado depois de a página abrir (recusa da RPC) também leva à área de membros", async () => {
     portalFetch(() => json({ code: "P0001", message: "Portal indisponível." }, 400));
     mount("/?q=estr");
     expect(await screen.findByTestId("location")).toHaveTextContent("/app/cursos?q=estr");

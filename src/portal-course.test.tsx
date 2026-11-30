@@ -45,7 +45,7 @@ function stub({ course = () => json(courseData()), lesson = (args) => json(lesso
     if (url.endsWith("/auth/v1/user")) return json({ id: "membro-1", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
     const name = url.includes("/rpc/") ? url.split("/rpc/")[1] : url.split("/functions/v1/")[1];
     calls.push({ name, args });
-    if (name === "app_public_context") return json({ name: "Escola", registration_enabled: registration });
+    if (name === "app_public_context") return json({ name: "Escola", registration_enabled: registration, portal_enabled: true });
     if (name === "app_portal_course") return course(args);
     if (name === "app_portal_lesson") return lesson(args);
     if (name === "media") return media(args);

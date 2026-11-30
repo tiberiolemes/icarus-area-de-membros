@@ -259,7 +259,7 @@ it("Logotipo mostra a logo em uso e o link para baixá-la", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: "Logotipo" }));
   let panel = screen.getByRole("tabpanel", { name: "Logotipo" });
   expect(within(panel).getByText("Logo de Plataforma e marca")).toBeInTheDocument();
-  expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("href", storage + lightLogo);
+  expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("href", storage + lightLogo + "?download=");
   expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("download");
   view.unmount();
   cache.clear();
@@ -269,7 +269,7 @@ it("Logotipo mostra a logo em uso e o link para baixá-la", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: "Logotipo" }));
   panel = screen.getByRole("tabpanel", { name: "Logotipo" });
   expect(within(panel).getByText("Logo exclusiva da tela de acesso")).toBeInTheDocument();
-  expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("href", storage + accessLogo);
+  expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("href", storage + accessLogo + "?download=");
 });
 
 it("imagem de 1920 × 1080 vira o fundo Imagem, aparece na prévia e só o arquivo otimizado sobe", async () => {
@@ -358,6 +358,15 @@ it("Trocar logo mostra o arquivo escolhido na linha e na prévia, e Salvar envia
   expect(await within(panel).findByText("nova-logo.png")).toBeInTheDocument();
   expect(preview().querySelector(".access-logo img")).toHaveAttribute("src", "blob:nova-logo.png");
   expect(within(panel).getByRole("button", { name: "Remover logo exclusiva" })).toBeInTheDocument();
+  // Com o Form alterado, como no navegador (o campo de arquivo dispara input), Baixar não passa pelo aviso de saída.
+  fireEvent.input(screen.getByLabelText("Trocar logo", { selector: "input" }));
+  expect(leaving()).toBe(true);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const download = within(panel).getByRole("link", { name: "Baixar logo" });
+  expect(download).toHaveAttribute("href", "blob:nova-logo.png");
+  expect(download).toHaveAttribute("download", "nova-logo.png");
+  fireEvent.click(download);
+  expect(confirm).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
   expect(await screen.findByText("Tela de acesso salva.")).toBeInTheDocument();
   expect(sent().get("logo")).toBe(logo);

@@ -251,7 +251,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
               onClick={() => backgroundInput.current?.click()}>
               <span aria-hidden="true"><ImageIcon size={24} /></span>
               <strong id="access-attach">Anexar imagem</strong>
-              <small id="access-attach-hint">Formatos: PNG, JPG ou WebP (até 500 KB depois de otimizada) · Tamanho mínimo: 1920 × 1080 pixels</small>
+              <small id="access-attach-hint">Formatos: PNG, JPG ou WebP (até 500 KB depois de otimizada) · Tamanho mínimo: <span>1920 × 1080</span> pixels</small>
             </button>
             <input ref={backgroundInput} type="file" accept={backgroundTypes} hidden aria-labelledby="access-attach"
               onChange={(event) => void choose("background", event.currentTarget, chooseBackground,
@@ -281,8 +281,10 @@ function AccessEditor({ context }: { context: PublicContext }) {
                     <Trash2 size={20} aria-hidden="true" />
                   </button>
                 )}
+                {/* Nova aba: o aviso de saída deixa passar, e o Storage, em outra origem, ignora download; ?download= pede o anexo. */}
                 {(draft.logo || download) && (
-                  <a className="button icon-button" href={draft.logo?.url ?? download!} download={draft.logo?.file.name ?? ""} aria-label="Baixar logo" title="Baixar logo">
+                  <a className="button icon-button" href={draft.logo?.url ?? `${download}?download=`} download={draft.logo?.file.name ?? ""}
+                    target="_blank" rel="noopener noreferrer" aria-label="Baixar logo" title="Baixar logo">
                     <Download size={20} aria-hidden="true" />
                   </a>
                 )}

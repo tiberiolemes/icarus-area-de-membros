@@ -1319,7 +1319,7 @@ export const teamArticles: HelpArticle[] = [
           "Abra a aba **Plano de fundo**.",
           "Em **Planos de fundo**, clique numa das amostras: **Padrão**, **Anéis**, **Grade**, **Linhas**, **Pontos**, **Xadrez**, **Mosaico** ou **Gradiente**.",
         ],
-        note: "O **Padrão** é um fundo escuro neutro. Os outros são coloridos e usam a **Cor da marca**, que aparece no alto da aba. Para trocá-la, clique em **Alterar a cor da marca**, que leva ao campo em [Plataforma e marca](/ajuda/marca-da-plataforma).",
+        note: "O **Padrão** é um fundo escuro neutro. Os outros são coloridos e usam a **Cor da marca**, que aparece no alto da aba. Para trocá-la, clique em **Alterar a cor da marca**, que leva ao campo em [Plataforma e marca](/ajuda/marca-da-plataforma). Salvar com um fundo pronto apaga a imagem enviada; para voltar a ela, envie de novo.",
       },
       {
         title: "Usar uma imagem própria no fundo",

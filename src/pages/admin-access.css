@@ -283,6 +283,7 @@
   text-align: start;
 }
 .admin-settings .admin-access-attach:hover { background: var(--stitch-surface-hover); }
+.admin-access-attach > small > span { white-space: nowrap; }
 .admin-access-attach > span {
   display: grid;
   grid-row: span 2;

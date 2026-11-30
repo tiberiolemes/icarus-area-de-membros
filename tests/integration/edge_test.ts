@@ -1213,6 +1213,27 @@ Deno.test("gravação recusada da tela de acesso apaga os arquivos novos", async
     equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [newLogo, newBackground] }]);
   }
 });
+// Recusas de app_brand_asset_begin: só o limite de 10 arquivos por minuto vira 429; as outras seguem no 422 genérico.
+const generic = "Operação não autorizada ou indisponível. Confira os dados e tente novamente.";
+const beginRefusals = [
+  ["Muitas solicitações. Aguarde um minuto.", 429, "RATE_LIMITED", "Muitas tentativas. Aguarde um minuto e tente novamente."],
+  ["Formato de imagem não permitido.", 422, "REQUEST_REJECTED", generic],
+  ["Operação não permitida.", 422, "REQUEST_REJECTED", generic],
+] as const;
+const refusedBegin = (message: string) => brandDeps((url) => url.pathname.endsWith("app_brand_asset_begin") ? response({ code: "P0001", message }, 400) : undefined);
+Deno.test("limite de arquivos da marca no begin responde 429 com a frase do limite na logo e na tela de acesso", async () => {
+  for (const [refusal, status, code, message] of beginRefusals) {
+    for (const send of [
+      (d: Dependencies) => sendLogo(d, new File([pngLogo(960, 240)], "logo.png", { type: "image/png" })),
+      (d: Dependencies) => sendAccess(d, { ...accessSettings, background: "image" }, accessFiles()),
+    ]) {
+      const { d, requests } = refusedBegin(refusal);
+      const result = await send(d);
+      equal([result.status, (await result.json()).error], [status, { code, message }]);
+      assert(!requests.some((r) => r.url.includes("/storage/") || r.url.includes("_commit")), `${refusal}: nada gravado`);
+    }
+  }
+});
 Deno.test("segundo envio falhando depois do primeiro apaga os dois arquivos novos e não chega ao commit", async () => {
   const { d, requests } = brandDeps((url, init) =>
     url.pathname.endsWith("app_brand_asset_begin") ? response(JSON.parse(String(init.body)).p_variant === "access_logo" ? newLogo : newBackground)

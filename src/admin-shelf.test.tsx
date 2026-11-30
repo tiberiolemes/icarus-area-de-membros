@@ -236,6 +236,24 @@ it("recusa ao renomear ou excluir categoria pede a lista de novo", async () => {
   await waitFor(() => expect(count("app_admin_shelf")).toBeGreaterThan(before));
 });
 
+it("recusa ao excluir categoria que outra aba acabou de usar continua na linha, com o foco nela, depois da lista nova", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  show("/admin/prateleira");
+  const section = await screen.findByRole("region", { name: "Categorias" });
+  const categoryRow = () => within(section).getByText("Escrita", { selector: "strong" }).closest("li")!;
+  // Outra aba pôs um item em Escrita: a próxima leitura já vem com 1 item, e o banco recusa a exclusão.
+  shelf.categories = shelf.categories.map((category) => category.id === writing ? { ...category, item_count: 1 } : category);
+  refuse.app_admin_delete_shelf_category = "Esta categoria tem itens. Mude esses itens de categoria antes de excluir.";
+  const button = within(categoryRow()).getByRole("button", { name: "Excluir Escrita" });
+  button.focus();
+  fireEvent.click(button);
+  expect(await within(categoryRow()).findByText("1 item")).toBeInTheDocument();
+  expect(within(categoryRow()).queryByRole("button", { name: "Excluir Escrita" })).toBeNull();
+  expect(within(categoryRow()).getByRole("alert")).toHaveTextContent("Esta categoria tem itens. Mude esses itens de categoria antes de excluir.");
+  await waitFor(() => expect(categoryRow().contains(document.activeElement)).toBe(true));
+  expect(document.activeElement).not.toBe(document.body);
+});
+
 it("Excluir item tira o item da lista na hora, antes da leitura nova, sem passar por Item indisponível.", async () => {
   show(`/admin/prateleira/${A}`);
   expect(await screen.findByRole("heading", { level: 1, name: "Editar item" })).toBeInTheDocument();

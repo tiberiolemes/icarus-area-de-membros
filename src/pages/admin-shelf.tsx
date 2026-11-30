@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Eye, Library, ListOrdered, Pencil, Plus, Tags, Type } from "lucide-react";
-import { cache, rpc, useRpc } from "../api";
+import { cache, errorMessage, rpc, useRpc } from "../api";
 import { useBootstrap } from "../auth";
 import { shelfLabel, useModules } from "../modules";
 import { byShelfName, optionLabel, shelfCosts, shelfKinds, shelfLevels, trimShelfText, type AdminShelfData } from "../shelf";
@@ -37,12 +37,15 @@ async function saveOrder(ordered: Row[]) {
 }
 
 function CategoryRow({ category, onRenamed, onDeleted }: { category: Category; onRenamed: () => void; onDeleted: () => void }) {
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = useState(false),
+    [refusal, setRefusal] = useState("");
+  const notice = useRef<HTMLDivElement>(null);
   return (
     <li>
       <div>
         <strong>{category.name}</strong>
         <span className="shelf-admin-meta">{itemCount(category.item_count)}</span>
+        {refusal && <div tabIndex={-1} ref={notice}><Notice error>{refusal}</Notice></div>}
       </div>
       <div className="actions">
         <Modal title="Renomear categoria" open={renaming} onOpenChange={setRenaming}
@@ -62,11 +65,17 @@ function CategoryRow({ category, onRenamed, onDeleted }: { category: Category; o
         </Modal>
         {category.item_count === 0 && (
           <Action aria-label={`Excluir ${category.name}`} confirm={`Excluir a categoria ${category.name}?`} run={async () => {
+            setRefusal("");
             try {
               await rpc("app_admin_delete_shelf_category", { p_id: category.id });
-            } finally {
+            } catch (error) {
+              // A recusa fica na linha, e não no Action: com um item vindo de outra aba, a lista nova tira o botão.
+              setRefusal(errorMessage(error));
               await refresh();
+              requestAnimationFrame(() => notice.current?.focus());
+              return;
             }
+            await refresh();
             onDeleted();
           }}>
             Excluir

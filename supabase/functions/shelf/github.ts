@@ -23,6 +23,8 @@ export async function fetchRepo(d: Dependencies, repo: string): Promise<GithubRe
   const status = response.url.startsWith("https://api.github.com/") ? response.status : 0;
   if (status !== 200) {
     await response.body?.cancel().catch(() => {});
+    // Token inválido ou revogado pararia toda rodada sem rastro; o aviso vai ao log da função, sem o valor do token.
+    if (status === 401 && token) console.warn("O GitHub recusou o GITHUB_TOKEN da Edge shelf (401). Troque ou remova o secret.");
     return status === 404 || status === 451 ? "gone" : status === 401 || status === 403 || status === 429 ? "limited" : "retry";
   }
   const data = await response.json().catch(() => null);

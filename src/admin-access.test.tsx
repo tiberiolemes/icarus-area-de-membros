@@ -163,6 +163,33 @@ it("Cancelar volta ao salvo sem chamar o servidor, e só a alteração pendente 
   expect(edge).not.toHaveBeenCalled();
 });
 
+it("o aviso de saída segue a alteração real: digitar e apagar, arquivo recusado e logo nova removida não avisam", async () => {
+  show();
+  const title = await screen.findByRole("textbox", { name: "Título de destaque" });
+  fireEvent.input(title, { target: { value: "Oi" } });
+  expect(leaving()).toBe(true);
+  fireEvent.input(title, { target: { value: "" } });
+  expect(leaving()).toBe(false);
+
+  // Como no navegador, escolher arquivo dispara input no formulário.
+  fireEvent.click(screen.getByRole("tab", { name: "Plano de fundo" }));
+  size = { width: 1280, height: 720 };
+  fireEvent.input(screen.getByLabelText("Anexar imagem", { selector: "input" }));
+  choose("Anexar imagem", new File([pngBytes()], "pequena.png", { type: "image/png" }));
+  await waitFor(() => expect(screen.getByRole("tabpanel", { name: "Plano de fundo" })).toHaveTextContent("A imagem precisa ter pelo menos 1920 × 1080 pixels."));
+  expect(leaving()).toBe(false);
+
+  fireEvent.click(screen.getByRole("tab", { name: "Logotipo" }));
+  const panel = screen.getByRole("tabpanel", { name: "Logotipo" });
+  size = { width: 960, height: 240 };
+  fireEvent.input(screen.getByLabelText("Trocar logo", { selector: "input" }));
+  choose("Trocar logo", new File([pngBytes()], "nova-logo.png", { type: "image/png" }));
+  expect(await within(panel).findByText("nova-logo.png")).toBeInTheDocument();
+  expect(leaving()).toBe(true);
+  fireEvent.click(within(panel).getByRole("button", { name: "Remover logo exclusiva" }));
+  expect(leaving()).toBe(false);
+});
+
 it("recusa título longo antes do servidor e mantém o rascunho quando o servidor recusa", async () => {
   show();
   const title = await screen.findByRole("textbox", { name: "Título de destaque" });
@@ -280,12 +307,16 @@ it("imagem de 1920 × 1080 vira o fundo Imagem, aparece na prévia e só o arqui
   expect(within(panel).getByRole("button", { name: "Anexar imagem" }))
     .toHaveAccessibleDescription("Formatos: PNG, JPG ou WebP (até 500 KB depois de otimizada) · Tamanho mínimo: 1920 × 1080 pixels");
   expect(screen.getByLabelText("Anexar imagem", { selector: "input" })).toHaveAttribute("accept", "image/png,image/jpeg,image/webp");
+  // A região viva já existe vazia; só o texto muda, para o leitor de tela anunciar.
+  const status = within(panel).getByRole("status");
+  expect(status).toBeEmptyDOMElement();
   const original = new File([pngBytes()], "praia.png", { type: "image/png" });
   choose("Anexar imagem", original);
-  expect(within(panel).getByRole("status")).toHaveTextContent("Otimizando a imagem…");
+  expect(within(panel).getByRole("status")).toBe(status);
+  expect(status).toHaveTextContent("Otimizando a imagem…");
 
   expect(await within(panel).findByRole("radio", { name: "Imagem" })).toBeChecked();
-  expect(within(panel).queryByRole("status")).toBeNull();
+  expect(status).toBeEmptyDOMElement();
   expect(createImageBitmap).toHaveBeenCalledWith(original);
   expect(optimizeFile).toHaveBeenCalledWith(original);
   expect(preview().querySelector<HTMLElement>(".access-visual")!.style.backgroundImage).toContain("blob:fundo.webp");

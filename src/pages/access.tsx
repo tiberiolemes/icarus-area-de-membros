@@ -18,7 +18,7 @@ import type { Profile } from "../api";
 import { useAuth, useBootstrap } from "../auth";
 import { Captcha, captchaToken, resetCaptcha } from "../captcha";
 import { brandAssetUrl } from "../brand";
-import { AccessLayout, InstallationLogo } from "../access-layout";
+import { AccessBrand, AccessLayout, InstallationLogo, accessColor } from "../access-layout";
 import { readAccessScreen } from "../access-screen";
 import { readModules, shelfLabel } from "../modules";
 import {
@@ -76,7 +76,7 @@ export function PublicFrame({ children, portal }: { children: React.ReactNode; p
         {portal && readModules(context.data?.modules).shelf && (
           <nav className="portal-links" aria-label="Seções do portal">
             <NavLink to="/" end>Cursos</NavLink>
-            <NavLink to="/prateleira">{shelfLabel(context.data?.shelf_name)}</NavLink>
+            <NavLink to="/prateleira" end>{shelfLabel(context.data?.shelf_name)}</NavLink>
           </nav>
         )}
         {portal ? (
@@ -106,18 +106,15 @@ export function AccessFrame({ children }: { children: ReactNode }) {
   const context = useQuery({ queryKey: ["app_public_context", {}], queryFn: () => rpc<PublicContext>("app_public_context"),
     placeholderData: keepPreviousData });
   if (context.isPending) return <main id="main" className="access-loading"><Loading /></main>;
-  const data = context.data, name = data?.name || "Icarus";
+  const data = context.data;
   const screen = readAccessScreen(data?.access_screen), logo = brandAssetUrl(screen.logo_path);
   return (
-    <AccessLayout screen={screen} color={/^#[0-9a-f]{6}$/i.test(data?.brand_color ?? "") ? data!.brand_color! : "#000000"}
+    <AccessLayout screen={screen} color={accessColor(data)}
       imageUrl={screen.background === "image" ? brandAssetUrl(screen.background_path) : null}
       help={readModules(data?.modules).help}
-      logo={<Link to={data?.portal_enabled ? "/" : "/entrar"} aria-label={`${name}, início`}
-        className={["access-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ")}>
-        <InstallationLogo context={data} override={logo ? { src: logo, ratio: screen.logo_ratio ?? undefined } : null} />
-      </Link>}>
+      logo={<AccessBrand context={data} override={logo ? { src: logo, ratio: screen.logo_ratio ?? undefined } : null} />}>
       {children}
-      <RouteFocus name={name} />
+      <RouteFocus name={data?.name || "Icarus"} />
     </AccessLayout>
   );
 }

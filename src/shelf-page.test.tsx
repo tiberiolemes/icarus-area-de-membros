@@ -160,6 +160,22 @@ describe("página do membro", () => {
     expect(screen.getByText(`Mostrando ${expected.length} de 3`)).toBeInTheDocument();
   });
 
+  // O Safari não foca a caixa de seleção no clique: o foco fica no body, e a página não pode voltar ao título nem ao topo.
+  it.each(["Sem custo", "Só os testados"])("%s clicado sem foco na caixa não leva o foco ao título nem rola ao topo", async (name) => {
+    shelfFetch();
+    mountMember();
+    const title = await screen.findByRole("heading", { level: 1, name: "Ferramentas" });
+    await waitFor(() => expect(title).toHaveFocus());
+    title.blur();
+    const scroll = vi.mocked(window.scrollTo);
+    scroll.mockClear();
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name })).toBeChecked());
+    await settle();
+    expect(title).not.toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
   it("busca sem resultado oferece Limpar filtros, que volta ao endereço sem parâmetros", async () => {
     shelfFetch();
     mountMember("/app/prateleira?q=zzz&gratis=1");
@@ -258,6 +274,20 @@ describe("estrelas e data do GitHub", () => {
     expect(screen.getByText("Mostrando 3 de 3")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(named(calls, "app_shelf")).toBe(1);
+  });
+
+  it("com a Edge respondendo corpo nulo, a página continua igual, sem rejeição solta", async () => {
+    const rejections: unknown[] = [], listen = (reason: unknown) => { rejections.push(reason); };
+    process.on("unhandledRejection", listen);
+    try {
+      const calls = shelfFetch(due, () => json(null));
+      mountMember();
+      await waitFor(() => expect(named(calls, "shelf")).toBe(1));
+      await settle();
+      expect(screen.getByText("Mostrando 3 de 3")).toBeInTheDocument();
+      expect(named(calls, "app_shelf")).toBe(1);
+      expect(rejections).toEqual([]);
+    } finally { process.off("unhandledRejection", listen); }
   });
 
   it("montar de novo antes de 10 minutos não chama, e depois de 10 minutos chama", async () => {

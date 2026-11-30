@@ -114,6 +114,14 @@ it("na tela dividida, o lado visual leva o fundo na cor da marca e o formulário
   expect(document.querySelector("header.public-top")).toBeNull();
 });
 
+it.each(["split", "classic"] as const)("com a Central de ajuda desligada, o layout %s fica sem o link dela", async (layout) => {
+  reply = context({ layout }, { modules: { help: false } });
+  mount("/entrar");
+  await login();
+  expect(screen.getByRole("link", { name: "Termos de uso" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Central de ajuda" })).toBeNull();
+});
+
 it("com o portal ligado, a logo da tela de acesso leva ao catálogo", async () => {
   reply = context({}, { portal_enabled: true });
   mount("/entrar");

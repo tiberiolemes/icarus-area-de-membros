@@ -35,12 +35,13 @@ const itemB: Item = {
   id: B, name: "B", url: "https://exemplo.com.br/b", kind: "app", category_id: null, description: "Faz B", uses: [], alternative_to: "",
   getting_started: "", level: "medium", requirements: [], cost: "paid", tested: false, featured: false, github: null, status: "draft",
 };
-let shelf: AdminShelfData, shelfOn: boolean, refuse: Record<string, string>;
+let shelf: AdminShelfData, shelfOn: boolean, refuse: Record<string, string>, hold: Partial<Record<string, Promise<void>>>;
 let calls: { name: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
   shelfOn = true;
   refuse = {};
+  hold = {};
   calls = [];
   // O banco já manda as categorias em ordem; aqui ao contrário, para o painel provar que ordena pelo pt-BR.
   shelf = { name: "Ferramentas", intro: "", items: [{ ...itemA }, { ...itemB }],
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const name = String(input).split("/").at(-1)!, body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
     calls.push({ name, body });
+    if (hold[name]) await hold[name];
     if (refuse[name]) return Response.json({ message: refuse[name], code: "P0001" }, { status: 400 });
     switch (name) {
       case "app_bootstrap":
@@ -208,6 +210,53 @@ it("Categorias em ordem alfabética: contagem, exclusão só sem itens, criar e 
   fireEvent.click(within(dialog).getByRole("button", { name: "Salvar categoria" }));
   expect(await screen.findByText("Categoria salva.")).toBeInTheDocument();
   expect(sent("app_admin_save_shelf_category").at(-1)).toEqual({ p_id: automation, p_name: "Automações" });
+});
+
+it("recusa ao renomear ou excluir categoria pede a lista de novo", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  show("/admin/prateleira");
+  const section = await screen.findByRole("region", { name: "Categorias" });
+  const categoryRow = (name: string) => within(section).getByText(name, { selector: "strong" }).closest("li")!;
+
+  refuse.app_admin_save_shelf_category = "Já existe uma categoria com esse nome.";
+  let before = count("app_admin_shelf");
+  fireEvent.click(within(categoryRow("Automação")).getByRole("button", { name: "Renomear Automação" }));
+  const dialog = await screen.findByRole("dialog", { name: "Renomear categoria" });
+  fireEvent.input(within(dialog).getByRole("textbox", { name: "Nome da categoria" }), { target: { value: "Escrita" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Salvar categoria" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Já existe uma categoria com esse nome.");
+  await waitFor(() => expect(count("app_admin_shelf")).toBeGreaterThan(before));
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Renomear categoria" })).toBeNull());
+
+  refuse.app_admin_delete_shelf_category = "Esta categoria tem itens. Mude esses itens de categoria antes de excluir.";
+  before = count("app_admin_shelf");
+  fireEvent.click(within(categoryRow("Escrita")).getByRole("button", { name: "Excluir Escrita" }));
+  expect(await within(categoryRow("Escrita")).findByRole("alert")).toHaveTextContent("Esta categoria tem itens.");
+  await waitFor(() => expect(count("app_admin_shelf")).toBeGreaterThan(before));
+});
+
+it("Excluir item tira o item da lista na hora, antes da leitura nova, sem passar por Item indisponível.", async () => {
+  show(`/admin/prateleira/${A}`);
+  expect(await screen.findByRole("heading", { level: 1, name: "Editar item" })).toBeInTheDocument();
+  // A leitura nova da lista fica presa: a lista que aparece é a do cache.
+  let release!: () => void;
+  hold.app_admin_shelf = new Promise((resolve) => { release = resolve; });
+  const unavailable = vi.fn();
+  // Pelos nós acrescentados: um quadro curto com o aviso some antes de o observador rodar.
+  const observer = new MutationObserver((records) => {
+    if (records.some(({ addedNodes }) => [...addedNodes].some((node) => node.textContent?.includes("Item indisponível.")))) unavailable();
+  });
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Excluir item" }));
+    const dialog = await screen.findByRole("dialog", { name: "Excluir item" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Excluir item" }));
+    const items = await screen.findByRole("region", { name: "Itens" });
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/admin\/prateleira$/);
+    expect(within(items).getAllByRole("listitem").map((item) => item.querySelector("strong")?.textContent)).toEqual(["B"]);
+    expect(unavailable).not.toHaveBeenCalled();
+  } finally { observer.disconnect(); release(); }
 });
 
 it("Novo item manda as 14 chaves e abre o item cadastrado", async () => {

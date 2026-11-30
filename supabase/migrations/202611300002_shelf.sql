@@ -283,8 +283,9 @@ grant execute on function public.app_admin_shelf(), public.app_admin_save_shelf(
   public.app_admin_reorder_shelf(uuid[])
   to authenticated;
 
--- Só a Edge shelf. A visita à página dispara a rodada; o limite de 30 por minuto vale para a instalação inteira e a
--- reserva (github_checked_at = now()) impede duas rodadas de consultarem o mesmo item.
+-- Só a Edge shelf. A visita à página dispara a rodada; o limite de 30 por minuto vale para a instalação inteira. A reserva
+-- grava a consulta como 23 h atrás, como o retry: outra rodada não pega o item por 1 h, e a rodada que morre antes do save
+-- (Edge derrubada, banco fora do ar) não adia os itens por 24 h.
 create function public.app_shelf_github_claim() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;
 begin
@@ -295,7 +296,7 @@ begin
     where status = 'published' and github_repo is not null and (github_checked_at is null or github_checked_at < now() - interval '24 hours')
     order by github_checked_at nulls first, order_index, id limit 10 for update skip locked
   ), claimed as (
-    update public.shelf_items i set github_checked_at = now() from picked where i.id = picked.id returning i.id, i.github_repo, i.order_index
+    update public.shelf_items i set github_checked_at = now() - interval '23 hours' from picked where i.id = picked.id returning i.id, i.github_repo, i.order_index
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'repo', github_repo) order by order_index, id), '[]'::jsonb) into result from claimed;
   return result;

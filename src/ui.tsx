@@ -409,6 +409,7 @@ export function Form({
   submitInHeading = false,
   draft,
   draftReady = true,
+  dirty: dirtyProp,
 }: {
   children: ReactNode;
   onSave: (data: FormData, form: HTMLFormElement) => Promise<unknown>;
@@ -422,6 +423,8 @@ export function Form({
   submitInHeading?: boolean;
   draft?: false | string;
   draftReady?: boolean;
+  /** Alteração pendente medida pela tela; sem ele, qualquer evento input conta, mesmo digitar e apagar. */
+  dirty?: boolean;
 }) {
   const formId = useId();
   const guard = useSingleSubmit(),
@@ -471,7 +474,7 @@ export function Form({
   return (
     <FormErrors.Provider value={fields}>
       <FormBusy.Provider value={busy}>
-        <Unsaved dirty={dirty} />
+        <Unsaved dirty={dirtyProp ?? dirty} />
         <form
           id={formId}
           ref={formRef}
@@ -728,8 +731,9 @@ export function RouteFocus({ name = "Icarus" }: { name?: string }) {
   const previousPath = useRef(pathname);
   useEffect(() => {
     // Busca, lista e caixa de filtro só mudam o endereço da mesma tela: o foco fica no controle e a rolagem também.
+    // keepFocus vale sem depender do foco: o Safari não foca caixa de seleção no clique.
     const searching = previousPath.current === pathname && navigation !== "POP" &&
-      document.activeElement?.closest('form[role="search"], select, input[type="checkbox"]');
+      (state?.keepFocus || document.activeElement?.closest('form[role="search"], select, input[type="checkbox"]'));
     previousPath.current = pathname;
     let observer: MutationObserver | undefined;
     if (!searching) {

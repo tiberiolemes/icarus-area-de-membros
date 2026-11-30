@@ -168,7 +168,11 @@
     margin: 16px;
     border-radius: 24px;
   }
-  /* Tela cheia e Flutuante: o fundo cobre a tela e o formulário fica por cima, no seu lado. */
+}
+
+/* Tela cheia e Flutuante: o fundo cobre a tela e o formulário fica por cima, no seu lado. Só a partir de 960 px; abaixo, o
+   título ficaria espremido ao lado do formulário, e os dois vão para a coluna com faixa (blocos seguintes). */
+@container access (width >= 960px) {
   .access-screen:is([data-layout="full"], [data-layout="floating"]) > .access-stage {
     grid-template-areas: ". panel";
     grid-template-columns: minmax(0, 1fr) auto;
@@ -206,6 +210,42 @@
     border-radius: var(--stitch-radius-lg);
     background: var(--stitch-surface-card);
     box-shadow: var(--stitch-shadow-dialog);
+  }
+}
+
+/* Tela cheia e Flutuante entre 768 e 960 px: a mesma coluna do bloco abaixo, desfazendo a tela dividida de cima. */
+@container access (768px <= width < 960px) {
+  .access-screen:is([data-layout="full"], [data-layout="floating"]) {
+    & > .access-stage {
+      grid-template-areas: "visual" "panel";
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    & .access-panel {
+      place-items: start stretch;
+    }
+    & .access-panel > .access {
+      max-width: none;
+      padding: 24px 16px;
+    }
+    & .access-visual {
+      justify-content: normal;
+      grid-template-columns: none;
+      min-height: 72px;
+      padding: 24px 16px;
+    }
+    & .access-visual-title {
+      display: -webkit-box;
+      overflow: hidden;
+      max-width: none;
+      font-size: 24px;
+      line-height: 32px;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    & .access-visual-description {
+      display: none;
+    }
   }
 }
 

@@ -370,8 +370,8 @@ reset role;
 select pg_temp.ok(jsonb_array_length(:'claim1') = 10 and not exists(select 1 from jsonb_array_elements(:'claim1'::jsonb) x where pg_temp.keys(x) <> array['id', 'repo'])
  and :'claim1'::jsonb @> jsonb_build_array(jsonb_build_object('id', pg_temp.ref('organizador'), 'repo', 'dono/organizador')), 'primeiro claim com 10 itens {id, repo}');
 select pg_temp.ok((select array_agg(x->>'repo' order by x->>'repo') from jsonb_array_elements(:'claim2'::jsonb) x) = array['dono/repo-10', 'dono/repo-11'], 'segundo claim com os 2 restantes');
-select pg_temp.ok((select count(*) from public.shelf_items where github_checked_at = now()) = 12 and not exists(select 1 from public.shelf_items where status = 'draft' and github_checked_at is not null),
- 'claim marca só os publicados do GitHub');
+select pg_temp.ok((select count(*) from public.shelf_items where github_checked_at = now() - interval '23 hours') = 12 and not exists(select 1 from public.shelf_items where status = 'draft' and github_checked_at is not null),
+ 'claim reserva por 1 h (consulta de 23 h atrás) só os publicados do GitHub');
 select pg_temp.ok(app_private.shelf_json()->'github_due' = 'false', 'nada vencido depois dos claims');
 update public.shelf_items set github_checked_at = now() - interval '25 hours' where name = 'Repo 1';
 insert into refs select 'repo1', id from public.shelf_items where name = 'Repo 1';

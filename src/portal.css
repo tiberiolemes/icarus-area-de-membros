@@ -399,10 +399,11 @@ a[href^="/entrar"] > .portal-lesson-state { color: var(--stitch-text-secondary);
 
 @media (max-width: 1100px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Abaixo de 640 px, as seções descem para uma linha própria, em largura inteira, alinhadas à marca. A marca parte de
-   largura zero e ocupa o que sobra, como antes da quebra: senão, a largura natural da logo empurraria o acesso para baixo. */
+   largura zero e ocupa o que sobra, como antes da quebra: senão, a largura natural da logo empurraria o acesso para baixo.
+   Só no topo com as seções; sem a Prateleira, o topo fica como na 2.17.0. */
 @media (max-width: 639px) {
-  .portal-top { flex-wrap: wrap; }
-  .portal-brand { flex: 1 1 0; }
+  .portal-top:has(> .portal-links) { flex-wrap: wrap; }
+  .portal-top:has(> .portal-links) > .portal-brand { flex: 1 1 0; }
   .portal-links { order: 3; flex-basis: 100%; margin-inline: calc(-1 * var(--stitch-space-sm)) 0; }
 }
 @media (max-width: 699px) {

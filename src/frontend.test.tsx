@@ -66,6 +66,28 @@ it("a moldura pública troca o nome pela logo da instalação antes do login", a
   expect(logo).toHaveClass("brand-custom");
 });
 
+it("sem o portal, a moldura pública não traz as seções do portal, mesmo com a Prateleira ligada", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => json({ name: "Academia de teste", modules: { shelf: true }, shelf_name: "Ferramentas" })));
+  wrap(<PublicFrame><p>Área pública</p></PublicFrame>);
+  expect(await screen.findByRole("link", { name: "Central de ajuda" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Seções do portal" })).toBeNull();
+  expect(document.querySelector("nav.portal-links")).toBeNull();
+});
+
+it("no topo do portal, a Prateleira só fica marcada no endereço exato, como no HTML da Edge", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => json({ name: "Academia de teste", modules: { shelf: true }, shelf_name: "Ferramentas" })));
+  for (const [path, current] of [["/prateleira", true], ["/prateleira/x", false]] as const) {
+    const view = render(
+      <QueryClientProvider client={cache}>
+        <MemoryRouter initialEntries={[path]}><PublicFrame portal={{ returnTo: path }}><p>Área pública</p></PublicFrame></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const shelf = await screen.findByRole("link", { name: "Ferramentas" });
+    if (current) expect(shelf).toHaveAttribute("aria-current", "page"); else expect(shelf).not.toHaveAttribute("aria-current");
+    view.unmount();
+  }
+});
+
 describe("Formulários reais", () => {
   it("permite mostrar a senha, bloqueia o toggle no envio e limpa inclusive senha visível na falha", async () => {
     let resolve!: (response: Response) => void;

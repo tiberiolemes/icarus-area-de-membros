@@ -83,6 +83,21 @@ Deno.test("shelf: limite do GitHub para a rodada e adia o resto", async () => {
   }
 });
 
+Deno.test("shelf: 401 com GITHUB_TOKEN avisa no log, sem o valor do token; sem token, não avisa", async () => {
+  const warned: unknown[][] = [], original = console.warn;
+  console.warn = (...args: unknown[]) => { warned.push(args); };
+  try {
+    for (const env of [{ GITHUB_TOKEN: "ghp_segredo_de_teste" }, {}] as Record<string, string>[]) {
+      const { post, saves } = deps({ env, claim: [item(1), item(2)], github: { "dono/repo-1": json({ message: "Bad credentials" }, 401) } });
+      assertEquals(await (await post()).json(), { updated: 0 });
+      assertEquals(saves, [{ p_results: [{ ...item(1), retry: true }, { ...item(2), retry: true }] }]);
+    }
+  } finally { console.warn = original; }
+  assertEquals(warned.length, 1);
+  assert(!JSON.stringify(warned).includes("ghp_segredo_de_teste"), "log sem o token");
+  assert(JSON.stringify(warned).includes("GITHUB_TOKEN"), "o aviso cita o secret");
+});
+
 Deno.test("shelf: falha num item adia só ele", async () => {
   const failures: [string, Reply][] = [
     ["500", json({ message: "Server Error" }, 500)],

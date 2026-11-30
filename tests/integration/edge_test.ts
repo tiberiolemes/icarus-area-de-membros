@@ -1193,6 +1193,18 @@ Deno.test("gravação recusada da tela de acesso apaga os arquivos novos", async
     equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [newLogo, newBackground] }]);
   }
 });
+Deno.test("segundo envio falhando depois do primeiro apaga os dois arquivos novos e não chega ao commit", async () => {
+  const { d, requests } = brandDeps((url, init) =>
+    url.pathname.endsWith("app_brand_asset_begin") ? response(JSON.parse(String(init.body)).p_variant === "access_logo" ? newLogo : newBackground)
+    : url.pathname === `/storage/v1/object/icarus-brand/${newLogo}` ? response({ Key: newLogo })
+    : url.pathname === `/storage/v1/object/icarus-brand/${newBackground}` ? response({ statusCode: "500", message: "falha sintética", error: "Internal" }, 500)
+    : url.pathname === "/storage/v1/object/icarus-brand" && init.method === "DELETE" ? response([])
+    : undefined);
+  const result = await sendAccess(d, { ...accessSettings, background: "image" }, accessFiles());
+  equal(result.status, 503); equal((await result.json()).error.message, "Envio não confirmado. Tente novamente.");
+  assert(!requests.some((r) => r.url.includes("app_access_screen_commit")), "sem commit");
+  equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [newLogo, newBackground] }]);
+});
 
 const removedFile = `material/${other}/${id}.pdf`;
 const deleteDeps = (storage: () => Response, paths = [removedFile]) => deps((url, init) =>

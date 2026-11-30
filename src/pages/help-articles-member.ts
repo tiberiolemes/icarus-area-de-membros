@@ -472,12 +472,12 @@ export const memberArticles: HelpArticle[] = [
     sections: [
       {
         title: "Abrir a página",
-        intro: "Clique em **Prateleira** no menu. A equipe pode ter dado outro nome à página na sua plataforma, como Ferramentas, e é esse nome que aparece no menu e no título. Quando a plataforma abre os cursos ao público, a página também fica no topo do catálogo, ao lado de **Cursos**.",
+        intro: "Clique em **Prateleira** no menu. A equipe pode ter dado outro nome à página na sua plataforma, como Ferramentas, e é esse nome que aparece no menu e no título. Quando a plataforma abre os cursos ao público, quem visita sem conta também encontra a página no topo do catálogo, ao lado de **Cursos**.",
       },
       {
         title: "Buscar e filtrar",
         steps: [
-          "Digite no campo **Buscar por nome, uso ou requisito** e aperte Enter. A busca olha o nome, a descrição, os usos, a alternativa, os requisitos, a categoria e o tipo, sem diferenciar acento nem maiúscula.",
+          "Digite no campo **Buscar por nome, uso ou requisito** e aperte Enter. A busca olha o nome, a descrição, os usos, a alternativa, os requisitos, o repositório do GitHub, a categoria e o tipo, sem diferenciar acento nem maiúscula.",
           "Para ver uma categoria só, escolha na lista **Todas as categorias**. As listas **Todos os tipos** e **Todos os níveis** fazem o mesmo com o tipo, como App, Skill ou Ferramenta, e com o nível Fácil, Médio ou Avançado.",
           "Marque **Sem custo** para ver só os itens grátis e **Só os testados** para ver só os que têm o selo **Testado por mim**.",
           "Confira em **Mostrando X de Y** quantos itens passam pela busca e pelos filtros, que valem juntos.",
@@ -493,7 +493,7 @@ export const memberArticles: HelpArticle[] = [
           "**Para que serve** lista até três usos.",
           "**Como começar** traz os primeiros passos, como os comandos de instalação, do jeito que a equipe escreveu.",
           "**Precisa de** mostra o nível e o que você precisa ter antes, como uma conta ou um programa instalado.",
-          "A última linha mostra o custo (Grátis, Freemium ou Pago). Nos repositórios do GitHub, ela também mostra as estrelas e a data da última atualização, atualizadas uma vez por dia, e o cartão ganha a imagem do repositório.",
+          "A linha logo acima dos botões mostra o custo (Grátis, Freemium ou Pago). Nos repositórios do GitHub, ela também mostra as estrelas e a data da última atualização, atualizadas uma vez por dia, e o cartão ganha a imagem do repositório.",
         ],
       },
       {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { AppWindow, Download, Eye, ImageIcon, Maximize, Pencil, TextAlignStart, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cache, edge, useRpc } from "../api";
-import { AccessLayout, InstallationLogo } from "../access-layout";
+import { AccessBrand, AccessLayout, InstallationLogo, accessColor } from "../access-layout";
 import { accessBackgrounds, accessLayouts, accessScreenProblem, readAccessScreen, trimAccessText, type AccessScreen } from "../access-screen";
 import { acceptOf, brandAssetUrl, checkImageFile, type AssetPreview } from "../brand";
 import { readModules } from "../modules";
@@ -84,8 +84,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
   const [problems, setProblems] = useState({ logo: "", background: "" });
   const logoInput = useRef<HTMLInputElement>(null), backgroundInput = useRef<HTMLInputElement>(null), changeLogo = useRef<HTMLButtonElement>(null);
 
-  const name = context.name || "Icarus";
-  const color = /^#[0-9a-f]{6}$/i.test(context.brand_color ?? "") ? context.brand_color! : "#000000";
+  const color = accessColor(context);
   const savedLogo = brandAssetUrl(screen.logo_path);
   const ownLogo = draft.logo ? { src: draft.logo.url, ratio: draft.logo.ratio }
     : savedLogo ? { src: savedLogo, ratio: screen.logo_ratio ?? undefined } : null;
@@ -96,10 +95,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
     <AccessLayout preview screen={screen} color={color}
       imageUrl={screen.background === "image" ? image : null}
       help={readModules(context.modules).help}
-      logo={<Link to={context.portal_enabled ? "/" : "/entrar"} aria-label={`${name}, início`}
-        className={["access-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ")}>
-        <InstallationLogo context={context} override={ownLogo} />
-      </Link>}>
+      logo={<AccessBrand context={context} override={ownLogo} />}>
       <LoginSample />
     </AccessLayout>
   );
@@ -146,6 +142,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
         label="Salvar"
         successMessage="Tela de acesso salva."
         submitDisabled={!changed || preparing.logo || preparing.background}
+        dirty={changed}
         secondaryAction={<button type="button" disabled={!changed} onClick={cancel}>Cancelar</button>}
         onSave={async () => {
           const problem = accessScreenProblem(screen, !!draft.background);
@@ -168,7 +165,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
           ))}
         </div>
         <div className="admin-access-flip">
-          {/* Só muda o rascunho; o evento input marca o Form como alterado, como os outros campos. */}
+          {/* Só muda o rascunho; o evento input tira a mensagem de salvo, como nos outros campos. */}
           <button type="button" role="switch" className="notification-switch" aria-checked={screen.flipped}
             aria-labelledby="access-flip" aria-describedby="access-flip-description"
             onClick={(event) => {
@@ -256,7 +253,8 @@ function AccessEditor({ context }: { context: PublicContext }) {
             <input ref={backgroundInput} type="file" accept={backgroundTypes} hidden aria-labelledby="access-attach"
               onChange={(event) => void choose("background", event.currentTarget, chooseBackground,
                 (background) => setDraft((current) => ({ ...current, background, screen: { ...current.screen, background: "image" } })))} />
-            {preparing.background && <p role="status">Otimizando a imagem…</p>}
+            {/* Montada desde o início: leitor de tela anuncia a região viva quando o texto muda, não quando ela aparece. */}
+            <p role="status">{preparing.background ? "Otimizando a imagem…" : null}</p>
             {problems.background && <Notice error>{problems.background}</Notice>}
           </section>
           <section id="access-panel-logo" role="tabpanel" aria-labelledby="access-tab-logo" className="admin-access-panel"
@@ -274,7 +272,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
                     onClick={(event) => {
                       forget("logo");
                       setDraft((current) => ({ ...current, logo: undefined, screen: { ...current.screen, logo_path: null } }));
-                      // O botão some: o foco vai para Trocar logo, e o evento input marca o Form como alterado.
+                      // O botão some: o foco vai para Trocar logo, e o evento input tira a mensagem de salvo.
                       event.currentTarget.dispatchEvent(new Event("input", { bubbles: true }));
                       requestAnimationFrame(() => changeLogo.current?.focus());
                     }}>
@@ -297,7 +295,7 @@ function AccessEditor({ context }: { context: PublicContext }) {
                 onChange={(event) => void choose("logo", event.currentTarget, async (file) => ({ file, ...await checkImageFile(file, "light") }),
                   (logo) => setDraft((current) => ({ ...current, logo })))} />
             </div>
-            {preparing.logo && <p role="status">Preparando a prévia…</p>}
+            <p role="status">{preparing.logo ? "Preparando a prévia…" : null}</p>
             {draft.logo?.warnings.map((warning) => <Notice key={warning}>{warning}</Notice>)}
             {problems.logo && <Notice error>{problems.logo}</Notice>}
             <p className="admin-access-note">

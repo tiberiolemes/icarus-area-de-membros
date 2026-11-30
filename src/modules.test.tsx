@@ -206,6 +206,15 @@ it("a aba Módulos mostra a Prateleira com o nome dela, desligada até o admin l
   expect(await screen.findByText("Módulo Ferramentas ligado.")).toBeInTheDocument();
 });
 
+it("a falha ao ligar a Prateleira usa o nome dela", async () => {
+  profile.role = "admin";
+  settings.shelf_name = "Ferramentas";
+  rpc.mockRejectedValueOnce(new Error("Muitas solicitações. Aguarde um minuto."));
+  mount("/admin/configuracoes?aba=modulos", <AdminSettings />);
+  fireEvent.click(screen.getByRole("switch", { name: "Ferramentas" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível ligar o módulo Ferramentas. Muitas solicitações. Aguarde um minuto.");
+});
+
 it("a Central de ajuda desligada fica indisponível para o aluno, e a equipe segue vendo os artigos do painel", () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   cache.setQueryData(["app_public_context", {}], { name: "Icarus", modules: { help: false, podcasts: false } });

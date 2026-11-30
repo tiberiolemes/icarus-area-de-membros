@@ -632,7 +632,8 @@ Deno.test("portal: nome da Prateleira e do item com marcação saem escapados no
   const data = withShelf();
   data.app_public_context = { ...data.app_public_context, shelf_name: evil };
   data.app_portal_shelf = { ...data.app_portal_shelf, name: evil, intro: evil, categories: [{ id: "cat-automacao", name: item }],
-    items: [{ ...organizer, name: item, alternative_to: item, uses: [item], getting_started: evil, requirements: [item], github: { repo: "dono/organizador", stars: 1, pushed_at: null } }] };
+    items: [{ ...organizer, name: item, url: 'https://exemplo.com.br/a?b=1&c="2"', description: evil, alternative_to: item, uses: [item], getting_started: evil,
+      requirements: [item], github: { repo: "dono/organizador", stars: 1, pushed_at: null } }] };
   for (const path of ["/", "/prateleira"]) {
     const html = await (await get(deps({ data }).handler, path)).text();
     assert(!html.includes("<b>&") && !html.includes("<img src=x"), path);
@@ -644,6 +645,8 @@ Deno.test("portal: nome da Prateleira e do item com marcação saem escapados no
   assertStringIncludes(html, "<h1>&lt;/script&gt;&lt;b&gt;&amp;&quot;</h1>");
   assertStringIncludes(html, '<h3 id="shelf-item-item-a">&lt;img src=x onerror=alert(1)&gt;</h3>');
   assertStringIncludes(html, '<pre class="shelf-start">&lt;/script&gt;&lt;b&gt;&amp;&quot;</pre>');
+  assertStringIncludes(html, '<p class="shelf-description">&lt;/script&gt;&lt;b&gt;&amp;&quot;</p>');
+  assertStringIncludes(html, '<a class="button primary" href="https://exemplo.com.br/a?b=1&amp;c=&quot;2&quot;" target="_blank"');
   assertStringIncludes(html, '<option value="&lt;img src=x onerror=alert(1)&gt;">');
   assertStringIncludes(html, '<p class="shelf-meta">Grátis · 1 estrela</p>');
   const island = between(html, '<script type="application/json" id="portal-data">', "</script>");

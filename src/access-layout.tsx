@@ -4,11 +4,14 @@ import "./access-layout.css";
 import { BrandImage, BrandLogo, brandAssetUrl, brandRatio, defaultLogo } from "./brand";
 import { trimAccessText, type AccessScreen } from "./access-screen";
 
+type Installation = {
+  name?: string; logo_light?: string | null; logo_dark?: string | null; logo_light_ratio?: number | null; logo_dark_ratio?: number | null;
+  brand_color?: string; portal_enabled?: boolean;
+};
+type LogoOverride = { src: string; ratio?: number } | null;
+
 /** Logo da instalação nas molduras públicas; `override` é a logo exclusiva da tela de acesso, que vale nos dois temas. */
-export function InstallationLogo({ context, override }: {
-  context?: { name?: string; logo_light?: string | null; logo_dark?: string | null; logo_light_ratio?: number | null; logo_dark_ratio?: number | null };
-  override?: { src: string; ratio?: number } | null;
-}) {
+export function InstallationLogo({ context, override }: { context?: Installation; override?: LogoOverride }) {
   const name = context?.name || "Icarus";
   if (override) return <BrandImage src={override.src} alt={name} ratio={override.ratio} />;
   return (
@@ -16,6 +19,20 @@ export function InstallationLogo({ context, override }: {
       ratios={{ light: brandRatio(context?.logo_light_ratio), dark: brandRatio(context?.logo_dark_ratio) }}
       fallback={name === "Icarus" ? <img src={defaultLogo} alt="Icarus" width="244" height="64" />
         : <strong className="installation-name" title={name}>{name}</strong>} />
+  );
+}
+
+/** Cor da marca dos fundos da tela de acesso; fora do formato, preto. A mesma na tela e na prévia do painel. */
+export const accessColor = (context?: Installation) => /^#[0-9a-f]{6}$/i.test(context?.brand_color ?? "") ? context!.brand_color! : "#000000";
+
+/** A logo da tela de acesso, que leva ao catálogo com o portal ligado e à entrada sem ele. A mesma na tela e na prévia. */
+export function AccessBrand({ context, override }: { context?: Installation; override?: LogoOverride }) {
+  const name = context?.name || "Icarus";
+  return (
+    <Link to={context?.portal_enabled ? "/" : "/entrar"} aria-label={`${name}, início`}
+      className={["access-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ")}>
+      <InstallationLogo context={context} override={override} />
+    </Link>
   );
 }
 

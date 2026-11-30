@@ -90,7 +90,8 @@ export function ShelfView({ data, refreshKey }: { data: Shelf; refreshKey: reado
   useEffect(() => {
     if (!data.github_due || Date.now() - githubRefresh < 10 * 60_000) return;
     githubRefresh = Date.now();
-    edge<{ updated: number }>("shelf").then(({ updated }) => { if (updated > 0) void cache.invalidateQueries({ queryKey: refreshKey }); }, () => {});
+    // O catch também cobre o corpo fora do formato (nulo), que faria o then lançar.
+    edge<{ updated: number }>("shelf").then(({ updated }) => { if (updated > 0) void cache.invalidateQueries({ queryKey: refreshKey }); }).catch(() => {});
   }, [data.github_due]); // refreshKey é fixo em cada página
   const [params, setParams] = useSearchParams();
   const filters = readShelfFilters(params);
@@ -100,7 +101,7 @@ export function ShelfView({ data, refreshKey }: { data: Shelf; refreshKey: reado
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
-    setParams(next);
+    setParams(next, { state: { keepFocus: true } });
   }
   return (
     <div className="shelf" data-tour="shelf">

@@ -47,9 +47,13 @@ function CategoryRow({ category, onRenamed, onDeleted }: { category: Category; o
       <div className="actions">
         <Modal title="Renomear categoria" open={renaming} onOpenChange={setRenaming}
           trigger={<button type="button" aria-label={`Renomear ${category.name}`}><Pencil size={18} aria-hidden="true" />Renomear</button>}>
+          {/* Com ou sem recusa, a lista volta do servidor, como no reordenar: outra aba pode ter mudado a categoria. */}
           <Form label="Salvar categoria" successMessage="" onDone={() => { setRenaming(false); onRenamed(); }} onSave={async (data) => {
-            await rpc("app_admin_save_shelf_category", { p_id: category.id, p_name: field(data, "name") });
-            await refresh();
+            try {
+              await rpc("app_admin_save_shelf_category", { p_id: category.id, p_name: field(data, "name") });
+            } finally {
+              await refresh();
+            }
           }}>
             <Field label="Nome da categoria">
               <input name="name" required autoComplete="off" defaultValue={category.name} />
@@ -58,8 +62,11 @@ function CategoryRow({ category, onRenamed, onDeleted }: { category: Category; o
         </Modal>
         {category.item_count === 0 && (
           <Action aria-label={`Excluir ${category.name}`} confirm={`Excluir a categoria ${category.name}?`} run={async () => {
-            await rpc("app_admin_delete_shelf_category", { p_id: category.id });
-            await refresh();
+            try {
+              await rpc("app_admin_delete_shelf_category", { p_id: category.id });
+            } finally {
+              await refresh();
+            }
             onDeleted();
           }}>
             Excluir
@@ -200,8 +207,8 @@ function ItemEditor({ data, item }: { data: AdminShelfData; item?: AdminShelfIte
             secondaryAction={<button type="button" onClick={() => setConfirming(false)}>Cancelar</button>}
             onSave={async () => {
               await rpc("app_admin_delete_shelf_item", { p_id: item.id });
-              // Sai antes de a lista chegar sem o item, para o editor não piscar Item indisponível.
-              navigate(route, { replace: true });
+              // Sai antes da leitura nova, para o editor não mostrar Item indisponível; a lista tira o item pelo state.
+              navigate(route, { replace: true, state: { deleted: item.id } });
               await refresh();
             }}>
             <p>{item.name}</p>
@@ -292,6 +299,7 @@ function ItemEditor({ data, item }: { data: AdminShelfData; item?: AdminShelfIte
 
 export function AdminShelf() {
   const { item } = useParams<{ item: string }>();
+  const deleted: unknown = useLocation().state?.deleted;
   const query = useRpc<AdminShelfData>("app_admin_shelf");
   const name = shelfLabel(useBootstrap().data?.settings?.shelf_name);
   const data = query.data;
@@ -300,7 +308,9 @@ export function AdminShelf() {
       <QueryState query={query}>{null}</QueryState>
     </AdminSurface>
   );
-  if (!item) return <ShelfPanel data={data} />;
+  // O item excluído no editor sai da lista junto com a navegação, antes da leitura nova. Tirá-lo do cache não serve: a
+  // leitura do cache é síncrona e a navegação é uma transição, então o editor ainda aberto mostraria Item indisponível.
+  if (!item) return <ShelfPanel data={deleted ? { ...data, items: data.items.filter(({ id }) => id !== deleted) } : data} />;
   const current = data.items.find(({ id }) => id === item);
   if (item !== "novo" && !current) return <><Back to={route} /><Empty>Item indisponível.</Empty></>;
   return <ItemEditor key={item} data={data} item={current} />;

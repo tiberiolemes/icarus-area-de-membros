@@ -162,13 +162,19 @@
   white-space: normal;
 }
 .admin-settings .admin-access-tabs button:hover { background: transparent; color: var(--stitch-text-heading); }
-/* Aba marcada com os tokens das abas de Configurações (admin-settings.css), que aparecem nos dois temas. */
+/* Aba marcada: no claro, a pílula branca sem borda e com sombra da referência; no escuro, onde a sombra some, os tokens
+   das abas de Configurações (admin-settings.css). */
 .admin-settings .admin-access-tabs [aria-selected="true"],
 .admin-settings .admin-access-tabs [aria-selected="true"]:hover {
-  border-color: var(--stitch-border-strong);
-  background: var(--stitch-surface-segment-active);
+  background: var(--stitch-surface-card);
   color: var(--stitch-text-heading);
   font-weight: 600;
+  box-shadow: var(--stitch-shadow-card);
+}
+[data-theme="dark"] .admin-settings .admin-access-tabs [aria-selected="true"],
+[data-theme="dark"] .admin-settings .admin-access-tabs [aria-selected="true"]:hover {
+  border-color: var(--stitch-border-strong);
+  background: var(--stitch-surface-segment-active);
 }
 /* Contorno para dentro, como nas abas da aula: as abas encostam umas nas outras e no limite do segmento. */
 .admin-settings .admin-access-tabs button:focus-visible { outline-offset: -3px; }
@@ -181,6 +187,8 @@
   background: var(--stitch-surface-card);
 }
 .admin-access-panel[hidden] { display: none; }
+/* A região viva vazia sai da grade, sem abrir o espaço do gap; continua na árvore de acessibilidade. */
+.admin-access-panel > [role="status"]:empty { position: absolute; }
 .admin-access-panel > p:first-child, .admin-access-note { color: var(--stitch-text-secondary); }
 .admin-access-panel :is(.field, .notice) { margin: 0; }
 .admin-access-panel :is(.field > span, .admin-access-label) {

@@ -19,15 +19,19 @@ import { PublicFrame } from "./access";
  * Página do visitante do portal. Com sessão, ou com o portal desligado, vai para o mesmo endereço na área de membros;
  * enquanto a sessão carrega, vale a página do visitante. O conteúdo estático da Edge sai quando há o que mostrar.
  */
-export function PortalRoute<T>({ name, args, children }: { name: string; args: Record<string, unknown>; children: (data: T) => ReactNode }) {
+export function PortalRoute<T>({ name, args, children, missing = false }: {
+  name: string; args: Record<string, unknown>; children: (data: T) => ReactNode;
+  /** Endereço fora do formato do portal: com ele ligado, Página não encontrada sem consultar o servidor. */
+  missing?: boolean;
+}) {
   const { pathname, search } = useLocation();
   const { session } = useAuth();
   // O contexto vem na ilha da Edge com o portal ligado; desligado, é o único pedido antes de ir para a área, como hoje.
   const context = useRpc<{ portal_enabled?: boolean }>("app_public_context");
-  const open = !session && context.data?.portal_enabled === true;
+  const open = !session && context.data?.portal_enabled === true, live = open && !missing;
   // A chave é a do useRpc, a mesma da ilha #portal-data; ao buscar ou paginar, a lista anterior fica até a nova chegar.
-  const query = useQuery({ queryKey: [name, args], queryFn: () => rpc<T>(name, args), enabled: open, placeholderData: keepPreviousData });
-  const pending = !session && (context.isPending || (open && query.isPending));
+  const query = useQuery({ queryKey: [name, args], queryFn: () => rpc<T>(name, args), enabled: live, placeholderData: keepPreviousData });
+  const pending = !session && (context.isPending || (live && query.isPending));
   useLayoutEffect(() => {
     if (!pending) dropPortalStatic();
     return () => dropPortalStatic();
@@ -40,7 +44,7 @@ export function PortalRoute<T>({ name, args, children }: { name: string; args: R
   return (
     <PublicFrame portal={{ returnTo: member }}>
       {/* Recusa do servidor (curso ou aula indisponível) é página inexistente; queda de conexão mostra o erro com nova tentativa. */}
-      {error?.code === "P0001" ? <div className="access"><NotFound to="/" label="Ver todos os cursos" /></div>
+      {missing || error?.code === "P0001" ? <div className="access"><NotFound to="/" label="Ver todos os cursos" /></div>
         : <QueryState query={query}>{query.data !== undefined && children(query.data)}</QueryState>}
     </PublicFrame>
   );
@@ -253,14 +257,11 @@ function PortalLessonView({ data }: { data: PortalLessonDetail }) {
   </article>;
 }
 
+// O id da aula como em routes.lesson (supabase/functions/portal/index.ts); o `%7E` já chega aqui como `~`.
+const lessonId = /^~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function PortalLesson() {
   const { aula = "" } = useParams();
-  const { pathname } = useLocation();
-  // O endereço público da aula é sempre pelo id (~); outro formato não é página do portal.
-  if (!aula.startsWith("~")) return <PublicFrame portal={{ returnTo: memberPath(pathname) }}>
-    <div className="access"><NotFound to="/" label="Ver todos os cursos" /></div>
-  </PublicFrame>;
-  return <PortalRoute<PortalLessonDetail> key={aula} name="app_portal_lesson" args={{ p_id: aula.slice(1) }}>
+  return <PortalRoute<PortalLessonDetail> key={aula} name="app_portal_lesson" args={{ p_id: aula.slice(1) }} missing={!lessonId.test(aula)}>
     {(data) => <PortalLessonView data={data} />}
   </PortalRoute>;
 }

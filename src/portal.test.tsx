@@ -11,7 +11,7 @@ import type { PortalCard, PortalCatalog } from "./api";
 import { AuthProvider } from "./auth";
 import { courseLessonPath, publicCoursePath, publicLessonPath } from "./course-paths";
 import { dropPortalStatic, memberPath, seedPortalData } from "./portal-data";
-import { PortalHome, PortalRoute } from "./pages/portal";
+import { PortalHome, PortalLesson, PortalRoute } from "./pages/portal";
 
 const card = (slug: string, fields: Partial<PortalCard> = {}): PortalCard => ({
   slug, title: `Curso ${slug}`, summary: `Resumo de ${slug}`, cover_id: null, cover_focus: "50% 50%",
@@ -156,6 +156,7 @@ describe("rota pública", () => {
   it.each([
     ["/?q=estr", "/app/cursos?q=estr", <PortalHome />],
     ["/cursos/a/b/~id", "/app/cursos/a/b/~id", <PortalRoute name="app_portal_lesson" args={{ p_id: "id" }}>{() => <h1>Aula</h1>}</PortalRoute>],
+    ["/cursos/a/b/~abc", "/app/cursos/a/b/~abc", <PortalLesson />],
   ])("com o portal desligado, %s vai direto para %s, sem a moldura do visitante nem pedir o portal", async (url, target, page) => {
       portal = false;
       let release = () => {};

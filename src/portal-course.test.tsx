@@ -205,11 +205,19 @@ describe("aula de prévia do visitante", () => {
     expect(await screen.findByTestId("location")).toHaveTextContent(`/app/cursos/estrategia/modulo-1/~${previa}`);
   });
 
-  it("endereço de aula sem ~ é página não encontrada, sem consultar o servidor", async () => {
+  it.each(["boas-vindas", "~abc", "~ABCDEF12-1111-4111-8111-111111111111", `~${previa}x`])("endereço de aula %s, fora do formato da Edge, é página não encontrada sem consultar a aula", async (aula) => {
     const calls = stub();
-    mount("/cursos/estrategia/modulo-1/boas-vindas");
+    mount(`/cursos/estrategia/modulo-1/${aula}`);
     expect(await screen.findByRole("heading", { level: 1, name: "Página não encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver todos os cursos" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: /Tentar/ })).toBeNull();
     expect(calls.map((call) => call.name)).not.toContain("app_portal_lesson");
+  });
+
+  it("o ~ codificado (%7E) abre a aula, como na Edge", async () => {
+    stub();
+    mount(`/cursos/estrategia/modulo-1/%7E${previa}`);
+    expect(await screen.findByRole("heading", { level: 1, name: "Aula 1" })).toBeInTheDocument();
   });
 
   it("ao trocar de aula na mesma rota, a aula anterior não fica na tela enquanto a nova carrega", async () => {

@@ -793,6 +793,85 @@ export const teamArticles: HelpArticle[] = [
     related: ["administracao-encontros", "modulos"],
   },
   {
+    slug: "administracao-prateleira",
+    category: "conteudo",
+    title: "Montar a Prateleira",
+    summary: "Cadastre as ferramentas que você indica, organize as categorias, escolha a ordem e dê nome à página.",
+    need: [
+      "Uma conta de administrador.",
+      "Para os alunos verem a página, ligue **Prateleira** em **Configurações** > **Módulos**.",
+    ],
+    sections: [
+      {
+        title: "Dar nome e frase",
+        intro: "O painel abre em **Conteúdo**, no item **Prateleira**. Se a página já tiver outro nome, o menu mostra esse nome.",
+        steps: [
+          "Em **Nome e apresentação**, escreva o **Nome**, com até 40 caracteres. Ele aparece no menu, no título da página, no Google e na imagem de compartilhamento.",
+          "Se quiser, escreva a **Frase de apresentação**, com até 200 caracteres. Ela aparece no topo da página.",
+          "Clique em **Salvar nome e frase** e espere a mensagem **Nome e frase salvos**. O menu troca de nome na hora.",
+        ],
+        note: "O endereço continua `/prateleira`, com qualquer nome.",
+      },
+      {
+        title: "Cadastrar um item",
+        steps: [
+          "Clique em **Novo item**.",
+          "Preencha **Nome**, **Link** e **Descrição de uma linha**. O link começa com `https://`.",
+          "Escolha o **Tipo** e, se quiser, a **Categoria**.",
+          "Em **Para que serve**, escreva até três usos, um em cada campo.",
+          "Se o item substitui uma ferramenta conhecida, escreva o nome dela em **Alternativa a**.",
+          "Em **Como começar**, escreva os primeiros passos ou os comandos. As quebras de linha aparecem como estão, em fonte monoespaçada.",
+          "Escolha o **Nível** e o **Custo** e escreva os **Requisitos** separados por vírgula, até 6.",
+          "Marque **Testado por mim** se você já usou o item, e **Comece por estas** para pôr o item na seção do topo da página.",
+          "Deixe o **Estado** em **Rascunho** para guardar sem mostrar, ou escolha **Publicado**.",
+          "Clique em **Salvar item** e espere a mensagem **Item cadastrado**.",
+        ],
+        note: "Quando o link é de um repositório do GitHub, como `https://github.com/dono/repositorio`, o item ganha a imagem do repositório, o número de estrelas e a data da última atualização. Os números chegam depois que alguém abre a página e se atualizam no máximo uma vez por dia.",
+      },
+      {
+        title: "Organizar as categorias",
+        intro: "As categorias viram o filtro da página, em ordem alfabética. Para os alunos, só aparece a categoria que tem item publicado.",
+        steps: [
+          "Em **Categorias**, escreva o nome em **Nova categoria** e clique em **Adicionar categoria**.",
+          "Para trocar o nome, clique em **Renomear**, escreva o novo nome em **Nome da categoria** e clique em **Salvar categoria**.",
+          "Para excluir, clique em **Excluir** e confirme. O botão só aparece na categoria sem itens.",
+        ],
+        note: "Cabem até 50 categorias, com até 40 caracteres cada e sem nomes repetidos.",
+      },
+      {
+        title: "Mudar a ordem",
+        steps: [
+          "Em **Itens**, clique em **Reordenar**.",
+          "Arraste o item pela alça até o novo lugar, ou use **Subir** e **Descer**.",
+          "A nova ordem é salva na hora e vale para a página.",
+        ],
+        note: "Em tela de toque, como no celular, a alça fica escondida. Use **Subir** e **Descer**.",
+      },
+      {
+        title: "Rascunho e publicação",
+        list: [
+          "Item em **Rascunho** fica só no painel. Para mostrar na página, clique em **Editar**, mude o **Estado** para **Publicado** e clique em **Salvar item**.",
+          "Para tirar um item da página sem perder o cadastro, volte o **Estado** para **Rascunho**.",
+          "Para apagar, abra o item, clique em **Excluir item** e confirme. A exclusão não pode ser desfeita.",
+          "Cabem até 200 itens.",
+        ],
+      },
+      {
+        title: "Quem vê a página",
+        list: [
+          "Os membros veem a página em `/app/prateleira`, pelo menu, com o nome que você deu.",
+          "Com o [portal público](/ajuda/portal-publico) ligado, os visitantes veem a página em `/prateleira`. Ela entra no sitemap e ganha imagem de compartilhamento.",
+          "Com a Prateleira ligada em **Módulos**, o botão **Ver a página** abre a página como o membro vê. Desligada, só o painel fica disponível, para você preparar tudo antes de ligar.",
+        ],
+      },
+    ],
+    trouble: [
+      ["As estrelas não atualizam", "A consulta ao GitHub roda no servidor no máximo uma vez por dia por item. Se o GitHub recusar, a página mantém o último número e tenta de novo depois. Quem cuida do servidor pode configurar um token do GitHub para aumentar o limite."],
+      ["Não consigo excluir uma categoria", "Mude os itens dela para outra categoria ou para Sem categoria e exclua de novo."],
+    ],
+    related: ["modulos", "portal-publico"],
+  },
+  {
     slug: "administracao-encontros",
     category: "conteudo",
     module: "live_events",
@@ -1388,7 +1467,7 @@ export const teamArticles: HelpArticle[] = [
           "**Suporte** fecha a abertura e o acompanhamento de chamados pelos alunos. Eles deixam de ver também os chamados em andamento, então resolva os abertos antes de desligar.",
           "**Central de ajuda** esconde esta central dos alunos. A equipe continua vendo.",
           "**Feedback dos alunos** tira o botão de feedback do topo.",
-          "**Prateleira** mostra as ferramentas e os repositórios indicados pela equipe. Ela começa desligada, e o nome, a frase e os itens ficam em **Conteúdo**, no painel.",
+          "**Prateleira** mostra as ferramentas e os repositórios indicados pela equipe. Ela começa desligada, e o nome, a frase e os itens ficam em **Conteúdo**, no painel, como explica [Montar a Prateleira](/ajuda/administracao-prateleira).",
         ],
       },
       {

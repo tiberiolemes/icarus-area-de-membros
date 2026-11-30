@@ -18,6 +18,7 @@ const screenHelp: [RegExp, string][] = [
   [/^\/admin\/comentarios-aula/, "comentarios-de-aula"],
   [/^\/admin\/suporte/, "atender-chamados"],
   [/^\/admin\/feedbacks/, "administracao-feedback"],
+  [/^\/admin\/prateleira/, "administracao-prateleira"],
   [/^\/admin/, "administracao"],
   [/^\/app\/cursos\/[^/]+\/[^/]+\/[^/]+/, "recursos-da-aula"],
   [/^\/app\/cursos/, "cursos"],

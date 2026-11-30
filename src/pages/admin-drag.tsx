@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
-import { GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { cache, errorMessage } from "../api";
 import { moveItem } from "../reorder";
-import { Notice } from "../ui";
+import { Action, Notice } from "../ui";
 import { save, text, type Row } from "./admin-data";
+
+// Cursos, módulos e aulas têm título; os itens da Prateleira, nome.
+const rowName = (row: Row) => text(row, "title") || text(row, "name");
 
 /** Grava `order_index` só nos itens cuja posição mudou, o mesmo caminho das setas. */
 export async function persistOrder(entity: string, ordered: Row[]) {
@@ -17,8 +20,9 @@ type RowProps = HTMLAttributes<HTMLElement> & Partial<Record<`data-${string}`, s
 /**
  * Arraste nativo dentro de uma lista. O item arrastado fica no estado deste hook, então soltar
  * numa linha de outra lista (outra chamada do hook) não faz nada. Linha fora de `siblings` não arrasta.
+ * Com `persist`, a nova ordem grava por ele, que também pede a lista de novo; sem ele, por `persistOrder`.
  */
-export function useDragOrder(entity: string, siblings: Row[]) {
+export function useDragOrder(entity: string, siblings: Row[], persist?: (ordered: Row[]) => Promise<unknown>) {
   const [dragged, setDragged] = useState<string | null>(null),
     [over, setOver] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
@@ -29,6 +33,7 @@ export function useDragOrder(entity: string, siblings: Row[]) {
     setDragged(null);
     setOver(null);
   }
+  const order = (ordered: Row[]) => persist ? persist(ordered) : persistOrder(entity, ordered);
   /** Trava única da lista: setas e arraste gravam por aqui, então um não começa enquanto o outro grava. */
   async function run(task: () => Promise<unknown>) {
     setBusy(true);
@@ -45,16 +50,17 @@ export function useDragOrder(entity: string, siblings: Row[]) {
     setError("");
     await run(async () => {
       try {
-        await persistOrder(entity, moveItem(siblings, from, to));
+        await order(moveItem(siblings, from, to));
       } catch (err) {
         setError(`A nova ordem não foi salva. ${errorMessage(err)}`);
-        await cache.invalidateQueries({ queryKey: ["app_admin_list"] });
+        if (!persist) await cache.invalidateQueries({ queryKey: ["app_admin_list"] });
       }
     });
   }
   return {
     busy,
     run,
+    order,
     notice: error ? <Notice error>{error}</Notice> : null,
     rowProps(row: Row): RowProps {
       const index = position(row);
@@ -80,7 +86,7 @@ export function useDragOrder(entity: string, siblings: Row[]) {
     },
     handle(row: Row): ReactNode {
       if (position(row) < 0) return null;
-      const label = `Arrastar ${text(row, "title")}`;
+      const label = `Arrastar ${rowName(row)}`;
       return (
         <span
           className="drag-handle"
@@ -93,7 +99,7 @@ export function useDragOrder(entity: string, siblings: Row[]) {
             if (busy) return event.preventDefault();
             event.dataTransfer.effectAllowed = "move";
             // Sem dado, o Firefox não inicia o arraste.
-            event.dataTransfer.setData("text/plain", text(row, "title"));
+            event.dataTransfer.setData("text/plain", rowName(row));
             const node = event.currentTarget.closest("[data-drag-row]");
             if (node) event.dataTransfer.setDragImage?.(node, 24, 24);
             setError("");
@@ -106,6 +112,28 @@ export function useDragOrder(entity: string, siblings: Row[]) {
       );
     },
   };
+}
+
+/** Subir e Descer de uma linha, pela mesma trava e pelo mesmo caminho de gravação do arraste da lista. */
+export function OrderControl({ row, siblings, drag }: { row: Row; siblings: Row[]; drag: ReturnType<typeof useDragOrder> }) {
+  const index = siblings.findIndex((item) => item.id === row.id);
+  async function move(direction: number) {
+    const target = index + direction;
+    if (target < 0 || target >= siblings.length) return;
+    await drag.run(() => drag.order(moveItem(siblings, index, target)));
+  }
+  return (
+    <div className="order-controls">
+      <Action disabled={drag.busy || index <= 0} run={() => move(-1)}>
+        <ArrowUp size={18} aria-hidden="true" />
+        <span className="sr-only">Subir {rowName(row)}</span>
+      </Action>
+      <Action disabled={drag.busy || index >= siblings.length - 1} run={() => move(1)}>
+        <ArrowDown size={18} aria-hidden="true" />
+        <span className="sr-only">Descer {rowName(row)}</span>
+      </Action>
+    </div>
+  );
 }
 
 /** Chama o hook uma vez por lista quando as listas são montadas num laço. */

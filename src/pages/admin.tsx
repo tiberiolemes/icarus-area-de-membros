@@ -8,10 +8,8 @@ import {
 } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ArrowDown,
   Award,
   ArrowRight,
-  ArrowUp,
   BookOpen,
   Check,
   CreditCard,
@@ -103,9 +101,8 @@ import { materialSize, materialTypes, save, text, useAll, type Row } from "./adm
 import { LessonLinks, LessonMaterials } from "./admin-material-lessons";
 import { Archive, DangerZone, useDeletedNotice } from "./admin-delete";
 import { BunnyPicker } from "./admin-bunny-picker";
-import { DragOrder, persistOrder, useDragOrder } from "./admin-drag";
+import { DragOrder, OrderControl, useDragOrder } from "./admin-drag";
 import { PresentationPicker } from "./admin-presentation-picker";
-import { moveItem } from "../reorder";
 import "../admin-content.css";
 
 type MemberDetail = {
@@ -365,36 +362,6 @@ const accessData = (data: FormData) => ({
   access_mode: value(data, "access_mode"),
   plan_ids: data.getAll("plan_ids").map(String),
 });
-function OrderControl({
-  entity,
-  row,
-  siblings,
-  drag,
-}: {
-  entity: string;
-  row: Row;
-  siblings: Row[];
-  drag: ReturnType<typeof useDragOrder>;
-}) {
-  const index = siblings.findIndex((item) => item.id === row.id);
-  async function move(direction: number) {
-    const target = index + direction;
-    if (target < 0 || target >= siblings.length) return;
-    await drag.run(() => persistOrder(entity, moveItem(siblings, index, target)));
-  }
-  return (
-    <div className="order-controls">
-      <Action disabled={drag.busy || index <= 0} run={() => move(-1)}>
-        <ArrowUp size={18} aria-hidden="true" />
-        <span className="sr-only">Subir {text(row, "title")}</span>
-      </Action>
-      <Action disabled={drag.busy || index >= siblings.length - 1} run={() => move(1)}>
-        <ArrowDown size={18} aria-hidden="true" />
-        <span className="sr-only">Descer {text(row, "title")}</span>
-      </Action>
-    </div>
-  );
-}
 export function AdminCourses() {
   return (
     <AdminSurface
@@ -610,7 +577,7 @@ function StructureActions({
       >
         <Pencil size={18} aria-hidden="true" />
       </button>
-      {siblings && <OrderControl entity={entity} row={row} siblings={siblings} drag={drag} />}
+      {siblings && <OrderControl row={row} siblings={siblings} drag={drag} />}
       {drag.handle(row)}
     </div>
   );

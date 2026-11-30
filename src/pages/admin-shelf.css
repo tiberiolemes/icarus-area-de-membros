@@ -1,0 +1,71 @@
+/* Painel da Prateleira: só as linhas de itens e categorias e o editor. Cartões, títulos e botões vêm de admin-settings.css;
+   a alça e as setas de 44 px, de admin-content.css. */
+.shelf-admin { display: grid; gap: var(--stitch-space-lg); min-width: 0; }
+
+.shelf-admin-list { display: grid; margin: 0; padding: 0; list-style: none; }
+
+.shelf-admin-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--stitch-space-sm) var(--stitch-space-md);
+  padding-block: var(--stitch-space-md);
+  border-block-start: var(--stitch-border-width) solid var(--stitch-border-subtle);
+}
+
+/* Nome de 80 caracteres sem espaço quebra dentro da linha; as ações descem para baixo quando falta lugar. */
+.shelf-admin-list > li > div:first-child {
+  display: grid;
+  gap: var(--stitch-space-xs);
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shelf-admin-list strong {
+  color: var(--stitch-text-heading);
+  font-weight: var(--stitch-type-headline-sm-weight);
+}
+
+.shelf-admin-meta {
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-sm-size);
+  line-height: var(--stitch-type-body-sm-line);
+}
+
+/* Os selos repetem os da página: Testado por mim cheio, Comece por estas só com contorno. A classe .admin-content
+   pinta todo .badge de cinza, por isso o seletor leva a classe também. */
+.shelf-admin-badges { display: flex; flex-wrap: wrap; gap: var(--stitch-space-xs); }
+.admin-content .shelf-admin-badges .badge {
+  padding: 2px 10px;
+  border: var(--stitch-border-width) solid var(--stitch-border-strong);
+  border-radius: var(--stitch-radius-full);
+  background: transparent;
+  color: var(--stitch-text-heading);
+  font: var(--stitch-type-label-md-weight) var(--stitch-type-label-md-size) / var(--stitch-type-label-md-line) var(--stitch-font-family);
+  white-space: nowrap;
+}
+.admin-content .shelf-admin-badges .badge.shelf-tested {
+  border-color: var(--stitch-action);
+  background: var(--stitch-action);
+  color: var(--stitch-on-action);
+  font-weight: 600;
+}
+
+.shelf-admin-list .actions { flex-wrap: nowrap; }
+
+.admin-settings :is(.shelf-admin-form, .shelf-admin-new) { max-width: 720px; margin: 0; }
+/* O aviso de categoria salva existe vazio para o leitor de tela anunciar; vazio, não abre espaço. */
+.shelf-admin .settings-module-status:empty { min-block-size: 0; }
+.shelf-admin-uses legend { margin-block-end: var(--stitch-space-sm); color: var(--stitch-text-heading); }
+.shelf-admin-form textarea[name="getting_started"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 16px;
+}
+.shelf-admin-form .check { margin-block-end: 0; }
+.shelf-admin-hint { display: block; margin: 0 0 var(--stitch-space-md) 28px; color: var(--stitch-text-secondary); line-height: 1.5; }
+
+@media (max-width: 680px) {
+  .shelf-admin-list .actions { flex-wrap: wrap; }
+}

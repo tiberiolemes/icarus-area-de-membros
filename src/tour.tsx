@@ -66,6 +66,11 @@ const steps = [
     body: "Busque pelo nome ou pelo uso e combine os filtros de categoria, tipo, nível, custo e testados. Em cada item, Abrir leva ao site, Copiar link copia o endereço e Copiar pedido de verificação para a sua IA copia um texto pronto para a sua IA conferir o item antes de instalar.",
   },
   {
+    target: "admin-shelf",
+    title: "Monte a Prateleira",
+    body: "Dê nome e frase à página e use Novo item para cadastrar uma indicação ou Editar para mudar e publicar. Reordenar muda a ordem da página. Em Categorias, crie, renomeie ou exclua as que estão vazias.",
+  },
+  {
     target: "admin-podcasts",
     title: "Gerencie os episódios",
     body: "Use Novo episódio para cadastrar um vídeo ou Editar para rever um episódio salvo. O estado Publicado exibe o episódio no acervo. Somente um episódio publicado pode ficar em destaque por vez.",

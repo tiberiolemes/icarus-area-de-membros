@@ -129,7 +129,7 @@
 
 .admin-search-group h3 { margin-block: var(--stitch-space-md) var(--stitch-space-xs); }
 .admin-search-group ul { list-style: none; margin: 0; padding: 0; }
-.admin-search-group a { display: flex; align-items: center; min-height: var(--stitch-control-min-size); }
+.admin-search-group a { display: flex; align-items: center; min-height: var(--stitch-control-min-size); overflow-wrap: anywhere; }
 
 .stitch-shell > .workspace > .topbar {
   position: sticky;

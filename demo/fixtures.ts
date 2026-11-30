@@ -60,6 +60,8 @@ export const material: Material = {
 };
 export const videoUrl = new URL("./aula.mp4", import.meta.url).href;
 export const certificateModel = () => ({ signer_name: "Equipe de demonstração", signer_title: "Coordenação pedagógica", signature_path: null as string | null });
+export const accessScreenModel = () => ({ layout: "split", flipped: false, title: "", description: "", text_color: "white", background: "default",
+  background_path: null as string | null, logo_path: null as string | null, logo_ratio: null as number | null });
 
 export function seed() {
   const courses: Row[] = names.map(([slug, title, description], index) => ({
@@ -132,7 +134,7 @@ export function seed() {
     } as Record<string, unknown>,
     checklists: {} as Record<string, string[]>,
     installation: { name: "Icarus", name_revision: 0, modules: {} as Record<string, boolean>, certificate: certificateModel(),
-      brand_color: "#000000", portal_enabled: false, portal_title: "Cursos", portal_subtitle: "" },
+      brand_color: "#000000", portal_enabled: false, portal_title: "Cursos", portal_subtitle: "", access_screen: accessScreenModel() },
   };
 }
 

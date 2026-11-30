@@ -68,10 +68,29 @@ RLS ativada.
 | `portal_enabled` | `boolean` | Não | `false` |
 | `portal_title` | `text` | Não | `'Cursos'::text` |
 | `portal_subtitle` | `text` | Não | `''::text` |
+| `access_layout` | `text` | Não | `'split'::text` |
+| `access_flipped` | `boolean` | Não | `false` |
+| `access_title` | `text` | Não | `''::text` |
+| `access_description` | `text` | Não | `''::text` |
+| `access_text_color` | `text` | Não | `'white'::text` |
+| `access_background` | `text` | Não | `'default'::text` |
+| `access_background_path` | `text` | Sim | — |
+| `access_logo_path` | `text` | Sim | — |
+| `access_logo_ratio` | `double precision` | Sim | — |
 
 **Chaves e restrições**
 
 - `installation_brand_pkey` — `PRIMARY KEY (singleton)`
+- `installation_brand_access_background_check` — `CHECK ((access_background = ANY (ARRAY['default'::text, 'rings'::text, 'grid'::text, 'lines'::text, 'dots'::text, 'checker'::text, 'mosaic'::text, 'gradient'::text, 'image'::text])))`
+- `installation_brand_access_background_path_check` — `CHECK ((access_background_path ~ '^access/background-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$'::text))`
+- `installation_brand_access_description_check` — `CHECK ((char_length(access_description) <= 300))`
+- `installation_brand_access_image_check` — `CHECK (((access_background = 'image'::text) = (access_background_path IS NOT NULL)))`
+- `installation_brand_access_layout_check` — `CHECK ((access_layout = ANY (ARRAY['classic'::text, 'modern'::text, 'split'::text, 'full'::text, 'floating'::text])))`
+- `installation_brand_access_logo_check` — `CHECK (((access_logo_path IS NULL) = (access_logo_ratio IS NULL)))`
+- `installation_brand_access_logo_path_check` — `CHECK ((access_logo_path ~ '^access/logo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp|svg)$'::text))`
+- `installation_brand_access_logo_ratio_check` — `CHECK (((access_logo_ratio >= ((1.0 / (4096)::numeric))::double precision) AND (access_logo_ratio <= (4096)::double precision)))`
+- `installation_brand_access_text_color_check` — `CHECK ((access_text_color = ANY (ARRAY['black'::text, 'white'::text])))`
+- `installation_brand_access_title_check` — `CHECK ((char_length(access_title) <= 100))`
 - `installation_brand_brand_color_check` — `CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text))`
 - `installation_brand_icon_check` — `CHECK ((icon ~ '^icon/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'::text))`
 - `installation_brand_logo_dark_check` — `CHECK ((logo_dark ~ '^logo/dark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp)$'::text))`

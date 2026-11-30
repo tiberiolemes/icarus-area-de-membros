@@ -1,7 +1,7 @@
 import type { Certificate, Post, Profile, Ticket } from "../src/api";
 import { demoAccounts } from "./accounts";
 import roteiro from "./roteiro.txt?raw";
-import { certificateModel, date, demoId, futureDay, legalVersions, material, plans, seed, spaces, videoUrl, type Row } from "./fixtures";
+import { accessScreenModel, certificateModel, date, demoId, futureDay, legalVersions, material, plans, seed, spaces, videoUrl, type Row } from "./fixtures";
 export { demoAccounts } from "./accounts";
 
 export const url = "https://demo.icarus.invalid";
@@ -805,7 +805,8 @@ export const transport: typeof fetch = async (input, init) => {
   if (path === "/auth/v1/user" && request.method === "GET" && profile) return Response.json(user(profile));
   if (path === "/rest/v1/rpc/app_public_context")
     return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans: planList(false, a.p_plan), legal_versions: legalVersions, legal_ready: true, registration_enabled: false,
-      brand_color: state.installation.brand_color ?? "#000000", portal_enabled: state.installation.portal_enabled ?? false });
+      brand_color: state.installation.brand_color ?? "#000000", portal_enabled: state.installation.portal_enabled ?? false,
+      access_screen: state.installation.access_screen ?? accessScreenModel() });
   if (path === "/rest/v1/rpc/app_certificate") {
     const item = state.profiles.flatMap(earned).find((certificate) => certificate.code === a.p_code);
     return item ? Response.json(item) : fail("Certificado não encontrado.");

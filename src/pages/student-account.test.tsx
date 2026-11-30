@@ -122,7 +122,7 @@ it.each([
   },
 );
 
-it("sem tema no perfil, o onboarding segue o tema aplicado à raiz", () => {
+it("a moldura não declara tema próprio e herda a raiz", () => {
   document.documentElement.dataset.theme = "dark";
   Object.assign(fixture.profile, { theme: null });
   mount("/onboarding");

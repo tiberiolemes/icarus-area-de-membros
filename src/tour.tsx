@@ -161,6 +161,11 @@ const steps = [
     body: "Use Salvar nome para publicar o nome. Se outra sessão tiver alterado o nome, revise o valor publicado antes de reenviar. Envie a versão colorida e a branca em SVG, PNG ou WebP. Confira o encaixe nos menus, nas telas de entrada, no painel e no certificado, nos dois temas, antes de salvar. Em Cor da marca, escolha uma amostra ou digite o código e use Salvar cor. O texto branco precisa de contraste de pelo menos 4,5:1 sobre ela. O favicon aceita SVG ou PNG quadrado.",
   },
   {
+    target: "admin-settings-access",
+    title: "Personalize a tela de acesso",
+    body: "Escolha um dos cinco layouts e use Alternar disposição para trocar os lados. Em Textos, escreva o título de destaque e a descrição; em Plano de fundo, escolha um dos fundos prontos. Confira a pré-visualização e use Salvar.",
+  },
+  {
     target: "admin-settings-certificate",
     title: "Defina o modelo de certificado",
     body: "Preencha o responsável e o cargo e use Salvar modelo. Envie a assinatura em PNG no cartão Assinatura. Os cursos em Usar o modelo global saem com estes dados, e os certificados já emitidos não mudam.",

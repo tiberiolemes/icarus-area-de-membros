@@ -87,6 +87,7 @@ import {
 import { RichEditor } from "../rich";
 import { AdminBrand } from "./admin-brand";
 import { AdminPortal } from "./admin-portal";
+import { AdminAccess } from "./admin-access";
 import { CertificateDefaultsEditor, CourseCertificate } from "./admin-certificate";
 import { AdminCatalogLaunch } from "./admin-catalog-launch";
 import { CoverFocus } from "./admin-course-cover";
@@ -2535,6 +2536,7 @@ const communityTabs = [
 const settingsTabs = [
   ["onboarding", "Onboarding"],
   ["marca", "Plataforma e marca"],
+  ["acesso", "Tela de acesso"],
   ["certificado", "Certificado"],
   ["modulos", "Módulos"],
   ["portal", "Portal público"],
@@ -2843,6 +2845,15 @@ export function AdminSettings() {
       description="Gerencie o nome e a logo da plataforma e os documentos legais."
     >
       <AdminBrand />
+    </SettingsSurface>
+  );
+  if (tab === "acesso") return (
+    <SettingsSurface
+      tab="acesso"
+      title="Tela de acesso"
+      description="Escolha a aparência da tela de acesso e personalize o título e a mensagem de boas-vindas exibidos aos seus usuários."
+    >
+      <AdminAccess />
     </SettingsSurface>
   );
   if (tab === "certificado") return (

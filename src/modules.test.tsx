@@ -214,7 +214,7 @@ it("cada aba de Configurações, no painel e na conta, abre o artigo que explica
   profile.role = "admin";
   const panel = mount("/admin/configuracoes?aba=modulos", <AdminSettings />);
   expect(articleByTab("Configurações da plataforma")).toEqual({
-    onboarding: "/ajuda/perguntas-do-primeiro-acesso", marca: "/ajuda/marca-da-plataforma", certificado: "/ajuda/certificado-do-curso", modulos: "/ajuda/modulos", portal: "/ajuda/portal-publico",
+    onboarding: "/ajuda/perguntas-do-primeiro-acesso", marca: "/ajuda/marca-da-plataforma", acesso: "/ajuda/tela-de-acesso", certificado: "/ajuda/certificado-do-curso", modulos: "/ajuda/modulos", portal: "/ajuda/portal-publico",
     integracoes: "/ajuda/integracao-asaas", legal: "/ajuda/documentos-legais", equipe: "/ajuda/equipe-e-papeis",
     auditoria: "/ajuda/privacidade-e-auditoria", privacidade: "/ajuda/privacidade-e-auditoria",
   });

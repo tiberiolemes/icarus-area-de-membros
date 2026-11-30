@@ -1268,7 +1268,7 @@ export const teamArticles: HelpArticle[] = [
       },
       {
         title: "Escolher a cor da marca",
-        intro: "A cor da marca é o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso do [portal público](/ajuda/portal-publico), com a logo branca e os textos em branco por cima.",
+        intro: "A cor da marca é o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso do [portal público](/ajuda/portal-publico), com a logo branca e os textos em branco por cima. Ela também desenha os planos de fundo coloridos da [tela de acesso](/ajuda/tela-de-acesso).",
         steps: [
           "Em **Cor da marca**, clique numa das amostras ou digite o **Código da cor** no formato `#RRGGBB`, como `#1d4ed8`. Se preferir, use **Escolher no seletor**.",
           "Confira a prévia e o contraste do texto branco, que aparece logo abaixo.",
@@ -1286,7 +1286,64 @@ export const teamArticles: HelpArticle[] = [
       ["Aparece o aviso de que o nome mudou em outra sessão", "Outra pessoa alterou o nome enquanto você editava. Revise o texto e salve de novo."],
       ["A cor foi recusada", "O código precisa ter `#` e seis letras ou números, de 0 a 9 e de a a f, como `#1d4ed8`. Se a recusa citar o contraste, escolha um tom mais escuro."],
     ],
-    related: ["certificado-do-curso", "modulos", "portal-publico"],
+    related: ["certificado-do-curso", "modulos", "portal-publico", "tela-de-acesso"],
+  },
+  {
+    slug: "tela-de-acesso",
+    category: "configuracoes",
+    title: "Personalizar a tela de acesso",
+    summary: "Escolha o layout, o título, a descrição, o fundo e a logo da tela em que os alunos entram, criam a conta e recuperam a senha.",
+    need: ["Uma conta de administrador."],
+    sections: [
+      {
+        title: "Escolher o layout",
+        steps: [
+          "No painel, clique em **Configurações** e abra a aba **Tela de acesso**.",
+          "Clique num dos cinco layouts: **Clássico**, **Moderno**, **Tela dividida**, **Tela cheia** ou **Flutuante**. A pré-visualização muda na hora.",
+          "Para trocar de lado o formulário e a área do título, ligue **Alternar disposição**.",
+        ],
+        note: "O **Clássico** mostra só o formulário, no centro da página, como a tela de entrar de antes. O título, a descrição e o plano de fundo não aparecem nele.",
+      },
+      {
+        title: "Escrever o título e a descrição",
+        steps: [
+          "Abra a aba **Textos**.",
+          "Escreva o **Título de destaque**, com até 100 caracteres, e a **Descrição**, com até 300. O contador abaixo de cada campo mostra quantos já foram usados, e as quebras de linha da descrição aparecem na tela.",
+          "Em **Cor do título e descrição**, escolha **Preto** ou **Branco**, a que der mais contraste com o fundo.",
+        ],
+        note: "Campo em branco some da tela de acesso.",
+      },
+      {
+        title: "Escolher o plano de fundo",
+        steps: [
+          "Abra a aba **Plano de fundo**.",
+          "Em **Planos de fundo**, clique numa das amostras: **Padrão**, **Anéis**, **Grade**, **Linhas**, **Pontos**, **Xadrez**, **Mosaico** ou **Gradiente**.",
+        ],
+        note: "O **Padrão** é um fundo escuro neutro. Os outros são coloridos e usam a **Cor da marca**, que aparece no alto da aba. Para trocá-la, clique em **Alterar a cor da marca**, que leva ao campo em [Plataforma e marca](/ajuda/marca-da-plataforma).",
+      },
+      {
+        title: "Conferir e salvar",
+        steps: [
+          "Confira a **Pré-visualização**, que mostra a tela de entrar com as alterações. Para ver no tamanho da janela, clique em **Visualizar em tela cheia**.",
+          "Clique em **Salvar** e espere a mensagem **Tela de acesso salva**. O layout, os textos e o fundo são gravados de uma vez.",
+        ],
+        note: "**Cancelar** descarta o que ainda não foi salvo e volta à tela publicada.",
+      },
+      {
+        title: "Onde a personalização aparece",
+        list: [
+          "Nas sete telas de acesso: entrar, criar conta, esqueci a senha, nova senha, confirmar email, primeira senha do convite e código de segurança.",
+          "O questionário **Complete seu perfil**, do primeiro acesso, continua com a moldura própria.",
+          "A logo fica acima do formulário e, com o [portal público](/ajuda/portal-publico) ligado, leva ao catálogo.",
+          "No celular, a área do título vira uma faixa no topo, só com o título, e o formulário vem logo abaixo.",
+        ],
+      },
+    ],
+    trouble: [
+      ["A tela de entrada não mudou", "Instalações anteriores à versão 2.18.0 ficam no **Clássico** até alguém salvar a personalização. Escolha o layout e clique em **Salvar**."],
+      ["O título ficou difícil de ler", "Troque a **Cor do título e descrição** ou o plano de fundo e confira na pré-visualização antes de salvar."],
+    ],
+    related: ["marca-da-plataforma", "portal-publico"],
   },
   {
     slug: "modulos",

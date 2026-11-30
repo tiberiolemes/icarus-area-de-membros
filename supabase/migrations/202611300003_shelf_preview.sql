@@ -90,7 +90,11 @@ begin
     update public.shelf_items i set preview_checked_at = now() - interval '23 hours' from picked where i.id = picked.id
     returning i.id, i.url, i.preview_path, i.order_index
   )
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'url', url, 'path', preview_path) order by order_index, id), '[]'::jsonb) into items from claimed;
+  -- Caminho cujo arquivo sumiu do bucket (apagado à mão, ou pela lixeira de outra rodada durante uma troca de link) sai
+  -- nulo: a Edge envia a imagem de novo e o gatilho leva o caminho morto à lixeira.
+  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'url', c.url, 'path', case when exists(select 1 from storage.objects o
+      where o.bucket_id = 'icarus-brand' and o.name = c.preview_path) then c.preview_path end) order by c.order_index, c.id), '[]'::jsonb)
+    into items from claimed c;
   insert into app_private.shelf_preview_trash(path)
   select o.name from storage.objects o
   where o.bucket_id = 'icarus-brand' and o.name ~ '^shelf/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$' and o.created_at < now() - interval '1 day'

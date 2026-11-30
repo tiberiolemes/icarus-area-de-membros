@@ -137,7 +137,8 @@ select pg_temp.ok(public.app_shelf_preview_claim() = '{"items":[],"trash":[]}', 
 reset role;
 update app_private.installation_modules set enabled = true where key = 'shelf';
 
--- Claim: até 5 sites publicados, os nunca consultados primeiro, e a lixeira por apagar.
+-- Claim: até 5 sites publicados, os nunca consultados primeiro, e a lixeira por apagar. O arquivo da prévia do Site 1 está no bucket.
+insert into storage.objects(bucket_id, name, created_at) values ('icarus-brand', pg_temp.p('a'), now() - interval '25 hours');
 update public.shelf_items set preview_checked_at = now() - interval '25 hours' where id <> pg_temp.ref('repo') and status = 'published';
 update public.shelf_items set preview_checked_at = null where id = pg_temp.ref('s6');
 set local role service_role;
@@ -167,7 +168,7 @@ delete from app_private.shelf_preview_trash;
 update public.shelf_items set preview_path = pg_temp.p('8') where id = pg_temp.ref('s2');
 insert into storage.objects(bucket_id, name, created_at) values
  ('icarus-brand', pg_temp.p('7'), now() - interval '25 hours'), ('icarus-brand', pg_temp.p('8'), now() - interval '25 hours'),
- ('icarus-brand', pg_temp.p('a'), now() - interval '25 hours'), ('icarus-brand', pg_temp.p('9', 'gif'), now() - interval '23 hours'),
+ ('icarus-brand', pg_temp.p('9', 'gif'), now() - interval '23 hours'),
  ('icarus-brand', 'shelf/outro-arquivo.png', now() - interval '25 hours'), ('icarus-private', pg_temp.p('6'), now() - interval '25 hours');
 insert into app_private.shelf_preview_trash(path, tried_at) values (pg_temp.p('8'), null), (pg_temp.p('4'), now());
 set local role service_role;
@@ -179,6 +180,22 @@ select pg_temp.ok(pg_temp.trash() = array[pg_temp.p('4'), pg_temp.p('7')],
  'caminho em uso sai da lixeira; o de menos de 1 dia, o fora do formato e o de outro bucket não entram');
 select pg_temp.ok((select tried_at = now() from app_private.shelf_preview_trash where path = pg_temp.p('7')), 'varrido marcado como tentado');
 update public.shelf_items set preview_path = null where id = pg_temp.ref('s2');
+
+-- Caminho sem arquivo no bucket (apagado à mão no painel do Supabase, ou pela lixeira de outra rodada durante uma troca de
+-- link): o claim entrega path nulo, a Edge envia a imagem de novo e o save leva o caminho morto à lixeira.
+update public.shelf_items set preview_path = pg_temp.p('5'), preview_checked_at = now() - interval '25 hours' where id = pg_temp.ref('s3');
+update public.shelf_items set preview_checked_at = now() - interval '25 hours' where id = pg_temp.ref('s1');
+set local role service_role;
+select public.app_shelf_preview_claim() as missing \gset
+select pg_temp.ok((:'missing'::jsonb)->'items' = jsonb_build_array(
+  jsonb_build_object('id', pg_temp.ref('s1'), 'url', 'https://site-1.example.com/', 'path', pg_temp.p('a')),
+  jsonb_build_object('id', pg_temp.ref('s3'), 'url', 'https://site-3.example.com/', 'path', null)),
+ 'claim entrega path nulo quando o arquivo do item não está no bucket, e o caminho quando está');
+select pg_temp.ok(pg_temp.save(jsonb_build_array(pg_temp.result('s3', jsonb_build_object('path', pg_temp.p('0'))))) = 1, 'a imagem enviada de novo grava e conta 1');
+reset role;
+select pg_temp.ok((select preview_path = pg_temp.p('0') from public.shelf_items where id = pg_temp.ref('s3')) and pg_temp.p('5') = any(pg_temp.trash()),
+ 'o caminho sem arquivo sai do item para a lixeira');
+update public.shelf_items set preview_path = null where id = pg_temp.ref('s3');
 
 -- Save: só o resultado do link reservado grava; a imagem substituída vai para a lixeira.
 delete from app_private.shelf_preview_trash;

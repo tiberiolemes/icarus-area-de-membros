@@ -492,6 +492,20 @@ Deno.test("prévia: recusa definitiva do save tira a imagem enviada; falha ambí
   }
 });
 
+Deno.test("prévia: falha ao tirar do bucket a imagem recusada pelo banco vai ao log, sem segredo", async () => {
+  const sites = { "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)) };
+  const warned = await warnings(async () => {
+    const refused = deps({ previews: { items: [site(1)], trash: [] }, sites,
+      failSave: () => json({ code: "P0001", message: "Resultado da prévia inválido.", details: null, hint: null }, 400),
+      storage: { remove: () => json({ statusCode: "500", error: "Internal", message: "bucket fora do ar" }, 500) } });
+    assertEquals((await refused.post()).status, 422);
+    assertEquals(refused.removals().length, 1);
+  });
+  assertEquals(warned.length, 1);
+  assert(warned[0].includes("icarus-brand") && warned[0].includes("bucket fora do ar"), warned[0]);
+  assert(!warned[0].includes("local-test-secret") && !warned[0].includes("local-public"), warned[0]);
+});
+
 Deno.test("prévia: GitHub e prévias somam na mesma rodada; limite da prévia vira 429", async () => {
   const both = deps({ claim: [item(1)], github: { "dono/repo-1": json(repo(5)) }, previews: { items: [site(1)], trash: [] }, sites: {
     "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),

@@ -7,11 +7,13 @@ vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
   vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "0x4AAAAAAA-teste");
 });
-// Só o widget da Cloudflare é substituído: ele devolve o token num campo oculto, e a leitura do token é a real.
+// Só o widget da Cloudflare é substituído: ele devolve o token num campo oculto (vazio enquanto o desafio não resolve), e a
+// leitura do token é a real.
+const turnstile = vi.hoisted(() => ({ token: "token-do-desafio", reset: vi.fn() }));
 vi.mock("./captcha", async (importOriginal) => ({
   ...await importOriginal<typeof import("./captcha")>(),
-  Captcha: () => <input type="hidden" name="captcha_token" value="token-do-desafio" data-testid="turnstile" readOnly />,
-  resetCaptcha: () => {},
+  Captcha: () => <input type="hidden" name="captcha_token" value={turnstile.token} data-testid="turnstile" readOnly />,
+  resetCaptcha: turnstile.reset,
 }));
 import { cache, client } from "./api";
 import { AuthProvider } from "./auth";
@@ -70,6 +72,8 @@ function expectData() {
 
 beforeEach(() => {
   context = open;
+  turnstile.token = "token-do-desafio";
+  turnstile.reset.mockClear();
   window.history.replaceState(null, "", "/cadastro?returnTo=%2Fapp%2Fcursos");
   cache.clear();
 });
@@ -268,6 +272,32 @@ it("o avançar do navegador não mostra a etapa 2 com a etapa 1 inválida", asyn
   await waitFor(() => expect(screen.getByText("Informe um email válido.")).toBeVisible());
   expect(screen.getByText("Etapa 1 de 2")).toBeVisible();
   expect(screen.getByLabelText("Email")).toBeVisible();
+});
+
+it("Criar conta antes de o desafio resolver avisa sem apagar a senha nem reiniciar o desafio", async () => {
+  turnstile.token = "";
+  const signUp = mount();
+  await fillData();
+  await advance();
+  fillPassword();
+  fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Conclua a verificação de segurança e tente novamente.");
+  expect(screen.getByLabelText("Senha")).toHaveValue("SenhaFicticia123!");
+  expect(turnstile.reset).not.toHaveBeenCalled();
+  expect(signUp).not.toHaveBeenCalled();
+  expect(screen.getByText("Etapa 2 de 2")).toBeVisible();
+});
+
+it("o avançar do navegador leva ao gerenciador de senhas o email editado na etapa 1", async () => {
+  mount();
+  await fillData();
+  await advance();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+  expect(await screen.findByText("Etapa 1 de 2")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "bia@exemplo.com" } });
+  window.history.forward();
+  expect(await screen.findByText("Etapa 2 de 2")).toBeVisible();
+  await waitFor(() => expect(document.querySelector('input[autocomplete="username"]')).toHaveValue("bia@exemplo.com"));
 });
 
 it.each([

@@ -144,7 +144,10 @@ export async function refreshPreviews(d: Dependencies, admin: SupabaseClient): P
   catch (error) {
     // Recusa do banco (4xx) não gravou nada, então os arquivos novos saem já. Falha ambígua (rede, 503) pode ter gravado
     // antes de a resposta se perder; os arquivos ficam, e a varredura do claim leva à lixeira o que nenhum item usar.
-    if (sent.length && error instanceof HttpError && error.status < 500) await storage.remove(sent).catch(() => {});
+    if (sent.length && error instanceof HttpError && error.status < 500) {
+      const failed = (await storage.remove(sent).catch((failure) => ({ error: failure }))).error;
+      if (failed) console.warn(`A Edge shelf não apagou do bucket icarus-brand as prévias recusadas pelo banco: ${failed instanceof Error ? failed.message : String(failed)}`);
+    }
     throw error;
   }
 }

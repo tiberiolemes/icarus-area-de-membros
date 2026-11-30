@@ -437,6 +437,8 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
       navigate(-1);
       return;
     }
+    // O gerenciador de senhas associa a senha nova a este email, também quando ele foi editado antes do avançar do navegador.
+    if (step === 2) setUsername(stepOne.current?.querySelector<HTMLInputElement>("input[name=email]")?.value.trim() ?? "");
     stepTitle.current?.focus();
     backToData.current?.();
     backToData.current = undefined;
@@ -533,10 +535,11 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
             password = value(data, "password");
           // Continuar: o envio da etapa 1 só confere os campos à vista (os da etapa 2 ficam desabilitados) e avança.
           if (mode === "register" && step === 1) {
-            setUsername(email);
             navigate(route, { state: { signup: entry } });
             return;
           }
+          // Desafio por resolver é recusa local, antes do try: nada chegou ao Auth, então a senha e o desafio ficam.
+          const token = mode === "reset" ? undefined : captchaToken(data);
           const auth = client().auth;
           try {
             if (mode === "register") {
@@ -559,7 +562,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
                     ),
                     marketing_opt_in: data.has("marketing"),
                   },
-                  captchaToken: captchaToken(data),
+                  captchaToken: token,
                   emailRedirectTo:
                     location.origin +
                     "/auth/callback?returnTo=" +
@@ -578,7 +581,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
             }
             if (mode === "forgot") {
               const { error } = await auth.resetPasswordForEmail(email, {
-                captchaToken: captchaToken(data),
+                captchaToken: token,
                 redirectTo:
                   location.origin +
                   "/auth/callback?returnTo=/app/configuracoes?aba=seguranca",
@@ -598,7 +601,7 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
                 type: "signup",
                 email,
                 options: {
-                  captchaToken: captchaToken(data),
+                  captchaToken: token,
                   emailRedirectTo:
                     location.origin +
                     "/auth/callback?returnTo=" +

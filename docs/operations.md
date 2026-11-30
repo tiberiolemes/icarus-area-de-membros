@@ -266,7 +266,7 @@ header {
 
 Com o **Portal público** ligado, o catálogo (`/`), as páginas de curso e de aula de prévia (`/cursos/...`), o `sitemap.xml`, o `robots.txt` e os arquivos em `/portal-arquivos/` vêm da Edge `portal`. Ela devolve o `index.html` publicado com título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo visível já no HTML, para o Google e as prévias de link do WhatsApp, LinkedIn e Facebook. Com o portal desligado, ela devolve o mesmo `index.html` sem alteração (com `noindex,nofollow`) e 404 nos arquivos, mas continua na frente de todo acesso a `/`, inclusive dos membros, sem ganho. Por isso, acrescente o trecho abaixo só quando for ligar o portal.
 
-Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página.
+Em Caddy, use o bloco abaixo e substitua `dominio.com.br`, `/srv/icarus/dist` e `https://projeto.supabase.co` pelos valores da instalação. O fallback da aplicação precisa ficar no seu próprio `handle`, depois dos dois do portal, senão o `try_files` reescreve `/cursos/...` para `/index.html` antes de o pedido chegar à Edge. Publique a Edge `portal`, com `verify_jwt = false` como no `config.toml`, antes de acrescentar o bloco. O fallback só cobre respostas 5xx, e um 404 ou 401 em JSON do gateway seria entregue como a página. Se o Caddy nem chegar à Edge (DNS, TLS ou conexão recusada), o `handle_errors` entrega o mesmo `index.html` em `/` e `/cursos/...`, com o status 502 do próprio Caddy, e a aplicação abre normalmente; o `sitemap.xml`, o `robots.txt` e os arquivos continuam com o 502 sem corpo.
 
 ```caddyfile
 dominio.com.br {
@@ -300,6 +300,12 @@ dominio.com.br {
     handle {
         try_files {path} /index.html
         file_server
+    }
+    handle_errors {
+        handle @portal_html {
+            rewrite * /index.html
+            file_server
+        }
     }
 }
 ```

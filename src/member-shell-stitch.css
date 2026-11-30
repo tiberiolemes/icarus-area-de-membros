@@ -872,6 +872,16 @@
 
   .mobile-member-nav svg { width: var(--stitch-icon-xl); height: var(--stitch-icon-xl); }
 
+  /* Nome sem espaço, como o da Prateleira com 40 caracteres seguidos, quebra dentro da vaga, em até duas linhas. */
+  .mobile-member-nav a > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
   .member-shell-drawer {
     width: min(296px, 88vw);
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);

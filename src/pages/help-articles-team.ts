@@ -29,7 +29,7 @@ export const teamArticles: HelpArticle[] = [
         title: "O que há em cada grupo do menu",
         list: [
           "**Visão geral** traz o **Dashboard** e o **Analytics**.",
-          "**Conteúdo** reúne **Cursos e aulas**, **Materiais** e **Avaliações**.",
+          "**Conteúdo** reúne **Cursos e aulas**, **Materiais**, **Avaliações** e, para administradores, a **Prateleira**, que pode ter outro nome nesta plataforma.",
           "**Alunos e vendas** tem **Membros**, **Planos** e **Pedidos**.",
           "**Engajamento** concentra **Encontros ao vivo**, **Podcasts**, **Comunidade** e **Comentários de aula**.",
           "**Operações** traz **Suporte** e **Feedbacks dos alunos**.",
@@ -1388,6 +1388,7 @@ export const teamArticles: HelpArticle[] = [
           "**Suporte** fecha a abertura e o acompanhamento de chamados pelos alunos. Eles deixam de ver também os chamados em andamento, então resolva os abertos antes de desligar.",
           "**Central de ajuda** esconde esta central dos alunos. A equipe continua vendo.",
           "**Feedback dos alunos** tira o botão de feedback do topo.",
+          "**Prateleira** mostra as ferramentas e os repositórios indicados pela equipe. Ela começa desligada, e o nome, a frase e os itens ficam em **Conteúdo**, no painel.",
         ],
       },
       {
@@ -1430,6 +1431,7 @@ export const teamArticles: HelpArticle[] = [
         title: "O que o visitante vê",
         list: [
           "No topo, a sua marca, **Entrar** e, se o cadastro estiver aberto, **Criar conta**.",
+          "Com a [Prateleira](/ajuda/modulos) ligada, o topo das páginas públicas mostra também **Cursos** e o nome dela, e a página dela abre para visitantes em `/prateleira`.",
           "Na página inicial, o catálogo com os cursos publicados, cada um com capa, nome, descrição curta e nota, e a busca.",
           "Na página de cada curso, a ementa, a aula de prévia em destaque com **Assistir à prévia**, a nota média, os depoimentos marcados e os planos que liberam o curso, com o botão de compra de cada um.",
           "As aulas fechadas aparecem com cadeado. Clicar numa delas leva à tela de entrar e, depois do login, de volta à aula.",

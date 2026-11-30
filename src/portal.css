@@ -20,6 +20,32 @@ html:has(.portal) { background: var(--stitch-canvas-catalog); }
   gap: var(--stitch-space-sm);
 }
 .portal-actions .button { white-space: nowrap; }
+/* Seções do portal (Cursos e a Prateleira), junto da marca; o nome sem espaço quebra em vez de alargar o topo. */
+.portal-links {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--stitch-space-xs);
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.portal-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--stitch-control-min-size);
+  padding-inline: var(--stitch-space-sm);
+  color: var(--stitch-text-secondary);
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-radius: var(--stitch-radius-6);
+}
+.portal-links a:hover { color: var(--stitch-text-heading); text-decoration: underline; }
+.portal-links a[aria-current="page"] { color: var(--stitch-text-heading); font-weight: 600; }
+/* Só o nome da Prateleira encolhe e quebra; Cursos fica inteiro. */
+.portal-links a:first-child { flex-shrink: 0; }
 .portal-main { padding-top: var(--stitch-space-md); }
 
 .portal-hero { max-width: 760px; margin-bottom: var(--stitch-space-lg); }
@@ -372,6 +398,13 @@ a[href^="/entrar"] > .portal-lesson-state { color: var(--stitch-text-secondary);
 .portal-signup > p { margin: 0 0 var(--stitch-space-sm); color: var(--stitch-text-secondary); font-size: var(--stitch-type-body-lg-size); line-height: var(--stitch-type-body-lg-line); }
 
 @media (max-width: 1100px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Abaixo de 640 px, as seções descem para uma linha própria, em largura inteira, alinhadas à marca. A marca parte de
+   largura zero e ocupa o que sobra, como antes da quebra: senão, a largura natural da logo empurraria o acesso para baixo. */
+@media (max-width: 639px) {
+  .portal-top { flex-wrap: wrap; }
+  .portal-brand { flex: 1 1 0; }
+  .portal-links { order: 3; flex-basis: 100%; margin-inline: calc(-1 * var(--stitch-space-sm)) 0; }
+}
 @media (max-width: 699px) {
   .portal-grid { grid-template-columns: minmax(0, 1fr); }
   .portal-tools > :is(.search, input[type="search"]) { flex-basis: 100%; max-width: none; }

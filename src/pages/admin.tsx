@@ -2623,7 +2623,7 @@ const coreModules = [
 
 function AdminModules() {
   const boot = useBootstrap();
-  const state = readModules(boot.data?.settings?.modules);
+  const state = readModules(boot.data?.settings?.modules), shelfName = boot.data?.settings?.shelf_name;
   const toggle = useMutation({
     mutationFn: ({ key, enabled }: { key: ModuleKey; enabled: boolean }) =>
       rpc("app_admin_set_module", { p_key: key, p_enabled: enabled }),
@@ -2658,11 +2658,11 @@ function AdminModules() {
               <span className="settings-module-state" data-on="true">Sempre ativo</span>
             </li>
           ))}
-          {modules.map(({ key, label, Icon, description }) => (
+          {modules.map(({ key, Icon, description }) => (
             <li key={key}>
               <Icon size={20} aria-hidden="true" />
               <div>
-                <h3 id={`module-${key}`}>{label}</h3>
+                <h3 id={`module-${key}`}>{moduleLabel(key, shelfName)}</h3>
                 <p id={`module-${key}-description`}>{description}</p>
               </div>
               <span className="settings-module-state" data-on={state[key]}>{state[key] ? "Ativo" : "Desativado"}</span>
@@ -2677,11 +2677,11 @@ function AdminModules() {
           ))}
         </ul>
         {toggle.isError && saved && (
-          <Notice error>Não foi possível {saved.enabled ? "ligar" : "desligar"} o módulo {moduleLabel(saved.key)}. {errorMessage(toggle.error)}</Notice>
+          <Notice error>Não foi possível {saved.enabled ? "ligar" : "desligar"} o módulo {moduleLabel(saved.key, shelfName)}. {errorMessage(toggle.error)}</Notice>
         )}
         <p className="settings-module-status" role="status">
           {toggle.isPending || (toggle.isSuccess && boot.isFetching) ? "Salvando…"
-            : toggle.isSuccess && saved ? `Módulo ${moduleLabel(saved.key)} ${saved.enabled ? "ligado" : "desligado"}.` : ""}
+            : toggle.isSuccess && saved ? `Módulo ${moduleLabel(saved.key, shelfName)} ${saved.enabled ? "ligado" : "desligado"}.` : ""}
         </p>
       </section>
     </SettingsSurface>

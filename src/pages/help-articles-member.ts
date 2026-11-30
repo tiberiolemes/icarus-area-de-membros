@@ -103,6 +103,7 @@ export const memberArticles: HelpArticle[] = [
           "**Comunidade** é o espaço de conversa entre os membros.",
           "**Materiais** guarda os arquivos para baixar.",
           "**Podcasts** traz episódios e masterclasses em vídeo.",
+          "**Prateleira** reúne as ferramentas e os repositórios que a equipe indica. Ela pode ter outro nome nesta plataforma.",
           "**Certificados** mostra os documentos que você já conquistou.",
           "**Ranking** exibe a sua pontuação no período.",
           "**Encontros ao vivo** tem a agenda e as gravações.",

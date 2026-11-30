@@ -281,8 +281,8 @@ export type UnlockPlan = Pick<Plan, "id" | "slug" | "name" | "price_cents" | "ac
 export type Bootstrap = {
   profile: Profile;
   plans: Plan[];
-  /** Os campos do portal faltam em instalação anterior à 2.17.0 e na demonstração salva antes dela; quem lê aplica os padrões. */
-  settings: Record<string, unknown> & { brand_color?: string; portal_enabled?: boolean; portal_title?: string; portal_subtitle?: string };
+  /** Os campos do portal faltam em instalação anterior à 2.17.0, e shelf_name, antes da 2.18.0; quem lê aplica os padrões. */
+  settings: Record<string, unknown> & { brand_color?: string; portal_enabled?: boolean; portal_title?: string; portal_subtitle?: string; shelf_name?: string };
 };
 export type Course = {
   id: string;

@@ -9,7 +9,7 @@ import { Help } from "./pages/help";
 import { Ranking } from "./pages/ranking";
 import { NotificationHistory } from "./pages/notifications";
 import { helpPathFor } from "./pages/help-paths";
-import { moduleOfPath, modules as moduleList, readModules } from "./modules";
+import { moduleOfPath, modules as moduleList, readModules, shelfLabel } from "./modules";
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
@@ -18,7 +18,7 @@ vi.hoisted(() => {
 
 const { profile, settings, plans, refetch, rpc } = vi.hoisted(() => ({
   profile: { id: "member-1", full_name: "Pessoa Teste", plan_name: "Plano ativo", current_plan_id: null as string | null, role: "member", theme: undefined as string | undefined, gravatar_checked_at: "2026-11-01T00:00:00Z" },
-  settings: { name: "Icarus", modules: {} as Record<string, boolean> },
+  settings: { name: "Icarus", modules: {} as Record<string, boolean>, shelf_name: undefined as string | undefined },
   plans: [] as { id: string; slug: string; name: string; active: boolean; price_cents: number; access_months: number; benefits: string[] }[],
   refetch: vi.fn(),
   rpc: vi.fn(),
@@ -49,6 +49,7 @@ function mount(path: string, node = <Shell />, cache = new QueryClient({ default
 
 beforeEach(() => {
   settings.modules = {};
+  settings.shelf_name = undefined;
   profile.role = "member";
   profile.current_plan_id = null;
   plans.length = 0;
@@ -60,10 +61,20 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
 });
 
-it("liga tudo quando o servidor não envia os módulos e mapeia cada rota ao seu módulo", () => {
-  expect(Object.values(readModules(undefined)).every(Boolean)).toBe(true);
+it("liga tudo menos a Prateleira quando o servidor não envia os módulos e mapeia cada rota ao seu módulo", () => {
+  const { shelf, ...others } = readModules(undefined);
+  expect(shelf).toBe(false);
+  expect(Object.values(others).every(Boolean)).toBe(true);
   expect(readModules({ ranking: false }).ranking).toBe(false);
   expect(readModules({ ranking: "false" }).ranking).toBe(true);
+  expect(readModules({ shelf: true }).shelf).toBe(true);
+  expect(readModules({ shelf: "true" }).shelf).toBe(false);
+  expect(moduleOfPath("/app/prateleira")).toBe("shelf");
+  expect(moduleOfPath("/admin/prateleira")).toBe("shelf");
+  expect(moduleOfPath("/prateleira")).toBeUndefined();
+  expect(shelfLabel("  ")).toBe("Prateleira");
+  expect(shelfLabel(undefined)).toBe("Prateleira");
+  expect(shelfLabel(" Ferramentas ")).toBe("Ferramentas");
   expect(moduleOfPath("/app/comunidade/abc/editar")).toBe("community");
   expect(moduleOfPath("/admin/encontros")).toBe("live_events");
   expect(moduleOfPath("/app/encontros-ao-vivo")).toBe("live_events");
@@ -103,6 +114,47 @@ it("religar devolve o menu, os atalhos e a rota", () => {
   expect(within(screen.getByRole("navigation", { name: "Navegação rápida" })).getByRole("link", { name: "Ranking" })).toBeInTheDocument();
 });
 
+it("a Prateleira entra no menu do aluno com o nome dela, depois de Podcasts, só com o módulo ligado", () => {
+  settings.modules = { shelf: true };
+  settings.shelf_name = "Ferramentas";
+  const on = mount("/app/cursos");
+  const links = within(screen.getByRole("navigation", { name: "Área de membros" })).getAllByRole("link");
+  const shelf = links.findIndex((link) => link.getAttribute("href") === "/app/prateleira");
+  expect(links[shelf]).toHaveAccessibleName("Ferramentas");
+  expect(links[shelf - 1]).toHaveAccessibleName("Podcasts");
+  fireEvent.click(screen.getByRole("button", { name: "Abrir navegação" }));
+  expect(within(screen.getByRole("dialog", { name: "Navegação" })).getByRole("link", { name: "Ferramentas" })).toHaveAttribute("href", "/app/prateleira");
+  on.unmount();
+
+  // Na barra do celular, a Prateleira só ocupa vaga que sobra quando os outros atalhos estão desligados.
+  settings.modules = { shelf: true, community: false, ranking: false, materials: false, podcasts: false, live_events: false, support: false };
+  const quick = mount("/app/cursos");
+  expect(within(screen.getByRole("navigation", { name: "Navegação rápida" })).getByRole("link", { name: "Ferramentas" })).toHaveAttribute("href", "/app/prateleira");
+  quick.unmount();
+
+  settings.modules = {};
+  mount("/app/prateleira");
+  expect(document.querySelector('a[href="/app/prateleira"]')).toBeNull();
+  expect(screen.getByRole("heading", { name: "Recurso indisponível" })).toBeInTheDocument();
+  expect(screen.queryByText("Conteúdo da rota")).not.toBeInTheDocument();
+});
+
+it("o admin vê a Prateleira com o nome dela no fim de Conteúdo, com selo e aviso, e acha pela busca do painel", () => {
+  profile.role = "admin";
+  settings.shelf_name = "Ferramentas";
+  mount("/admin/prateleira");
+  const content = within(screen.getByRole("navigation", { name: "Administração" })).getByRole("group", { name: "Conteúdo" });
+  const shelf = content.querySelector('a[href="/admin/prateleira"]');
+  expect(shelf).toHaveAccessibleName("Ferramentas Desativado");
+  expect(within(content).getAllByRole("link").at(-1)).toBe(shelf);
+  expect(screen.getByText("O módulo Ferramentas está desativado.")).toBeInTheDocument();
+  expect(screen.getByText("Conteúdo da rota")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Buscar no painel" }));
+  const dialog = screen.getByRole("dialog", { name: "Buscar no painel" });
+  fireEvent.change(within(dialog).getByRole("searchbox", { name: "Nome da área" }), { target: { value: "ferr" } });
+  expect(within(dialog).getByRole("link", { name: "Ferramentas" })).toHaveAttribute("href", "/admin/prateleira");
+});
+
 it("o admin continua no painel do módulo desligado, com selo e aviso", () => {
   profile.role = "admin";
   settings.modules = { community: false };
@@ -127,7 +179,7 @@ it("a aba Módulos liga e desliga por AJAX e avisa a falha", async () => {
   expect(screen.getByRole("heading", { level: 3, name: "Certificados" })).toBeInTheDocument();
   expect(screen.queryByRole("switch", { name: "Certificados" })).not.toBeInTheDocument();
   expect(screen.queryByRole("switch", { name: "Cursos" })).not.toBeInTheDocument();
-  expect(screen.getAllByRole("switch")).toHaveLength(8);
+  expect(screen.getAllByRole("switch")).toHaveLength(9);
   const ranking = screen.getByRole("switch", { name: "Ranking" });
   expect(ranking).toHaveAttribute("aria-checked", "false");
   expect(ranking).toHaveAccessibleDescription(/Os pontos continuam registrados/);
@@ -139,6 +191,19 @@ it("a aba Módulos liga e desliga por AJAX e avisa a falha", async () => {
   rpc.mockRejectedValueOnce(new Error("Confirme o segundo fator para continuar."));
   fireEvent.click(screen.getByRole("switch", { name: "Comunidade" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível desligar o módulo Comunidade. Confirme o segundo fator para continuar.");
+});
+
+it("a aba Módulos mostra a Prateleira com o nome dela, desligada até o admin ligar", async () => {
+  profile.role = "admin";
+  settings.shelf_name = "Ferramentas";
+  rpc.mockResolvedValueOnce({ shelf: true });
+  mount("/admin/configuracoes?aba=modulos", <AdminSettings />);
+  const shelf = screen.getByRole("switch", { name: "Ferramentas" });
+  expect(shelf).toHaveAttribute("aria-checked", "false");
+  expect(shelf).toHaveAccessibleDescription(/Começa desligada/);
+  fireEvent.click(shelf);
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("app_admin_set_module", { p_key: "shelf", p_enabled: true }));
+  expect(await screen.findByText("Módulo Ferramentas ligado.")).toBeInTheDocument();
 });
 
 it("a Central de ajuda desligada fica indisponível para o aluno, e a equipe segue vendo os artigos do painel", () => {

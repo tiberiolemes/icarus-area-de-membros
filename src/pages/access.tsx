@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Briefcase, Check, ListChecks, MailCheck, TrendingUp, Users } from "lucide-react";
 import "./onboarding.css";
@@ -20,7 +20,7 @@ import { Captcha, captchaToken, resetCaptcha } from "../captcha";
 import { brandAssetUrl } from "../brand";
 import { AccessLayout, InstallationLogo } from "../access-layout";
 import { readAccessScreen } from "../access-screen";
-import { readModules } from "../modules";
+import { readModules, shelfLabel } from "../modules";
 import {
   Action,
   CheckField,
@@ -44,6 +44,8 @@ export type PublicContext = {
   logo_dark_ratio?: number | null;
   brand_color?: string;
   portal_enabled?: boolean;
+  /** Só com a Prateleira ligada; antes da 2.18.0, ausente. */
+  shelf_name?: string | null;
   access_screen?: unknown;
   registration_enabled: boolean;
   legal_ready: boolean;
@@ -56,7 +58,10 @@ export type PublicContext = {
   }[];
   plans: unknown[];
 };
-/** Com `portal`, a moldura do visitante do portal público: a marca leva ao catálogo e o topo traz Entrar e Criar conta, com volta a `returnTo`. */
+/**
+ * Com `portal`, a moldura do visitante do portal público: a marca leva ao catálogo, a Prateleira ligada põe Cursos e o nome
+ * dela no topo, e o topo traz Entrar e Criar conta, com volta a `returnTo`.
+ */
 export function PublicFrame({ children, portal }: { children: React.ReactNode; portal?: { returnTo: string } }) {
   const context = useRpc<PublicContext>("app_public_context");
   const name = context.data?.name || "Icarus";
@@ -68,6 +73,12 @@ export function PublicFrame({ children, portal }: { children: React.ReactNode; p
           className={[portal && "portal-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ") || undefined}>
           <InstallationLogo context={context.data} />
         </Link>
+        {portal && readModules(context.data?.modules).shelf && (
+          <nav className="portal-links" aria-label="Seções do portal">
+            <NavLink to="/" end>Cursos</NavLink>
+            <NavLink to="/prateleira">{shelfLabel(context.data?.shelf_name)}</NavLink>
+          </nav>
+        )}
         {portal ? (
           <nav className="portal-actions" aria-label="Acesso">
             <Link className="button" to={`/entrar?returnTo=${back}`}>Entrar</Link>

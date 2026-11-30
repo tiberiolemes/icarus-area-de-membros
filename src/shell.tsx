@@ -24,6 +24,7 @@ import {
   HelpCircle,
   ArrowUpRight,
   FolderOpen,
+  Library,
   PlaneTakeoff,
   Podcast,
   Search,
@@ -45,7 +46,7 @@ import { UpdateNotice } from "./update-notice";
 import { MemberSearch } from "./pages/member-search";
 import { RatingInvite } from "./pages/rating-invite";
 import { BrandLogo, brandAssetUrl, brandRatio, defaultIcon, defaultLogo } from "./brand";
-import { ModuleUnavailable, moduleLabel, moduleOfPath, pathOpen, useModules } from "./modules";
+import { ModuleUnavailable, moduleLabel, moduleOfPath, pathOpen, shelfLabel, useModules } from "./modules";
 import "./member-shell-stitch.css";
 
 const memberNav = [
@@ -53,13 +54,14 @@ const memberNav = [
   ["Comunidade", "comunidade", MessageSquare],
   ["Materiais", "materiais", FolderOpen],
   ["Podcasts", "podcasts", Podcast],
+  ["Prateleira", "prateleira", Library],
   ["Certificados", "certificados", Award],
   ["Ranking", "ranking", Trophy],
   ["Encontros ao vivo", "encontros-ao-vivo", CalendarDays],
   ["Suporte", "suporte", LifeBuoy],
 ] as const;
 const mobilePrimary = ["cursos", "comunidade", "ranking", "configuracoes"];
-const mobileExtra = ["materiais", "podcasts", "certificados", "encontros-ao-vivo", "suporte"];
+const mobileExtra = ["materiais", "podcasts", "certificados", "encontros-ao-vivo", "suporte", "prateleira"];
 const memberRoutes = [...memberNav, ["Perfil", "configuracoes", UserRound] as const];
 const adminNav = [
   ["Visão geral", [
@@ -70,6 +72,7 @@ const adminNav = [
     ["Cursos e aulas", "cursos", BookOpen, ["admin", "instructor"]],
     ["Materiais", "materiais", Files, ["admin", "instructor"]],
     ["Avaliações", "avaliacoes", Star, ["admin", "instructor"]],
+    ["Prateleira", "prateleira", Library, ["admin"]],
   ]],
   ["Alunos e vendas", [
     ["Membros", "membros", Users, ["admin"]],
@@ -91,17 +94,22 @@ const adminNav = [
   ]],
 ] as const;
 
-function staffNavigation(role: Profile["role"]) {
+/** O item da Prateleira leva o nome que a instalação deu a ela, no menu, na gaveta, na barra do celular e na busca do painel. */
+const navTitle = (title: string, path: string, shelfName: unknown) => path === "prateleira" ? shelfLabel(shelfName) : title;
+
+function staffNavigation(role: Profile["role"], shelfName: unknown) {
   return adminNav.map(([label, routes]) => ({
-    label, routes: routes.filter(([, , , roles]) => (roles as readonly string[]).includes(role)),
+    label, routes: routes.filter(([, , , roles]) => (roles as readonly string[]).includes(role))
+      .map(([title, path, Icon]) => [navTitle(title, path, shelfName), path, Icon] as const),
   })).filter(({ routes }) => routes.length);
 }
 
 function AdminSearch({ role }: { role: Profile["role"] }) {
   const [open, setOpen] = useState(false), [query, setQuery] = useState("");
+  const shelfName = useBootstrap().data?.settings?.shelf_name;
   const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
   const term = normalize(query.trim());
-  const groups = staffNavigation(role).map(({ label, routes }) => ({
+  const groups = staffNavigation(role, shelfName).map(({ label, routes }) => ({
     label, routes: routes.filter(([name]) => normalize(`${label} ${name}`).includes(term)),
   })).filter(({ routes }) => routes.length);
   const close = (next: boolean) => {
@@ -189,7 +197,8 @@ function ShellNavigation({ admin, profile, brand, brandIcon, onToggleTheme, onNa
 }) {
   const dark = profile.theme === "dark";
   const modules = useModules();
-  const staffGroups = staffNavigation(profile.role);
+  const shelfName = useBootstrap().data?.settings?.shelf_name;
+  const staffGroups = staffNavigation(profile.role, shelfName);
   const staffEntry = staffGroups[0]?.routes[0];
   const staffLabel = staffEntry && (staffEntryLabels[profile.role] ?? staffEntry[0]);
   const themeLabel = dark ? "Tema escuro" : "Tema claro";
@@ -241,8 +250,8 @@ function ShellNavigation({ admin, profile, brand, brandIcon, onToggleTheme, onNa
               </NavLink>;
             })}
           </div>
-        )) : memberNav.map(([title, path, Icon]) => {
-          const to = "/app/" + path;
+        )) : memberNav.map(([name, path, Icon]) => {
+          const to = "/app/" + path, title = navTitle(name, path, shelfName);
           return pathOpen(modules, to) && <NavLink key={path} to={to} onClick={onNavigate} data-label={title}>
             <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
             <span className="rail-label">{title}</span>
@@ -314,6 +323,7 @@ export function Shell() {
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const sidebarIcon = brandAssetUrl(boot.data?.settings?.icon);
   const modules = useModules();
+  const shelfName = boot.data?.settings?.shelf_name;
   const offModule = pathOpen(modules, pathname) ? undefined : moduleOfPath(pathname);
   const lesson = useMatch("/app/cursos/:curso/:modulo/:aula");
   const adminOrders = useMatch("/admin/pedidos/*");
@@ -434,7 +444,7 @@ export function Shell() {
           {admin && profile.role === "admin" && <UpdateNotice />}
           {admin && offModule && (
             <Notice>
-              <strong>O módulo {moduleLabel(offModule)} está desativado.</strong> Os alunos não veem este recurso. Você pode preparar o conteúdo aqui
+              <strong>O módulo {moduleLabel(offModule, shelfName)} está desativado.</strong> Os alunos não veem este recurso. Você pode preparar o conteúdo aqui
               {profile.role === "admin" ? <> e ligar o módulo em <Link to="/admin/configuracoes?aba=modulos">Configurações &gt; Módulos</Link>.</> : "."}
             </Notice>
           )}
@@ -450,7 +460,7 @@ export function Shell() {
         <nav className="mobile-member-nav" aria-label="Navegação rápida">
           {quickPaths.map((path) => {
             const [title, , Icon] = memberRoutes.find((route) => route[1] === path)!;
-            return <NavLink key={path} to={"/app/" + path}><Icon aria-hidden="true" />{title}</NavLink>;
+            return <NavLink key={path} to={"/app/" + path}><Icon aria-hidden="true" /><span>{navTitle(title, path, shelfName)}</span></NavLink>;
           })}
         </nav>
       )}

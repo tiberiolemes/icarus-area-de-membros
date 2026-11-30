@@ -60,7 +60,7 @@ it("com o portal ligado, o visitante vê só os cursos públicos e as prévias, 
     lesson: { id: lesson(300), type: "text", has_media: false }, course: { slug: "estrutura-cursos" }, module: { slug: "primeiros-passos" } });
   expect(await visitor("app_portal_sitemap")).toEqual({ courses: [
     { slug: "estrutura-cursos", previews: [{ module_slug: "primeiros-passos", id: lesson(300) }] },
-    { slug: "comunicacao-no-trabalho", previews: [] }, { slug: "design-system", previews: [] }] });
+    { slug: "comunicacao-no-trabalho", previews: [] }, { slug: "design-system", previews: [] }], shelf: false });
 });
 
 it("na demonstração, a mídia da prévia abre sem conta só com o portal ligado e com as recusas da Edge", async () => {

@@ -91,7 +91,7 @@ select pg_temp.ok(public.app_public_context()->'access_screen' = '{"layout":"spl
  'contexto público com os padrões');
 select pg_temp.ok((select array_agg(k order by k) from jsonb_object_keys(public.app_public_context()) k)
  = array['access_screen', 'brand_color', 'icon', 'legal_ready', 'legal_versions', 'logo_dark', 'logo_dark_ratio', 'logo_light', 'logo_light_ratio',
-  'modules', 'name', 'onboarding_questions', 'plans', 'portal_enabled', 'registration_enabled'], 'chaves de topo da 2.17.0 mais access_screen');
+  'modules', 'name', 'onboarding_questions', 'plans', 'portal_enabled', 'registration_enabled', 'shelf_name'], 'chaves de topo da 2.17.0 mais access_screen e shelf_name');
 reset role;
 
 -- Caminhos gerados no servidor.

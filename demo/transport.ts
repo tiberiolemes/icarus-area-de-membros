@@ -1,8 +1,9 @@
 import type { Certificate, Post, Profile, Ticket } from "../src/api";
 import { accessScreenProblem, trimAccessText, type AccessScreen } from "../src/access-screen";
+import { byShelfName, trimShelfText } from "../src/shelf";
 import { demoAccounts } from "./accounts";
 import roteiro from "./roteiro.txt?raw";
-import { accessScreenModel, certificateModel, date, demoId, futureDay, legalVersions, material, plans, seed, spaces, videoUrl, type Row } from "./fixtures";
+import { accessScreenModel, certificateModel, date, demoId, futureDay, legalVersions, material, plans, seed, shelfModel, spaces, videoUrl, type Row, type ShelfRow } from "./fixtures";
 export { demoAccounts } from "./accounts";
 
 export const url = "https://demo.icarus.invalid";
@@ -152,7 +153,70 @@ function portalCard(course: Row) {
     module_count: curriculum.length, lesson_count: lessons.length, duration_seconds: lessons.reduce((total, lesson) => total + Number(lesson.duration_seconds ?? 0), 0),
     rating: courseRating(course.id) };
 }
-// As quatro RPCs do visitante, com as mesmas recusas do servidor; a demonstração começa com o portal desligado.
+// Prateleira da sessão; o estado salvo antes da 2.18.0 recebe a da fixture. O módulo começa desligado.
+const shelf = () => state.shelf ??= shelfModel();
+const shelfOn = () => state.installation.modules?.shelf === true;
+// Como app_private.shelf_json: sem admin, só publicados e só categorias com item publicado. A demonstração não consulta
+// o GitHub, então nada vence.
+function shelfJson(admin = false) {
+  const { categories, items } = shelf();
+  const shown = admin ? items : items.filter((item) => item.status === "published");
+  return {
+    name: state.installation.shelf_name ?? "Prateleira", intro: state.installation.shelf_intro ?? "", github_due: false,
+    categories: categories.filter((category) => admin || shown.some((item) => item.category_id === category.id)).sort(byShelfName)
+      .map((category) => admin ? { ...category, item_count: items.filter((item) => item.category_id === category.id).length } : category),
+    items: shown.map(({ status, ...item }) => admin ? { ...item, status } : item),
+  };
+}
+const shelfKeys = ["name", "url", "kind", "category_id", "description", "uses", "alternative_to", "getting_started", "level", "requirements", "cost",
+  "tested", "featured", "status"];
+const textList = (value: unknown): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === "string");
+const points = (text: string) => [...text].length;
+// O mesmo cálculo da coluna gerada github_repo.
+const githubRepo = (url: string) =>
+  /^https:\/\/(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99})(?:[/?#]|$)/.exec(url)?.[1].replace(/\.git$/, "") || null;
+// Como app_admin_save_shelf_item: chaves e tipos primeiro, depois cada campo na ordem das chaves.
+function saveShelfItem(a: Args) {
+  const data = shelf(), raw = a.p_item;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.keys(raw).some((key) => !shelfKeys.includes(key))) return fail("Campos não permitidos.");
+  const s = raw as Record<string, unknown>;
+  if (shelfKeys.some((key) => !(key in s))
+    || ["name", "url", "kind", "description", "alternative_to", "getting_started", "level", "cost", "status"].some((key) => typeof s[key] !== "string")
+    || !textList(s.uses) || !textList(s.requirements) || typeof s.tested !== "boolean" || typeof s.featured !== "boolean"
+    || !(s.category_id === null || (typeof s.category_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.category_id)))
+    || (s.status !== "draft" && s.status !== "published")) return fail("Item inválido. Confira os campos.");
+  const list = (value: string[]) => value.map((entry) => trimShelfText(entry)).filter(Boolean);
+  const item = {
+    name: trimShelfText(str(s.name)), url: trimShelfText(str(s.url)), kind: str(s.kind), category_id: s.category_id as string | null,
+    description: trimShelfText(str(s.description)), uses: list(s.uses as string[]), alternative_to: trimShelfText(str(s.alternative_to)),
+    getting_started: trimShelfText(str(s.getting_started), true), level: str(s.level), requirements: list(s.requirements as string[]), cost: str(s.cost),
+    tested: s.tested as boolean, featured: s.featured as boolean, status: s.status as ShelfRow["status"],
+  };
+  if (!item.name || points(item.name) > 80) return fail("Informe o nome do item, com até 80 caracteres.");
+  if (points(item.url) > 500 || !/^https:\/\/[^\s/?#@]+([/?#]\S*)?$/.test(item.url)) return fail("Informe o link do item, começando com https://, com até 500 caracteres.");
+  if (!["app", "skill", "terminal", "library", "model", "components", "mcp", "plugin", "data", "tool"].includes(item.kind)) return fail("Escolha um dos tipos.");
+  if (item.category_id !== null && !data.categories.some((category) => category.id === item.category_id)) return fail("Categoria indisponível.");
+  if (!item.description || points(item.description) > 200) return fail("Informe a descrição, com até 200 caracteres.");
+  if (item.uses.length > 3 || item.uses.some((use) => points(use) > 120)) return fail("Para que serve tem até 3 usos, com até 120 caracteres cada.");
+  if (points(item.alternative_to) > 80) return fail("Alternativa a tem até 80 caracteres.");
+  if (points(item.getting_started) > 1000) return fail("Como começar tem até 1.000 caracteres.");
+  if (!["easy", "medium", "advanced"].includes(item.level)) return fail("Escolha o nível: Fácil, Médio ou Avançado.");
+  if (item.requirements.length > 6 || item.requirements.some((requirement) => points(requirement) > 40)) return fail("Informe até 6 requisitos, com até 40 caracteres cada.");
+  if (!["free", "freemium", "paid"].includes(item.cost)) return fail("Escolha o custo: Grátis, Freemium ou Pago.");
+  // Link novo descarta os números do antigo, como no banco.
+  const github = () => { const repo = githubRepo(item.url); return repo ? { repo, stars: null, pushed_at: null } : null; };
+  if (a.p_id == null) {
+    if (data.items.length >= 200) return fail("O limite é de 200 itens. Exclua um item para cadastrar outro.");
+    const row = { id: crypto.randomUUID(), ...item, github: github() };
+    data.items.push(row);
+    return { id: row.id };
+  }
+  const current = data.items.find((row) => row.id === a.p_id);
+  if (!current) return fail("Item indisponível.");
+  Object.assign(current, item, current.url === item.url ? {} : { github: github() });
+  return { id: current.id };
+}
+// As cinco RPCs do visitante, com as mesmas recusas do servidor; a demonstração começa com o portal desligado.
 function portal(name: string, a: Args) {
   if (!state.installation.portal_enabled) return fail("Portal indisponível.");
   const courses = publishedCourses().filter((course) => !course.portal_hidden);
@@ -191,7 +255,8 @@ function portal(name: string, a: Args) {
     }
     case "app_portal_sitemap":
       return { courses: courses.map((course) => ({ slug: course.slug,
-        previews: portalPreviews(course).map(({ module, lesson }) => ({ module_slug: module.slug, id: lesson.id })) })) };
+        previews: portalPreviews(course).map(({ module, lesson }) => ({ module_slug: module.slug, id: lesson.id })) })), shelf: shelfOn() };
+    case "app_portal_shelf": return shelfOn() ? shelfJson() : fail("Prateleira indisponível.");
     default: return fail("Esta operação exige uma instalação do Icarus.", 501);
   }
 }
@@ -296,7 +361,8 @@ function call(name: string, a: Args, profile: Profile) {
   if ((name.startsWith("app_admin_") || name.startsWith("app_moderate") || a.p_admin) && !admin)
     return fail("Você não tem permissão para esta ação.", 403, "42501");
   switch (name) {
-    case "app_bootstrap": return { profile, plans: planList(["admin", "instructor", "moderator"].includes(profile.role)), settings: state.installation };
+    case "app_bootstrap": return { profile, plans: planList(["admin", "instructor", "moderator"].includes(profile.role)),
+      settings: { ...state.installation, shelf_name: state.installation.shelf_name ?? "Prateleira" } };
     case "app_touch_session": return { expires_at: expires(), warning_seconds: 60 };
     case "app_profile":
       Object.assign(profile, a.p_data, { role: profile.role, id: profile.id });
@@ -689,6 +755,49 @@ function call(name: string, a: Args, profile: Profile) {
       if (subtitle !== null) installation.portal_subtitle = subtitle;
       return { enabled: installation.portal_enabled ?? false, title: installation.portal_title ?? "Cursos", subtitle: installation.portal_subtitle ?? "" };
     }
+    // Como app_private.module_open: o admin é a equipe da Prateleira e lê com o módulo desligado.
+    case "app_shelf": return shelfOn() || admin ? shelfJson() : fail("Este recurso está desativado nesta plataforma.");
+    case "app_admin_shelf": return shelfJson(true);
+    case "app_admin_save_shelf": {
+      const name = typeof a.p_name === "string" ? trimShelfText(a.p_name) : "", intro = typeof a.p_intro === "string" ? trimShelfText(a.p_intro) : null;
+      if (!name || points(name) > 40) return fail("Informe o nome da página, com até 40 caracteres.");
+      if (intro === null || points(intro) > 200) return fail("A frase de apresentação tem até 200 caracteres.");
+      Object.assign(state.installation, { shelf_name: name, shelf_intro: intro });
+      return { name, intro };
+    }
+    case "app_admin_save_shelf_category": {
+      const { categories } = shelf(), name = typeof a.p_name === "string" ? trimShelfText(a.p_name) : "";
+      if (!name || points(name) > 40) return fail("Informe o nome da categoria, com até 40 caracteres.");
+      const current = categories.find((category) => category.id === a.p_id);
+      if (a.p_id == null && categories.length >= 50) return fail("O limite é de 50 categorias.");
+      if (a.p_id != null && !current) return fail("Categoria indisponível.");
+      if (categories.some((category) => category !== current && category.name.toLowerCase() === name.toLowerCase())) return fail("Já existe uma categoria com esse nome.");
+      const row = current ?? { id: crypto.randomUUID(), name };
+      if (!current) categories.push(row);
+      row.name = name;
+      return { id: row.id, name };
+    }
+    case "app_admin_delete_shelf_category": {
+      const data = shelf(), index = data.categories.findIndex((category) => category.id === a.p_id);
+      if (index < 0) return fail("Categoria indisponível.");
+      if (data.items.some((item) => item.category_id === a.p_id)) return fail("Esta categoria tem itens. Mude esses itens de categoria antes de excluir.");
+      data.categories.splice(index, 1);
+      return null;
+    }
+    case "app_admin_save_shelf_item": return saveShelfItem(a);
+    case "app_admin_delete_shelf_item": {
+      const { items } = shelf(), index = items.findIndex((item) => item.id === a.p_id);
+      if (index < 0) return fail("Item indisponível.");
+      items.splice(index, 1);
+      return null;
+    }
+    case "app_admin_reorder_shelf": {
+      const { items } = shelf(), ids = Array.isArray(a.p_ids) ? a.p_ids.map(str) : null;
+      if (!ids || ids.length !== items.length || new Set(ids).size !== ids.length || ids.some((value) => !items.some((item) => item.id === value)))
+        return fail("A lista de itens mudou. Recarregue a página e tente de novo.");
+      items.sort((left, right) => ids.indexOf(left.id) - ids.indexOf(right.id));
+      return null;
+    }
     case "app_admin_catalog_launch": return state.records.announcements?.find((row) => row.id === a.p_id) ?? null;
     case "app_admin_save_catalog_launch":
       return saveRow(state.records.announcements ??= [], { title: a.p_title, summary: a.p_summary, planned_on: a.p_planned_on, enabled: a.p_enabled }, id);
@@ -832,7 +941,7 @@ export const transport: typeof fetch = async (input, init) => {
   if (path === "/rest/v1/rpc/app_public_context")
     return Response.json({ name: state.installation.name, modules: state.installation.modules ?? {}, plans: planList(false, a.p_plan), legal_versions: legalVersions, legal_ready: true, registration_enabled: false,
       brand_color: state.installation.brand_color ?? "#000000", portal_enabled: state.installation.portal_enabled ?? false,
-      access_screen: state.installation.access_screen ?? accessScreenModel() });
+      access_screen: state.installation.access_screen ?? accessScreenModel(), shelf_name: shelfOn() ? state.installation.shelf_name ?? "Prateleira" : null });
   if (path === "/rest/v1/rpc/app_certificate") {
     const item = state.profiles.flatMap(earned).find((certificate) => certificate.code === a.p_code);
     return item ? Response.json(item) : fail("Certificado não encontrado.");

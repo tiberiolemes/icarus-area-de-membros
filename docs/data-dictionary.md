@@ -1,6 +1,6 @@
 # Dicionário de dados do Icarus
 
-**56 tabelas e 394 colunas** nos esquemas `public` e `app_private`.
+**58 tabelas e 420 colunas** nos esquemas `public` e `app_private`.
 
 Veja o [mapa técnico](architecture.md) para localizar os fluxos e visualizar os relacionamentos. Este inventário descreve a estrutura das tabelas da aplicação. Os esquemas gerenciados pelo Supabase, `auth` e `storage`, aparecem quando são destino de uma chave estrangeira.
 
@@ -77,6 +77,8 @@ RLS ativada.
 | `access_background_path` | `text` | Sim | — |
 | `access_logo_path` | `text` | Sim | — |
 | `access_logo_ratio` | `double precision` | Sim | — |
+| `shelf_name` | `text` | Não | `'Prateleira'::text` |
+| `shelf_intro` | `text` | Não | `''::text` |
 
 **Chaves e restrições**
 
@@ -99,6 +101,8 @@ RLS ativada.
 - `installation_brand_portal_subtitle_check` — `CHECK ((char_length(portal_subtitle) <= 200))`
 - `installation_brand_portal_title_check` — `CHECK (((char_length(portal_title) >= 1) AND (char_length(portal_title) <= 80)))`
 - `installation_brand_revision_check` — `CHECK ((revision >= 0))`
+- `installation_brand_shelf_intro_check` — `CHECK ((char_length(shelf_intro) <= 200))`
+- `installation_brand_shelf_name_check` — `CHECK (((char_length(shelf_name) >= 1) AND (char_length(shelf_name) <= 40)))`
 - `installation_brand_singleton_check` — `CHECK (singleton)`
 
 ## `app_private.installation_modules`
@@ -113,7 +117,7 @@ RLS ativada.
 **Chaves e restrições**
 
 - `installation_modules_pkey` — `PRIMARY KEY (key)`
-- `installation_modules_key_check` — `CHECK ((key = ANY (ARRAY['community'::text, 'materials'::text, 'podcasts'::text, 'ranking'::text, 'live_events'::text, 'support'::text, 'help'::text, 'feedback'::text])))`
+- `installation_modules_key_check` — `CHECK ((key = ANY (ARRAY['community'::text, 'materials'::text, 'podcasts'::text, 'ranking'::text, 'live_events'::text, 'support'::text, 'help'::text, 'feedback'::text, 'shelf'::text])))`
 
 ## `app_private.local_demo_guard`
 
@@ -1237,6 +1241,70 @@ RLS ativada.
 **Índices adicionais**
 
 - `CREATE INDEX sections_parent ON public.sections USING btree (module_id, order_index, id)`
+
+## `public.shelf_categories`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `id` | `uuid` | Não | `gen_random_uuid()` |
+| `name` | `text` | Não | — |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `shelf_categories_pkey` — `PRIMARY KEY (id)`
+- `shelf_categories_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 40)))`
+
+**Índices adicionais**
+
+- `CREATE UNIQUE INDEX shelf_categories_name_key ON public.shelf_categories USING btree (lower(name))`
+
+## `public.shelf_items`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `id` | `uuid` | Não | `gen_random_uuid()` |
+| `name` | `text` | Não | — |
+| `url` | `text` | Não | — |
+| `kind` | `text` | Não | — |
+| `category_id` | `uuid` | Sim | — |
+| `description` | `text` | Não | — |
+| `uses` | `text[]` | Não | `'{}'::text[]` |
+| `alternative_to` | `text` | Não | `''::text` |
+| `getting_started` | `text` | Não | `''::text` |
+| `level` | `text` | Não | `'easy'::text` |
+| `requirements` | `text[]` | Não | `'{}'::text[]` |
+| `cost` | `text` | Não | `'free'::text` |
+| `tested` | `boolean` | Não | `false` |
+| `featured` | `boolean` | Não | `false` |
+| `status` | `text` | Não | `'draft'::text` |
+| `order_index` | `integer` | Não | `0` |
+| `github_repo` | `text` | Sim | `NULLIF(regexp_replace("substring"(url, '^https://(?:www\.)?github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99})(?:[/?#]\|$)'::text), '\.git$'::text, ''::text), ''::text)` |
+| `github_stars` | `integer` | Sim | — |
+| `github_pushed_at` | `timestamp with time zone` | Sim | — |
+| `github_checked_at` | `timestamp with time zone` | Sim | — |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `shelf_items_pkey` — `PRIMARY KEY (id)`
+- `shelf_items_category_id_fkey` — `FOREIGN KEY (category_id) REFERENCES public.shelf_categories(id) ON DELETE RESTRICT`
+- `shelf_items_alternative_to_check` — `CHECK ((char_length(alternative_to) <= 80))`
+- `shelf_items_cost_check` — `CHECK ((cost = ANY (ARRAY['free'::text, 'freemium'::text, 'paid'::text])))`
+- `shelf_items_description_check` — `CHECK (((char_length(description) >= 1) AND (char_length(description) <= 200)))`
+- `shelf_items_getting_started_check` — `CHECK ((char_length(getting_started) <= 1000))`
+- `shelf_items_github_stars_check` — `CHECK ((github_stars >= 0))`
+- `shelf_items_kind_check` — `CHECK ((kind = ANY (ARRAY['app'::text, 'skill'::text, 'terminal'::text, 'library'::text, 'model'::text, 'components'::text, 'mcp'::text, 'plugin'::text, 'data'::text, 'tool'::text])))`
+- `shelf_items_level_check` — `CHECK ((level = ANY (ARRAY['easy'::text, 'medium'::text, 'advanced'::text])))`
+- `shelf_items_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))`
+- `shelf_items_requirements_check` — `CHECK ((cardinality(requirements) <= 6))`
+- `shelf_items_status_check` — `CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))`
+- `shelf_items_url_check` — `CHECK (((char_length(url) <= 500) AND (url ~ '^https://[^\s/?#@]+([/?#]\S*)?$'::text)))`
+- `shelf_items_uses_check` — `CHECK ((cardinality(uses) <= 3))`
 
 ## `public.spaces`
 

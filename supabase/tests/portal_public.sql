@@ -66,8 +66,8 @@ select pg_temp.ok(not exists(select 1 from unnest(array['app_private.plain_text(
  cross join unnest(array['public','anon','authenticated','service_role']) r where has_function_privilege(r,f::regprocedure,'execute')),
  'auxiliares do portal sem execução direta por nenhum papel da API');
 select pg_temp.ok(not exists(select 1 from pg_proc where proname like 'app_portal%' and pronamespace='public'::regnamespace
- and not (prosecdef and proconfig=array['search_path=""'])) and (select count(*) from pg_proc where proname like 'app_portal%' and pronamespace='public'::regnamespace)=7,
- 'sete funções do portal, todas security definer com search_path vazio');
+ and not (prosecdef and proconfig=array['search_path=""'])) and (select count(*) from pg_proc where proname like 'app_portal%' and pronamespace='public'::regnamespace)=8,
+ 'oito funções do portal, todas security definer com search_path vazio');
 select pg_temp.ok((select provolatile='v' from pg_proc where oid='public.app_course_testimonials(uuid)'::regprocedure)
  and (select provolatile='s' from pg_proc where oid='app_private.course_rating(uuid,uuid)'::regprocedure)
  and (select provolatile='i' from pg_proc where oid='app_private.plain_text(text,integer)'::regprocedure),
@@ -243,7 +243,7 @@ select pg_temp.ok((public.app_portal_lesson(pg_temp.id(53))->'lesson'->>'has_med
 
 -- Sitemap.
 select public.app_portal_sitemap() as sitemap \gset
-select pg_temp.ok(pg_temp.keys(:'sitemap')=array['courses'] and pg_temp.slugs(:'sitemap'::jsonb->'courses')=array['portal-avulso','portal-assinatura','portal-curso']
+select pg_temp.ok(pg_temp.keys(:'sitemap')=array['courses','shelf'] and pg_temp.slugs(:'sitemap'::jsonb->'courses')=array['portal-avulso','portal-assinatura','portal-curso']
  and pg_temp.all_keys(:'sitemap'::jsonb->'courses',array['previews','slug']),'sitemap só com cursos públicos, dos mais recentes');
 select pg_temp.ok(pg_temp.card(:'sitemap'::jsonb->'courses','portal-curso')->'previews'=jsonb_build_array(
  jsonb_build_object('module_slug','modulo-um','id',pg_temp.id(50)),jsonb_build_object('module_slug','modulo-um','id',pg_temp.id(53)),

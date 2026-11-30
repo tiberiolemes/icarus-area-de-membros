@@ -19,15 +19,17 @@ const organizer: ShelfItem = {
   id: "item-a", name: "Organizador", url: "https://github.com/dono/organizador", kind: "tool", category_id: "cat-automacao",
   description: "Organiza as tarefas do dia.", uses: ["Listar", "Lembrar"], alternative_to: "Planilhas",
   getting_started: "npm i -g organizador\norganizador hoje", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true,
-  github: { repo: "dono/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" },
+  github: { repo: "dono/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" }, preview_path: null,
 };
 const editor: ShelfItem = {
   id: "item-b", name: "Editor", url: "https://exemplo.com.br/editor", kind: "app", category_id: "cat-escrita", description: "Escreve rascunhos.",
   uses: [], alternative_to: "", getting_started: "", level: "medium", requirements: [], cost: "freemium", tested: false, featured: false, github: null,
+  preview_path: null,
 };
 const robot: ShelfItem = {
   id: "item-c", name: "Robô", url: "https://exemplo.com.br/robo", kind: "tool", category_id: "cat-automacao", description: "Roda rotinas sozinho.",
   uses: [], alternative_to: "", getting_started: "", level: "advanced", requirements: [], cost: "free", tested: false, featured: false, github: null,
+  preview_path: null,
 };
 const shelf = (items = [organizer, editor, robot]): Shelf => ({
   name: "Ferramentas", intro: "Indicações da equipe", github_due: false,
@@ -118,6 +120,34 @@ describe("página do membro", () => {
     expect(open).toHaveAttribute("href", organizer.url);
     expect(open).toHaveAttribute("target", "_blank");
     expect(open.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("o cartão fora do GitHub mostra a prévia do site guardada no Storage, no mesmo quadro, e ela sai se não carregar", async () => {
+    const path = "shelf/0123456789abcdef-01234567.webp";
+    // O robô traz um caminho de outro prefixo do bucket: não vira imagem.
+    shelfFetch(() => json(shelf([organizer, { ...editor, preview_path: path }, { ...robot, preview_path: "logo/light-11111111-1111-4111-8111-111111111111.png" }])));
+    mountMember();
+    const item = await screen.findByRole("article", { name: "Editor" });
+    const image = item.querySelector("img.shelf-thumb")!;
+    expect(image).toHaveAttribute("src", `http://127.0.0.1:58521/storage/v1/object/public/icarus-brand/${path}`);
+    for (const [name, value] of [["alt", ""], ["loading", "lazy"], ["width", "1200"], ["height", "600"]]) expect(image).toHaveAttribute(name, value);
+    expect(item.querySelector(".shelf-repo")).toBeNull();
+    expect(screen.getByRole("article", { name: "Robô" }).querySelector("img")).toBeNull();
+    fireEvent.error(image);
+    expect(item.querySelector("img")).toBeNull();
+  });
+
+  it("a imagem que falhou não esconde a prévia nova do mesmo item", async () => {
+    const first = "shelf/0123456789abcdef-01234567.png", next = "shelf/fedcba9876543210-76543210.png";
+    let current = first;
+    shelfFetch(() => json(shelf([organizer, { ...editor, preview_path: current }, robot])));
+    mountMember();
+    const item = await screen.findByRole("article", { name: "Editor" });
+    fireEvent.error(item.querySelector("img")!);
+    expect(item.querySelector("img")).toBeNull();
+    current = next;
+    await act(() => cache.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole("article", { name: "Editor" }).querySelector("img")).toHaveAttribute("src", expect.stringContaining(next)));
   });
 
   it("o cartão fora do GitHub fica sem imagem, repositório e estrelas", async () => {

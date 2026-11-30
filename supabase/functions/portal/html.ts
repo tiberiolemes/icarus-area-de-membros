@@ -17,9 +17,9 @@ export type PortalSitemap = { courses: { slug: string; previews: { module_slug: 
 type ShelfItem = {
   id: string; name: string; url: string; kind: string; category_id: string | null; description: string; uses: string[]; alternative_to: string;
   getting_started: string; level: string; requirements: string[]; cost: string; tested: boolean; featured: boolean;
-  github: { repo: string; stars: number | null; pushed_at: string | null } | null;
+  github: { repo: string; stars: number | null; pushed_at: string | null } | null; preview_path?: string | null;
 };
-/** DTO de app_portal_shelf (202611300002_shelf.sql): só itens publicados, na ordem do painel. */
+/** DTO de app_portal_shelf (202611300002_shelf.sql, com preview_path desde 202611300003_shelf_preview.sql): só itens publicados, na ordem do painel. */
 export type PortalShelf = { name: string; intro: string; github_due: boolean; categories: { id: string; name: string }[]; items: ShelfItem[] };
 export type CatalogArgs = { p_query: string; p_page: number; p_sort: string };
 export type PortalPage = { status: number; title: string; description: string; canonical: string; site: string; image: { url: string; alt: string }; jsonLd: object; body: string; queries: [unknown[], unknown][]; index: boolean };
@@ -196,12 +196,13 @@ const inboxIcon = icon(20, "inbox", '<polyline points="22 12 16 12 14 15 10 15 8
 
 const listItems = (values: string[]) => values.map((value) => `<li>${escapeHtml(value)}</li>`).join("");
 /** Cartão de ShelfCard (src/pages/shelf.tsx), elemento por elemento; bloco, linha ou selo sem conteúdo não aparece. As cópias só funcionam no React. */
-function shelfCard(item: ShelfItem, category: string | undefined) {
+function shelfCard(item: ShelfItem, category: string | undefined, previewUrl: (path: unknown) => string | null) {
   const id = escapeHtml(`shelf-item-${item.id}`), name = escapeHtml(item.name), { github } = item;
+  const thumb = github ? githubImage(github.repo) : previewUrl(item.preview_path);
   const meta = [optionLabel(shelfCosts, item.cost), github?.stars != null ? starsText(github.stars) : "", github?.pushed_at ? pushedText(github.pushed_at) : ""];
   return `<li class="shelf-card"><article aria-labelledby="${id}"><p class="shelf-eyebrow">${category ? `<span>${escapeHtml(category)}</span>` : ""}<span class="shelf-kind">${optionLabel(shelfKinds, item.kind)}</span>`
     + `${item.tested ? '<span class="badge shelf-tested">Testado por mim</span>' : ""}</p>`
-    + (github ? `<img class="shelf-thumb" src="${escapeHtml(githubImage(github.repo))}" alt="" loading="lazy" width="1200" height="600" referrerpolicy="no-referrer"/>` : "")
+    + (thumb ? `<img class="shelf-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy" width="1200" height="600" referrerpolicy="no-referrer"/>` : "")
     + `<h3 id="${id}">${name}</h3>${github ? `<p class="shelf-repo">${escapeHtml(github.repo)}</p>` : ""}`
     + `${item.alternative_to ? `<p class="shelf-alternative">Alternativa a ${escapeHtml(item.alternative_to)}</p>` : ""}<p class="shelf-description">${escapeHtml(item.description)}</p>`
     + (item.uses.length ? `<div class="shelf-block"><h4>Para que serve</h4><ul>${listItems(item.uses)}</ul></div>` : "")
@@ -215,12 +216,14 @@ function shelfCard(item: ShelfItem, category: string | undefined) {
 }
 const select = (label: string, all: string, options: readonly (readonly [string, string])[]) =>
   `<select aria-label="${label}"><option value="">${all}</option>${options.map(([value, text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join("")}</select>`;
-/** A página de ShelfView com todos os itens: busca e filtros na marcação do React, aplicados só por ele. */
-export function shelfPage(ctx: PortalContext, data: PortalShelf, origin: string, imageUrl: string, logoUrl: string | null, index: boolean): PortalPage {
+/** A página de ShelfView com todos os itens: busca e filtros na marcação do React, aplicados só por ele. `previewUrl` monta o endereço
+ * público da prévia guardada no bucket, como brandAssetUrl no React, e devolve null para caminho fora do formato. */
+export function shelfPage(ctx: PortalContext, data: PortalShelf, origin: string, imageUrl: string, logoUrl: string | null, index: boolean,
+  previewUrl: (path: unknown) => string | null): PortalPage {
   const names = new Map(data.categories.map(({ id, name }) => [id, name])), total = data.items.length;
   const featured = data.items.filter((item) => item.featured), rest = data.items.filter((item) => !item.featured);
   const section = (id: string, title: string, list: ShelfItem[]) => list.length
-    ? `<section class="shelf-section" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><ul class="shelf-grid">${list.map((item) => shelfCard(item, names.get(item.category_id ?? ""))).join("")}</ul></section>` : "";
+    ? `<section class="shelf-section" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><ul class="shelf-grid">${list.map((item) => shelfCard(item, names.get(item.category_id ?? ""), previewUrl)).join("")}</ul></section>` : "";
   const tools = `<div class="shelf-tools"><form class="search stitch-search" role="search" aria-label="Buscar itens"><label class="sr-only" for="shelf-search">Buscar itens</label>`
     + `<input id="shelf-search" name="q" placeholder="Buscar por nome, uso ou requisito" type="search" value=""/><button type="submit" aria-label="Buscar itens">${searchIcon}</button></form>`
     + `<div class="shelf-filters">${select("Filtrar por categoria", "Todas as categorias", [...data.categories].sort(byShelfName).map(({ name }) => [name, name] as const))}`

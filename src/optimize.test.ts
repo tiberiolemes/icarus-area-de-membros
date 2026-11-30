@@ -173,6 +173,36 @@ it("sem codificador WebP (Safari), usa JPEG com fundo branco e extensão .jpg", 
   expect(fills).toContain("#fff");
 });
 
+it("no Safari, o JPEG desce a qualidade a 0,7 e 0,6 nas mesmas áreas até caber; o WebP não muda", async () => {
+  bitmap.mockResolvedValue({ width: 4032, height: 3024, close: vi.fn() });
+  // Só a qualidade 0,6 cabe, e só a partir de 1920².
+  sizeOf = (width, quality) => (quality > 0.6 ? 900 : width > 2500 ? 600 : 480) * 1024;
+  const today = [2956, 2217, 1848].flatMap((width) => [0.9, 0.85, 0.8].map((quality) => [width, quality]));
+  const steps = () => canvases.splice(0).map((c) => [c.width, c.quality]);
+  const photo = () => new File([jpeg(5 * 1024 * 1024)], "fundo.jpg", { type: "image/jpeg" });
+
+  const webp = await optimizeFile(photo());
+  expect(steps()).toEqual(today);
+  expect([webp.type, webp.size]).toEqual(["image/webp", 900 * 1024]);
+
+  noWebp = true;
+  const result = await optimizeFile(photo());
+  expect(steps()).toEqual([...today, [2956, 0.7], [2956, 0.6], [2217, 0.7], [2217, 0.6]]);
+  expect([result.type, result.size]).toEqual(["image/jpeg", 480 * 1024]);
+  expect(result.size).toBeLessThanOrEqual(limits.image);
+});
+
+it("no Safari, quando nem 0,6 cabe, fica com o menor JPEG sem descer de 1600² nem de 0,6", async () => {
+  noWebp = true;
+  bitmap.mockResolvedValue({ width: 4032, height: 3024, close: vi.fn() });
+  sizeOf = (width, quality) => Math.round(width * quality * 1000);
+  const result = await optimizeFile(new File([jpeg(5 * 1024 * 1024)], "fundo.jpg", { type: "image/jpeg" }));
+  expect(canvases).toHaveLength(15);
+  expect(Math.min(...canvases.map((c) => c.width))).toBe(1848);
+  expect(Math.min(...canvases.map((c) => c.quality))).toBe(0.6);
+  expect(result.size).toBe(sizeOf(1848, 0.6));
+});
+
 it("corta o nome para caber em 180 caracteres com a extensão nova", async () => {
   encoded = new Blob([new Uint8Array(1024)], { type: "image/webp" });
   const result = await optimizeFile(new File([png(400 * 1024)], "a".repeat(176) + ".png", { type: "image/png" }));

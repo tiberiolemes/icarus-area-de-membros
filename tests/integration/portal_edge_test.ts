@@ -14,8 +14,8 @@ const preview = "33333333-3333-4333-8333-333333333333", closed = "44444444-4444-
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 const refuse = (message: string) => json({ code: "P0001", message, details: null, hint: null }, 400);
 // A, do GitHub e em destaque; B, fora dele. Os mesmos itens de src/shelf-page.test.tsx.
-const organizer = { id: "item-a", name: "Organizador", url: "https://github.com/dono/organizador", kind: "tool", category_id: "cat-automacao", description: "Organiza as tarefas do dia.", uses: ["Listar", "Lembrar"], alternative_to: "Planilhas", getting_started: "npm i -g organizador\norganizador hoje", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true, github: { repo: "dono/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" } };
-const editor = { id: "item-b", name: "Editor", url: "https://exemplo.com.br/editor", kind: "app", category_id: "cat-escrita", description: "Escreve rascunhos.", uses: [] as string[], alternative_to: "", getting_started: "", level: "medium", requirements: [] as string[], cost: "freemium", tested: false, featured: false, github: null };
+const organizer = { id: "item-a", name: "Organizador", url: "https://github.com/dono/organizador", kind: "tool", category_id: "cat-automacao", description: "Organiza as tarefas do dia.", uses: ["Listar", "Lembrar"], alternative_to: "Planilhas", getting_started: "npm i -g organizador\norganizador hoje", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true, github: { repo: "dono/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" }, preview_path: null };
+const editor = { id: "item-b", name: "Editor", url: "https://exemplo.com.br/editor", kind: "app", category_id: "cat-escrita", description: "Escreve rascunhos.", uses: [] as string[], alternative_to: "", getting_started: "", level: "medium", requirements: [] as string[], cost: "freemium", tested: false, featured: false, github: null, preview_path: null as string | null };
 const card = { slug: "estrategia", title: "Estratégia", summary: "Do posicionamento à primeira turma.", cover_id: cover, cover_focus: "30% 40%", module_count: 2, lesson_count: 12, duration_seconds: 12000, rating: { average: 4.8, count: 23 } };
 function fixtures() {
   return {
@@ -580,6 +580,24 @@ Deno.test("portal: Prateleira sem frase, sem destaque e sem itens publicados", a
   assertStringIncludes(empty, "<div><p>Nenhum item publicado ainda.</p></div></div></div></main>");
   for (const absent of ["shelf-tools", "shelf-count", "shelf-section", "Mostrando"]) assert(!empty.includes(absent), absent);
   assertEquals(JSON.parse(between(empty, '<script type="application/ld+json">', "</script>")).itemListElement, []);
+});
+
+Deno.test("portal: item fora do GitHub com prévia traz a imagem do Storage no mesmo quadro do React", async () => {
+  const path = "shelf/0123456789abcdef-01234567.webp";
+  const data = withShelf();
+  data.app_portal_shelf = { ...data.app_portal_shelf, items: [organizer, { ...editor, preview_path: path }, { ...editor, id: "item-c", name: "Robô", preview_path: "logo/light-11111111-1111-4111-8111-111111111111.png" }] };
+  const html = await (await get(deps({ data }).handler, "/prateleira")).text();
+  assertStringIncludes(html, '<p class="shelf-eyebrow"><span>Escrita</span><span class="shelf-kind">App</span></p>'
+    + `<img class="shelf-thumb" src="http://127.0.0.1:58521/storage/v1/object/public/icarus-brand/${path}" alt="" loading="lazy" width="1200" height="600" referrerpolicy="no-referrer"/>`
+    + '<h3 id="shelf-item-item-b">Editor</h3><p class="shelf-description">');
+  // Caminho de outro prefixo do bucket não vira imagem; o do GitHub continua o mesmo.
+  assertEquals(html.split('class="shelf-thumb"').length - 1, 2);
+  assertStringIncludes(html, '<img class="shelf-thumb" src="https://opengraph.githubassets.com/1/dono/organizador"');
+  // Sem origem pública https (nem loopback no modo local), sem imagem, como a logo.
+  const hosted = await (await get(deps({ data, env: { ICARUS_MODE: "production" } }).handler, "/prateleira")).text();
+  assertEquals(hosted.split('class="shelf-thumb"').length - 1, 1);
+  const configured = await (await get(deps({ data, env: { ICARUS_MODE: "production", SUPABASE_PUBLIC_URL: "https://projeto.supabase.co" } }).handler, "/prateleira")).text();
+  assertStringIncludes(configured, `<img class="shelf-thumb" src="https://projeto.supabase.co/storage/v1/object/public/icarus-brand/${path}"`);
 });
 
 Deno.test("portal: Prateleira desligada dá 404 com o index.html, portal desligado devolve o index.html com 200 e a imagem não toca o Storage", async () => {

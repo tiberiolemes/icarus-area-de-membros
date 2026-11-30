@@ -9,7 +9,7 @@ import { createHandler as orderStatus } from "../../supabase/functions/order-sta
 import { createHandler as passwordSetup } from "../../supabase/functions/password-setup/index.ts";
 import { deliverPaidInvite, finishPaidOrder, normalizeEvent } from "../../supabase/functions/_shared/payment.ts";
 import { publicStorageUrl } from "../../supabase/functions/_shared/storage.ts";
-import { clients, type Dependencies } from "../../supabase/functions/_shared/client.ts";
+import { clients, throttleMessage, type Dependencies } from "../../supabase/functions/_shared/client.ts";
 import { constantEqual, sha256 } from "../../supabase/functions/_shared/http.ts";
 import { imageSize } from "../../supabase/functions/_shared/files.ts";
 
@@ -1213,6 +1213,27 @@ Deno.test("gravação recusada da tela de acesso apaga os arquivos novos", async
     equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [newLogo, newBackground] }]);
   }
 });
+// Recusas de app_brand_asset_begin: só o limite de 10 arquivos por minuto vira 429; as outras seguem no 422 genérico.
+const generic = "Operação não autorizada ou indisponível. Confira os dados e tente novamente.";
+const beginRefusals = [
+  ["Muitas solicitações. Aguarde um minuto.", 429, "RATE_LIMITED", "Muitas tentativas. Aguarde um minuto e tente novamente."],
+  ["Formato de imagem não permitido.", 422, "REQUEST_REJECTED", generic],
+  ["Operação não permitida.", 422, "REQUEST_REJECTED", generic],
+] as const;
+const refusedBegin = (message: string) => brandDeps((url) => url.pathname.endsWith("app_brand_asset_begin") ? response({ code: "P0001", message }, 400) : undefined);
+Deno.test("limite de arquivos da marca no begin responde 429 com a frase do limite na logo e na tela de acesso", async () => {
+  for (const [refusal, status, code, message] of beginRefusals) {
+    for (const send of [
+      (d: Dependencies) => sendLogo(d, new File([pngLogo(960, 240)], "logo.png", { type: "image/png" })),
+      (d: Dependencies) => sendAccess(d, { ...accessSettings, background: "image" }, accessFiles()),
+    ]) {
+      const { d, requests } = refusedBegin(refusal);
+      const result = await send(d);
+      equal([result.status, (await result.json()).error], [status, { code, message }]);
+      assert(!requests.some((r) => r.url.includes("/storage/") || r.url.includes("_commit")), `${refusal}: nada gravado`);
+    }
+  }
+});
 Deno.test("segundo envio falhando depois do primeiro apaga os dois arquivos novos e não chega ao commit", async () => {
   const { d, requests } = brandDeps((url, init) =>
     url.pathname.endsWith("app_brand_asset_begin") ? response(JSON.parse(String(init.body)).p_variant === "access_logo" ? newLogo : newBackground)
@@ -1349,4 +1370,15 @@ Deno.test("arquivo acima de 100 KB ou que não é imagem é descartado", async (
     assert(!requests.some((r) => r.url.includes("app_upload_access") || r.url.includes("/storage/")), "nada guardado");
     equal(requests.find((r) => r.url.endsWith("app_gravatar_done"))?.body, { p_actor_id: id, p_upload_id: null });
   }
+});
+Deno.test("a frase que vira 429 é a que app_private.throttle levanta na migration mais recente que o define", () => {
+  // O banco publicado não muda; quem trocar a frase num lado só quebra esta conferência, e não a conversão para 429 em silêncio.
+  let body = "";
+  for (const name of [...Deno.readDirSync("supabase/migrations")].map((f) => f.name).filter((n) => n.endsWith(".sql")).sort()) {
+    const found = Deno.readTextFileSync(`supabase/migrations/${name}`).match(/create\s+(?:or\s+replace\s+)?function\s+app_private\.throttle\s*\([^$]*\$(\w*)\$([\s\S]*?)\$\1\$/i);
+    if (found) body = found[2];
+  }
+  assert(body, "definição de app_private.throttle");
+  const raised = [...body.matchAll(/(?:app_private\.fail\(\s*|raise\s+exception\s+)'((?:[^']|'')*)'/gi)].map((m) => m[1].replaceAll("''", "'"));
+  equal(raised, [throttleMessage]);
 });

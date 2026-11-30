@@ -29,11 +29,11 @@ type Item = AdminShelfData["items"][number];
 const itemA: Item = {
   id: A, name: "A", url: "https://github.com/dono/a", kind: "tool", category_id: automation, description: "Faz A", uses: ["Listar", "Lembrar"],
   alternative_to: "", getting_started: "", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true,
-  github: { repo: "dono/a", stars: null, pushed_at: null }, status: "published",
+  github: { repo: "dono/a", stars: null, pushed_at: null }, preview_path: null, status: "published",
 };
 const itemB: Item = {
   id: B, name: "B", url: "https://exemplo.com.br/b", kind: "app", category_id: null, description: "Faz B", uses: [], alternative_to: "",
-  getting_started: "", level: "medium", requirements: [], cost: "paid", tested: false, featured: false, github: null, status: "draft",
+  getting_started: "", level: "medium", requirements: [], cost: "paid", tested: false, featured: false, github: null, preview_path: null, status: "draft",
 };
 let shelf: AdminShelfData, shelfOn: boolean, refuse: Record<string, string>, hold: Partial<Record<string, Promise<void>>>;
 let calls: { name: string; body: Record<string, unknown> }[];
@@ -234,6 +234,24 @@ it("recusa ao renomear ou excluir categoria pede a lista de novo", async () => {
   fireEvent.click(within(categoryRow("Escrita")).getByRole("button", { name: "Excluir Escrita" }));
   expect(await within(categoryRow("Escrita")).findByRole("alert")).toHaveTextContent("Esta categoria tem itens.");
   await waitFor(() => expect(count("app_admin_shelf")).toBeGreaterThan(before));
+});
+
+it("recusa ao excluir categoria que outra aba acabou de usar continua na linha, com o foco nela, depois da lista nova", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  show("/admin/prateleira");
+  const section = await screen.findByRole("region", { name: "Categorias" });
+  const categoryRow = () => within(section).getByText("Escrita", { selector: "strong" }).closest("li")!;
+  // Outra aba pôs um item em Escrita: a próxima leitura já vem com 1 item, e o banco recusa a exclusão.
+  shelf.categories = shelf.categories.map((category) => category.id === writing ? { ...category, item_count: 1 } : category);
+  refuse.app_admin_delete_shelf_category = "Esta categoria tem itens. Mude esses itens de categoria antes de excluir.";
+  const button = within(categoryRow()).getByRole("button", { name: "Excluir Escrita" });
+  button.focus();
+  fireEvent.click(button);
+  expect(await within(categoryRow()).findByText("1 item")).toBeInTheDocument();
+  expect(within(categoryRow()).queryByRole("button", { name: "Excluir Escrita" })).toBeNull();
+  expect(within(categoryRow()).getByRole("alert")).toHaveTextContent("Esta categoria tem itens. Mude esses itens de categoria antes de excluir.");
+  await waitFor(() => expect(categoryRow().contains(document.activeElement)).toBe(true));
+  expect(document.activeElement).not.toBe(document.body);
 });
 
 it("Excluir item tira o item da lista na hora, antes da leitura nova, sem passar por Item indisponível.", async () => {

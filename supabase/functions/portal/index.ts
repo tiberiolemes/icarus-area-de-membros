@@ -57,9 +57,12 @@ export async function loadShell(d: Dependencies, signal?: AbortSignal): Promise<
 }
 
 const lightLogo = new RegExp(`^logo/light-${uuid}\\.(png|webp|svg)$`);
-/** URL pública da logo clara no bucket de marca, só pela origem pública do Supabase (https, ou loopback no modo local). */
-function logoUrl(get: Env, path: unknown) {
-  if (typeof path !== "string" || !lightLogo.test(path)) return null;
+// Gêmeo do caminho da prévia em assetPath de src/brand.tsx.
+const shelfPreview = /^shelf\/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$/;
+/** URL pública de um arquivo do bucket de marca (a logo clara ou a prévia da Prateleira), só pela origem pública do Supabase
+ * (https, ou loopback no modo local). */
+function brandUrl(get: Env, path: unknown, format = lightLogo) {
+  if (typeof path !== "string" || !format.test(path)) return null;
   try {
     const base = new URL(get("SUPABASE_PUBLIC_URL") || get("ICARUS_PUBLIC_SUPABASE_URL") || get("SUPABASE_URL") || "");
     const loopback = get("ICARUS_MODE") === "local" && ["127.0.0.1", "localhost"].includes(base.hostname) && base.protocol === "http:";
@@ -147,20 +150,21 @@ async function respond(d: Dependencies, req: Request): Promise<Response> {
     const args = catalogArgs(url.searchParams);
     const [ctx, data, all] = await Promise.all([context(), call<PortalCatalog>(c.user, "app_portal_catalog", args), args.p_query ? call<PortalCatalog>(c.user, "app_portal_catalog") : null]);
     const image = await catalogShare(ctx, all ?? data);
-    return catalogPage(ctx, data, origin, `${origin}${imagePath("catalogo")}${image.version}.png`, args, logoUrl(d.env, ctx.logo_light));
+    return catalogPage(ctx, data, origin, `${origin}${imagePath("catalogo")}${image.version}.png`, args, brandUrl(d.env, ctx.logo_light));
   });
   // Busca e filtros ficam no endereço e são da página React: com consulta, fora do índice, com o mesmo canônico.
   if (routes.shelf.test(path)) return page(d, req.signal, async () => {
     const [ctx, data] = await Promise.all([context(), call<PortalShelf>(c.user, "app_portal_shelf")]);
     const image = await shelfShare(ctx, data);
-    return shelfPage(ctx, data, origin, `${origin}${imagePath("prateleira")}${image.version}.png`, logoUrl(d.env, ctx.logo_light), !url.search);
+    return shelfPage(ctx, data, origin, `${origin}${imagePath("prateleira")}${image.version}.png`, brandUrl(d.env, ctx.logo_light), !url.search,
+      (path) => brandUrl(d.env, path, shelfPreview));
   });
   if ((m = path.match(routes.course))) {
     const courseSlug = m[1];
     return page(d, req.signal, async () => {
       const [ctx, data] = await Promise.all([context(), call<PortalCourse>(c.user, "app_portal_course", { p_slug: courseSlug })]);
       const image = await courseShare(ctx, data.course);
-      return coursePage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, logoUrl(d.env, ctx.logo_light));
+      return coursePage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, brandUrl(d.env, ctx.logo_light));
     });
   }
   if ((m = path.match(routes.lesson))) {
@@ -172,7 +176,7 @@ async function respond(d: Dependencies, req: Request): Promise<Response> {
       // A imagem da aula é a do curso: o mesmo cartão e a mesma versão.
       const course = await call<PortalCourse>(c.user, "app_portal_course", { p_slug: data.course.slug });
       const image = await courseShare(ctx, course.course);
-      return lessonPage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, logoUrl(d.env, ctx.logo_light));
+      return lessonPage(ctx, data, origin, `${origin}${imagePath(`curso-${data.course.slug}`)}${image.version}.png`, brandUrl(d.env, ctx.logo_light));
     });
   }
   return html(await loadShell(d, req.signal), 404);

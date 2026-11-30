@@ -1,6 +1,6 @@
 # Dicionário de dados do Icarus
 
-**58 tabelas e 420 colunas** nos esquemas `public` e `app_private`.
+**59 tabelas e 424 colunas** nos esquemas `public` e `app_private`.
 
 Veja o [mapa técnico](architecture.md) para localizar os fluxos e visualizar os relacionamentos. Este inventário descreve a estrutura das tabelas da aplicação. Os esquemas gerenciados pelo Supabase, `auth` e `storage`, aparecem quando são destino de uma chave estrangeira.
 
@@ -171,6 +171,20 @@ RLS ativada.
 
 - `ranking_subjects_pkey` — `PRIMARY KEY (profile_id)`
 - `ranking_subjects_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+
+## `app_private.shelf_preview_trash`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `path` | `text` | Não | — |
+| `tried_at` | `timestamp with time zone` | Sim | — |
+
+**Chaves e restrições**
+
+- `shelf_preview_trash_pkey` — `PRIMARY KEY (path)`
+- `shelf_preview_trash_path_check` — `CHECK ((path ~ '^shelf/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$'::text))`
 
 ## `public.app_sessions`
 
@@ -1288,6 +1302,8 @@ RLS ativada.
 | `github_pushed_at` | `timestamp with time zone` | Sim | — |
 | `github_checked_at` | `timestamp with time zone` | Sim | — |
 | `created_at` | `timestamp with time zone` | Não | `now()` |
+| `preview_path` | `text` | Sim | — |
+| `preview_checked_at` | `timestamp with time zone` | Sim | — |
 
 **Chaves e restrições**
 
@@ -1301,6 +1317,7 @@ RLS ativada.
 - `shelf_items_kind_check` — `CHECK ((kind = ANY (ARRAY['app'::text, 'skill'::text, 'terminal'::text, 'library'::text, 'model'::text, 'components'::text, 'mcp'::text, 'plugin'::text, 'data'::text, 'tool'::text])))`
 - `shelf_items_level_check` — `CHECK ((level = ANY (ARRAY['easy'::text, 'medium'::text, 'advanced'::text])))`
 - `shelf_items_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))`
+- `shelf_items_preview_path_check` — `CHECK ((preview_path ~ '^shelf/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$'::text))`
 - `shelf_items_requirements_check` — `CHECK ((cardinality(requirements) <= 6))`
 - `shelf_items_status_check` — `CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))`
 - `shelf_items_url_check` — `CHECK (((char_length(url) <= 500) AND (url ~ '^https://[^\s/?#@]+([/?#]\S*)?$'::text)))`

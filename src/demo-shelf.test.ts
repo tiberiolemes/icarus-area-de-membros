@@ -19,7 +19,7 @@ async function demo() {
 type Item = Record<string, unknown> & { id: string; name: string; github: { repo: string } | null };
 type Shelf = { name: string; intro: string; github_due: boolean; categories: { id: string; name: string; item_count?: number }[]; items: Item[] };
 const itemKeys = ["alternative_to", "category_id", "cost", "description", "featured", "getting_started", "github", "id", "kind", "level", "name",
-  "requirements", "tested", "url", "uses"];
+  "preview_path", "requirements", "tested", "url", "uses"];
 const off = { message: "Este recurso está desativado nesta plataforma.", code: "P0001" };
 
 it("na demonstração, o visitante recebe as recusas do servidor e o aluno, a do módulo desligado", async () => {
@@ -45,6 +45,8 @@ it("com o portal e o módulo ligados, visitante e aluno veem os dois publicados,
   expect(shelf.items.map(({ name }) => name)).toEqual(["Organizador de tarefas (exemplo)", "Editor de rascunhos (exemplo)"]);
   for (const item of shelf.items) expect(Object.keys(item).sort()).toEqual(itemKeys);
   expect(shelf.items.map(({ github }) => github)).toEqual([{ repo: "exemplo/organizador", stars: 1240, pushed_at: "2026-11-20T12:00:00Z" }, null]);
+  // A demonstração não consulta sites: nenhum item tem prévia.
+  expect(shelf.items.map(({ preview_path }) => preview_path)).toEqual([null, null]);
   expect(shelf.categories.map(({ name }) => name)).toEqual(["Automação (exemplo)", "Escrita (exemplo)"]);
   expect(JSON.stringify(shelf)).not.toContain("Rascunho de indicação");
   expect(await member("app_shelf")).toEqual(shelf);

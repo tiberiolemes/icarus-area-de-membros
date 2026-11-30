@@ -157,7 +157,7 @@ function portalCard(course: Row) {
 const shelf = () => state.shelf ??= shelfModel();
 const shelfOn = () => state.installation.modules?.shelf === true;
 // Como app_private.shelf_json: sem admin, só publicados e só categorias com item publicado. A demonstração não consulta
-// o GitHub, então nada vence.
+// o GitHub nem os sites, então nada vence e nenhum item tem prévia.
 function shelfJson(admin = false) {
   const { categories, items } = shelf();
   const shown = admin ? items : items.filter((item) => item.status === "published");
@@ -165,7 +165,7 @@ function shelfJson(admin = false) {
     name: state.installation.shelf_name ?? "Prateleira", intro: state.installation.shelf_intro ?? "", github_due: false,
     categories: categories.filter((category) => admin || shown.some((item) => item.category_id === category.id)).sort(byShelfName)
       .map((category) => admin ? { ...category, item_count: items.filter((item) => item.category_id === category.id).length } : category),
-    items: shown.map(({ status, ...item }) => admin ? { ...item, status } : item),
+    items: shown.map(({ status, ...item }) => ({ ...item, preview_path: null, ...admin ? { status } : {} })),
   };
 }
 const shelfKeys = ["name", "url", "kind", "category_id", "description", "uses", "alternative_to", "getting_started", "level", "requirements", "cost",

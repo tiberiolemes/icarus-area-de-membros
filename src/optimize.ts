@@ -39,26 +39,30 @@ async function image(file: File, max: number) {
   try {
     // Safari não gera WebP no canvas: lá a saída é JPEG.
     const mime = (await encode(Object.assign(document.createElement("canvas"), { width: 1, height: 1 }), "image/webp", 0.9))?.type === "image/webp" ? "image/webp" : "image/jpeg";
-    let best: Blob | null = null, last = 0;
-    for (const area of areas) {
-      const scale = Math.min(1, Math.sqrt(area / (bitmap.width * bitmap.height)));
-      if (scale === last) continue;
-      last = scale;
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      const ctx = canvas.getContext("2d")!;
-      // JPEG não guarda transparência: sem fundo, ela viraria preto.
-      if (mime === "image/jpeg") {
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      for (const quality of qualities) {
-        const blob = await encode(canvas, mime, quality);
-        if (blob?.type !== mime) return null;
-        if (!best || blob.size < best.size) best = blob;
-        if (blob.size <= max) return named(blob, file.name, mime);
+    let best: Blob | null = null;
+    // O JPEG do Safari sai bem maior que o WebP: se nada coube, tenta 0,7 e 0,6 nas mesmas áreas.
+    for (const steps of mime === "image/jpeg" ? [qualities, [0.7, 0.6]] : [qualities]) {
+      let last = 0;
+      for (const area of areas) {
+        const scale = Math.min(1, Math.sqrt(area / (bitmap.width * bitmap.height)));
+        if (scale === last) continue;
+        last = scale;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext("2d")!;
+        // JPEG não guarda transparência: sem fundo, ela viraria preto.
+        if (mime === "image/jpeg") {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of steps) {
+          const blob = await encode(canvas, mime, quality);
+          if (blob?.type !== mime) return null;
+          if (!best || blob.size < best.size) best = blob;
+          if (blob.size <= max) return named(blob, file.name, mime);
+        }
       }
     }
     return best && named(best, file.name, mime);

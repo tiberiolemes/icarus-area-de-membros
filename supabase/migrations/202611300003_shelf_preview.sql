@@ -74,6 +74,9 @@ revoke execute on function app_private.shelf_json(boolean) from public, anon, au
 -- Só a Edge shelf, como app_shelf_github_claim, com limite próprio de 30 rodadas por minuto na instalação. Reserva até 5
 -- sites publicados sem consulta há 24 h, gravando a consulta como 23 h atrás (outra rodada não os pega por 1 h, e a rodada
 -- que morre antes do save os deixa vencer de novo em 1 h), e entrega até 50 arquivos da lixeira, marcados como tentados.
+-- Antes, a varredura: arquivo shelf/ com mais de 1 dia que nenhum item usa (envio de rodada que morreu antes do save, ou
+-- save que falhou sem resposta) entra na lixeira; e caminho que um item voltou a usar (o link voltou ao de antes durante
+-- uma rodada) sai dela, porque não é lixo.
 create function public.app_shelf_preview_claim() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare items jsonb; trash jsonb;
 begin
@@ -88,8 +91,15 @@ begin
     returning i.id, i.url, i.preview_path, i.order_index
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'url', url, 'path', preview_path) order by order_index, id), '[]'::jsonb) into items from claimed;
+  insert into app_private.shelf_preview_trash(path)
+  select o.name from storage.objects o
+  where o.bucket_id = 'icarus-brand' and o.name ~ '^shelf/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$' and o.created_at < now() - interval '1 day'
+    and not exists(select 1 from public.shelf_items i where i.preview_path = o.name)
+  on conflict do nothing;
+  delete from app_private.shelf_preview_trash t where exists(select 1 from public.shelf_items i where i.preview_path = t.path);
   with picked as (
-    select path from app_private.shelf_preview_trash where tried_at is null or tried_at < now() - interval '1 hour'
+    select path from app_private.shelf_preview_trash t where (tried_at is null or tried_at < now() - interval '1 hour')
+      and not exists(select 1 from public.shelf_items i where i.preview_path = t.path)
     order by path limit 50 for update skip locked
   ), claimed as (
     update app_private.shelf_preview_trash t set tried_at = now() from picked where t.path = picked.path returning t.path

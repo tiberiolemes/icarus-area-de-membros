@@ -14,7 +14,8 @@ const copyFailure = "Não foi possível copiar agora. Confira a permissão da á
 
 /** Cartão na marcação do contrato, a mesma do HTML da Edge portal; bloco, linha ou selo sem conteúdo não aparece. */
 function ShelfCard({ item, category }: { item: ShelfItem; category?: string }) {
-  const [image, setImage] = useState(true);
+  // O endereço que falhou, e não o cartão: a prévia nova do mesmo item volta a aparecer.
+  const [failed, setFailed] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
   const title = `shelf-item-${item.id}`;
   const { github } = item;
@@ -39,8 +40,8 @@ function ShelfCard({ item, category }: { item: ShelfItem; category?: string }) {
           <span className="shelf-kind">{optionLabel(shelfKinds, item.kind)}</span>
           {item.tested && <span className="badge shelf-tested">Testado por mim</span>}
         </p>
-        {thumb && image && <img className="shelf-thumb" src={thumb} alt="" loading="lazy" width="1200" height="600"
-          referrerPolicy="no-referrer" onError={() => setImage(false)} />}
+        {thumb && thumb !== failed && <img className="shelf-thumb" src={thumb} alt="" loading="lazy" width="1200" height="600"
+          referrerPolicy="no-referrer" onError={() => setFailed(thumb)} />}
         <h3 id={title}>{item.name}</h3>
         {github && <p className="shelf-repo">{github.repo}</p>}
         {item.alternative_to && <p className="shelf-alternative">Alternativa a {item.alternative_to}</p>}

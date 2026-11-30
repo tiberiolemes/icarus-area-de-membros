@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { rpc, throttle, type Dependencies } from "../_shared/client.ts";
 import { imageSize, matchesSignature } from "../_shared/files.ts";
+import { HttpError } from "../_shared/http.ts";
 
 type Claim = { items: { id: string; url: string; path: string | null }[]; trash: string[] };
 type Storage = ReturnType<SupabaseClient["storage"]["from"]>;
@@ -67,18 +68,19 @@ const decode = (text: string) => text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|
   return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
 });
 
-/** A imagem de compartilhamento do HTML: og:image, senão og:image:secure_url, senão twitter:image, com property ou name, em
- * aspas simples ou duplas. Só lê até o último `>` e ignora tag acima de 4 KB, para o custo crescer em linha com o HTML. */
-export function findImage(html: string) {
-  const found = new Map<string, string>();
+/** As imagens de compartilhamento do HTML, na ordem de preferência: as og:image, depois as og:image:secure_url e as twitter:image,
+ * com property ou name e o valor entre aspas simples, duplas ou sem aspas. Só lê até o último `>` e ignora tag acima de 4 KB,
+ * para o custo crescer em linha com o HTML. */
+export function imageCandidates(html: string) {
+  const found = new Map<string, string[]>(imageKeys.map((key) => [key, []]));
   for (const [tag] of html.slice(0, html.lastIndexOf(">") + 1).matchAll(/<meta\b[^>]*>/gi)) {
     if (tag.length > 4096) continue;
     const attrs: Record<string, string> = {};
-    for (const m of tag.matchAll(/(?<=[\s"'/])(property|name|content)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) attrs[m[1].toLowerCase()] ??= m[2] ?? m[3];
+    for (const m of tag.matchAll(/(?<=[\s"'/])(property|name|content)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) attrs[m[1].toLowerCase()] ??= m[2] ?? m[3] ?? m[4];
     const key = (attrs.property ?? attrs.name ?? "").trim().toLowerCase(), content = decode(attrs.content ?? "").trim();
-    if (imageKeys.includes(key) && content && !found.has(key)) found.set(key, content);
+    if (content) found.get(key)?.push(content);
   }
-  return imageKeys.map((key) => found.get(key)).find(Boolean) ?? null;
+  return imageKeys.flatMap((key) => found.get(key)!);
 }
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
@@ -94,8 +96,9 @@ async function sitePreview(d: Dependencies, storage: Storage, link: string, curr
     await page.response.body?.cancel().catch(() => {});
     return pageStatus === "retry" ? "retry" : null;
   }
-  const source = findImage(new TextDecoder().decode(await readUpTo(page.response, htmlLimit, true) ?? undefined));
-  const imageUrl = source && allowedUrl(source, page.url.href);
+  // A primeira candidata que passa na conferência do endereço; uma og:image em http não esconde a twitter:image em https.
+  const imageUrl = imageCandidates(new TextDecoder().decode(await readUpTo(page.response, htmlLimit, true) ?? undefined))
+    .map((source) => allowedUrl(source, page.url.href)).find(Boolean);
   const image = imageUrl && await follow(d, imageUrl, "image/*");
   if (!image) return null;
   const imageStatus = status(image.response);
@@ -113,8 +116,13 @@ async function sitePreview(d: Dependencies, storage: Storage, link: string, curr
   if (current?.startsWith(`shelf/${hash}-`)) return current;
   const path = `shelf/${hash}-${crypto.randomUUID().slice(0, 8)}.${type[1]}`;
   const sent = await storage.upload(path, bytes, { contentType: type[0], cacheControl: "31536000", upsert: false });
+  // Bucket recusando (configuração, permissão, fora do ar) pararia as prévias sem rastro; o aviso vai ao log, sem chaves.
+  if (sent.error) console.warn(`A Edge shelf não gravou a prévia no bucket icarus-brand: ${sent.error.message}`);
   return sent.error ? "retry" : path;
 }
+
+// Rede e prazo são falhas do site; outra exceção é defeito e precisa aparecer no log.
+const siteFailure = (error: unknown) => error instanceof TypeError || (error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name));
 
 /** Uma rodada das prévias: o banco reserva até 5 sites vencidos e entrega a lixeira; os sites são consultados juntos, para a
  * rodada caber no tempo da Edge, e o resultado vai num save só. Devolve quantos itens mudaram de imagem. */
@@ -123,14 +131,20 @@ export async function refreshPreviews(d: Dependencies, admin: SupabaseClient): P
   if (!items.length && !trash.length) return 0;
   const storage = admin.storage.from(bucket);
   // Arquivo que não sai agora continua na lixeira e volta em 1 h.
-  const removed = trash.length && !(await storage.remove(trash).catch((error) => ({ error }))).error ? trash : [];
-  const found = await Promise.all(items.map(({ url, path }) => sitePreview(d, storage, url, path).catch((): Found => "retry")));
+  const removal = trash.length ? (await storage.remove(trash).catch((error) => ({ error }))).error : null;
+  if (removal) console.warn(`A Edge shelf não apagou a lixeira de prévias do bucket icarus-brand: ${removal instanceof Error ? removal.message : String(removal)}`);
+  const removed = trash.length && !removal ? trash : [];
+  const found = await Promise.all(items.map(({ url, path }) => sitePreview(d, storage, url, path).catch((error): Found => {
+    if (!siteFailure(error)) console.warn(`A Edge shelf falhou ao ler a prévia de ${url}: ${error instanceof Error ? error.message : String(error)}`);
+    return "retry";
+  })));
   const results = items.map(({ id, url }, i) => found[i] === "retry" ? { id, url, retry: true } : { id, url, path: found[i] });
   const sent = found.filter((path, i): path is string => typeof path === "string" && path !== "retry" && path !== items[i].path);
   try { return await rpc(admin, "app_shelf_preview_save", { p_results: results, p_removed: removed }); }
   catch (error) {
-    // Sem o save, nenhum item aponta para os arquivos novos.
-    if (sent.length) await storage.remove(sent).catch(() => {});
+    // Recusa do banco (4xx) não gravou nada, então os arquivos novos saem já. Falha ambígua (rede, 503) pode ter gravado
+    // antes de a resposta se perder; os arquivos ficam, e a varredura do claim leva à lixeira o que nenhum item usar.
+    if (sent.length && error instanceof HttpError && error.status < 500) await storage.remove(sent).catch(() => {});
     throw error;
   }
 }

@@ -161,6 +161,25 @@ select pg_temp.ok((select tried_at = now() from app_private.shelf_preview_trash 
 select pg_temp.ok(app_private.shelf_json()->'github_due' = 'false', 'nada vencido depois dos claims');
 select pg_temp.ok(not exists(select 1 from public.rate_limits where bucket = 'shelf_github') and exists(select 1 from public.rate_limits where bucket = 'shelf_preview'), 'claim com limite próprio');
 
+-- Varredura: arquivo shelf/ com mais de 1 dia que nenhum item usa entra na lixeira, como o envio de uma rodada que morreu
+-- antes do save; caminho que um item voltou a usar sai da lixeira e nunca é entregue.
+delete from app_private.shelf_preview_trash;
+update public.shelf_items set preview_path = pg_temp.p('8') where id = pg_temp.ref('s2');
+insert into storage.objects(bucket_id, name, created_at) values
+ ('icarus-brand', pg_temp.p('7'), now() - interval '25 hours'), ('icarus-brand', pg_temp.p('8'), now() - interval '25 hours'),
+ ('icarus-brand', pg_temp.p('a'), now() - interval '25 hours'), ('icarus-brand', pg_temp.p('9', 'gif'), now() - interval '23 hours'),
+ ('icarus-brand', 'shelf/outro-arquivo.png', now() - interval '25 hours'), ('icarus-private', pg_temp.p('6'), now() - interval '25 hours');
+insert into app_private.shelf_preview_trash(path, tried_at) values (pg_temp.p('8'), null), (pg_temp.p('4'), now());
+set local role service_role;
+select public.app_shelf_preview_claim() as sweep \gset
+select pg_temp.ok(public.app_shelf_preview_claim()->'trash' = '[]', 'varrido entregue uma vez');
+reset role;
+select pg_temp.ok((:'sweep'::jsonb)->'trash' = jsonb_build_array(pg_temp.p('7')), 'claim entrega o arquivo antigo sem uso e nunca o caminho em uso');
+select pg_temp.ok(pg_temp.trash() = array[pg_temp.p('4'), pg_temp.p('7')],
+ 'caminho em uso sai da lixeira; o de menos de 1 dia, o fora do formato e o de outro bucket não entram');
+select pg_temp.ok((select tried_at = now() from app_private.shelf_preview_trash where path = pg_temp.p('7')), 'varrido marcado como tentado');
+update public.shelf_items set preview_path = null where id = pg_temp.ref('s2');
+
 -- Save: só o resultado do link reservado grava; a imagem substituída vai para a lixeira.
 delete from app_private.shelf_preview_trash;
 set local role service_role;

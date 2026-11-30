@@ -137,6 +137,19 @@ describe("página do membro", () => {
     expect(item.querySelector("img")).toBeNull();
   });
 
+  it("a imagem que falhou não esconde a prévia nova do mesmo item", async () => {
+    const first = "shelf/0123456789abcdef-01234567.png", next = "shelf/fedcba9876543210-76543210.png";
+    let current = first;
+    shelfFetch(() => json(shelf([organizer, { ...editor, preview_path: current }, robot])));
+    mountMember();
+    const item = await screen.findByRole("article", { name: "Editor" });
+    fireEvent.error(item.querySelector("img")!);
+    expect(item.querySelector("img")).toBeNull();
+    current = next;
+    await act(() => cache.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole("article", { name: "Editor" }).querySelector("img")).toHaveAttribute("src", expect.stringContaining(next)));
+  });
+
   it("o cartão fora do GitHub fica sem imagem, repositório e estrelas", async () => {
     shelfFetch();
     mountMember();

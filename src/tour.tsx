@@ -163,7 +163,7 @@ const steps = [
   {
     target: "admin-settings-access",
     title: "Personalize a tela de acesso",
-    body: "Escolha um dos cinco layouts e use Alternar disposição para trocar os lados. Em Textos, escreva o título de destaque e a descrição; em Plano de fundo, escolha um dos fundos prontos. Confira a pré-visualização e use Salvar.",
+    body: "Escolha um dos cinco layouts e use Alternar disposição para trocar os lados. Em Textos, escreva o título de destaque e a descrição; em Plano de fundo, escolha um dos fundos prontos ou use Anexar imagem; em Logotipo, troque a logo só desta tela. Confira a pré-visualização e use Salvar.",
   },
   {
     target: "admin-settings-certificate",

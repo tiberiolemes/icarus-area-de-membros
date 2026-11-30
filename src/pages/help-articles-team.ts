@@ -1293,7 +1293,7 @@ export const teamArticles: HelpArticle[] = [
     category: "configuracoes",
     title: "Personalizar a tela de acesso",
     summary: "Escolha o layout, o título, a descrição, o fundo e a logo da tela em que os alunos entram, criam a conta e recuperam a senha.",
-    need: ["Uma conta de administrador."],
+    need: ["Uma conta de administrador.", "Para usar uma imagem própria no fundo, um arquivo PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels."],
     sections: [
       {
         title: "Escolher o layout",
@@ -1322,10 +1322,28 @@ export const teamArticles: HelpArticle[] = [
         note: "O **Padrão** é um fundo escuro neutro. Os outros são coloridos e usam a **Cor da marca**, que aparece no alto da aba. Para trocá-la, clique em **Alterar a cor da marca**, que leva ao campo em [Plataforma e marca](/ajuda/marca-da-plataforma).",
       },
       {
+        title: "Usar uma imagem própria no fundo",
+        steps: [
+          "Na aba **Plano de fundo**, em **Ou envie seu próprio arquivo**, clique em **Anexar imagem**.",
+          "Escolha um arquivo PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB. Enquanto aparece **Otimizando a imagem…**, a plataforma reduz o peso do arquivo sem perda visível.",
+          "A imagem entra nas amostras como **Imagem**, já marcada, e aparece na pré-visualização. Clique em **Salvar**.",
+        ],
+        note: "Só a versão otimizada é enviada, e ela precisa ficar com até 500 KB. A imagem cobre a área do título e pode ser cortada nas bordas, conforme o tamanho da tela. Se clicar num fundo pronto antes de salvar, a imagem não é enviada.",
+      },
+      {
+        title: "Trocar a logo da tela de acesso",
+        steps: [
+          "Abra a aba **Logotipo**. A linha mostra qual logo está em uso, **Logo de Plataforma e marca** ou **Logo exclusiva da tela de acesso**.",
+          "Clique em **Trocar logo**, o ícone de lápis, e escolha um arquivo SVG, PNG ou WebP de até 500 KB. PNG e WebP precisam de pelo menos 240 × 60 px.",
+          "Confira o nome do arquivo na linha e a logo na pré-visualização e clique em **Salvar**.",
+        ],
+        note: "A logo enviada aqui vale só para a tela de acesso, nos dois temas. Para voltar à logo de [Plataforma e marca](/ajuda/marca-da-plataforma), a colorida no tema claro e a branca no escuro, clique em **Remover logo exclusiva**, o ícone de lixeira, e salve.",
+      },
+      {
         title: "Conferir e salvar",
         steps: [
           "Confira a **Pré-visualização**, que mostra a tela de entrar com as alterações. Para ver no tamanho da janela, clique em **Visualizar em tela cheia**.",
-          "Clique em **Salvar** e espere a mensagem **Tela de acesso salva**. O layout, os textos e o fundo são gravados de uma vez.",
+          "Clique em **Salvar** e espere a mensagem **Tela de acesso salva**. O layout, os textos, o fundo e a logo são gravados de uma vez.",
         ],
         note: "**Cancelar** descarta o que ainda não foi salvo e volta à tela publicada.",
       },
@@ -1342,6 +1360,7 @@ export const teamArticles: HelpArticle[] = [
     trouble: [
       ["A tela de entrada não mudou", "Instalações anteriores à versão 2.18.0 ficam no **Clássico** até alguém salvar a personalização. Escolha o layout e clique em **Salvar**."],
       ["O título ficou difícil de ler", "Troque a **Cor do título e descrição** ou o plano de fundo e confira na pré-visualização antes de salvar."],
+      ["A imagem foi recusada", "O plano de fundo aceita PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB; GIF não é aceito. Depois de otimizada, a imagem precisa ficar com até 500 KB. Se a recusa citar o peso, exporte a imagem de novo em JPG ou WebP, com mais compressão, e envie outra vez."],
     ],
     related: ["marca-da-plataforma", "portal-publico"],
   },

@@ -1,16 +1,37 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AppWindow, Download, Eye, ImageIcon, Maximize, TextAlignStart } from "lucide-react";
+import { AppWindow, Download, Eye, ImageIcon, Maximize, Pencil, TextAlignStart, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cache, edge, useRpc } from "../api";
 import { AccessLayout, InstallationLogo } from "../access-layout";
 import { accessBackgrounds, accessLayouts, accessScreenProblem, readAccessScreen, trimAccessText, type AccessScreen } from "../access-screen";
-import { brandAssetUrl } from "../brand";
+import { acceptOf, brandAssetUrl, checkImageFile, type AssetPreview } from "../brand";
 import { readModules } from "../modules";
-import { Field, Form, Modal, QueryState } from "../ui";
+import { finalLimit, optimizeFile, overLimit } from "../optimize";
+import { Field, Form, Modal, Notice, QueryState } from "../ui";
 import type { PublicContext } from "./access";
+import { logoHint } from "./admin-brand";
 import "./admin-access.css";
 
-export type AccessDraft = { screen: AccessScreen; logo?: { file: File; url: string; ratio: number }; background?: { file: File; url: string } };
+export type AccessDraft = { screen: AccessScreen; logo?: AssetPreview & { file: File }; background?: { file: File; url: string } };
+
+const backgroundTypes = "image/png,image/jpeg,image/webp";
+const notBackground = "A imagem do plano de fundo precisa ser PNG, JPG ou WebP.";
+
+/** Confere a imagem de fundo, otimiza e devolve o arquivo a enviar com a URL da prévia. A Edge confere tipo, conteúdo e peso de novo. */
+export async function chooseBackground(file: File) {
+  if (!backgroundTypes.split(",").includes(file.type)) throw new Error(notBackground);
+  const tooBig = overLimit(file);
+  if (tooBig) throw new Error(tooBig);
+  // O tamanho mínimo vale para o original, conferido só aqui: a otimização pode reduzir a imagem.
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(notBackground); });
+  const { width, height } = bitmap;
+  bitmap.close();
+  if (width < 1920 || height < 1080) throw new Error("A imagem precisa ter pelo menos 1920 × 1080 pixels.");
+  const optimized = await optimizeFile(file);
+  const heavy = finalLimit(optimized);
+  if (heavy) throw new Error(heavy);
+  return { file: optimized, url: URL.createObjectURL(optimized) };
+}
 
 /** O multipart da Edge upload: as oito chaves com os textos aparados, e os arquivos novos. */
 export function accessForm(draft: AccessDraft) {
@@ -32,6 +53,7 @@ const tabs = [["texts", "Textos", TextAlignStart], ["background", "Plano de fund
 type Tab = (typeof tabs)[number][0];
 const textColors = [["black", "Preto", "#09090b"], ["white", "Branco", "#ffffff"]] as const;
 const characters = (text: string) => [...trimAccessText(text)].length;
+type Pick = "logo" | "background";
 
 export function AdminAccess() {
   const context = useRpc<PublicContext>("app_public_context");
@@ -52,7 +74,15 @@ function AccessEditor({ context }: { context: PublicContext }) {
   const screen = draft.screen;
   const changed = !!draft.logo || !!draft.background || JSON.stringify(screen) !== JSON.stringify(saved);
   const update = (change: Partial<AccessScreen>) => setDraft((current) => ({ ...current, screen: { ...current.screen, ...change } }));
-  const release = (old: AccessDraft) => [old.logo?.url, old.background?.url].forEach((url) => url && URL.revokeObjectURL(url));
+  // A URL temporária sai quando a escolha é trocada, cancelada ou salva e quando a aba fecha.
+  useEffect(() => () => { if (draft.logo) URL.revokeObjectURL(draft.logo.url); }, [draft.logo]);
+  useEffect(() => () => { if (draft.background) URL.revokeObjectURL(draft.background.url); }, [draft.background]);
+  // Só a última escolha de cada arquivo vale: a de um arquivo trocado, cancelado ou da aba fechada é descartada.
+  const picks = useRef({ logo: 0, background: 0 });
+  useEffect(() => () => { picks.current.logo++; picks.current.background++; }, []);
+  const [preparing, setPreparing] = useState({ logo: false, background: false });
+  const [problems, setProblems] = useState({ logo: "", background: "" });
+  const logoInput = useRef<HTMLInputElement>(null), backgroundInput = useRef<HTMLInputElement>(null), changeLogo = useRef<HTMLButtonElement>(null);
 
   const name = context.name || "Icarus";
   const color = /^#[0-9a-f]{6}$/i.test(context.brand_color ?? "") ? context.brand_color! : "#000000";
@@ -60,10 +90,11 @@ function AccessEditor({ context }: { context: PublicContext }) {
   const ownLogo = draft.logo ? { src: draft.logo.url, ratio: draft.logo.ratio }
     : savedLogo ? { src: savedLogo, ratio: screen.logo_ratio ?? undefined } : null;
   const download = savedLogo ?? brandAssetUrl(context.logo_light);
+  const image = draft.background?.url ?? brandAssetUrl(screen.background_path);
   // A mesma moldura de AccessFrame, com o rascunho no lugar do salvo e o exemplo do Login sem título de página nem id.
   const layout = (
     <AccessLayout preview screen={screen} color={color}
-      imageUrl={screen.background === "image" ? draft.background?.url ?? brandAssetUrl(screen.background_path) : null}
+      imageUrl={screen.background === "image" ? image : null}
       help={readModules(context.modules).help}
       logo={<Link to={context.portal_enabled ? "/" : "/entrar"} aria-label={`${name}, início`}
         className={["access-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ")}>
@@ -73,8 +104,34 @@ function AccessEditor({ context }: { context: PublicContext }) {
     </AccessLayout>
   );
 
+  async function choose<T extends { url: string }>(kind: Pick, input: HTMLInputElement, prepare: (file: File) => Promise<T>, use: (chosen: T) => void) {
+    const file = input.files?.[0];
+    // Vazio, o mesmo arquivo pode ser escolhido de novo.
+    input.value = "";
+    if (!file) return;
+    const pick = ++picks.current[kind];
+    setPreparing((current) => ({ ...current, [kind]: true }));
+    setProblems((current) => ({ ...current, [kind]: "" }));
+    try {
+      const chosen = await prepare(file);
+      if (pick === picks.current[kind]) use(chosen);
+      else URL.revokeObjectURL(chosen.url);
+    } catch (failure) {
+      if (pick === picks.current[kind]) setProblems((current) => ({ ...current, [kind]: failure instanceof Error ? failure.message : "Não foi possível ler esta imagem." }));
+    } finally {
+      if (pick === picks.current[kind]) setPreparing((current) => ({ ...current, [kind]: false }));
+    }
+  }
+
+  function forget(kind: Pick) {
+    picks.current[kind]++;
+    setPreparing((current) => ({ ...current, [kind]: false }));
+    setProblems((current) => ({ ...current, [kind]: "" }));
+  }
+
   function cancel() {
-    release(draft);
+    forget("logo");
+    forget("background");
     setDraft({ screen: saved });
     setVersion((current) => current + 1);
     requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>("input[name=access_layout]:checked")?.focus());
@@ -88,13 +145,12 @@ function AccessEditor({ context }: { context: PublicContext }) {
         draft={false}
         label="Salvar"
         successMessage="Tela de acesso salva."
-        submitDisabled={!changed}
+        submitDisabled={!changed || preparing.logo || preparing.background}
         secondaryAction={<button type="button" disabled={!changed} onClick={cancel}>Cancelar</button>}
         onSave={async () => {
           const problem = accessScreenProblem(screen, !!draft.background);
           if (problem) throw new Error(problem);
           const result = await edge<{ access_screen?: unknown }>("upload", accessForm(draft));
-          release(draft);
           setDraft({ screen: readAccessScreen(result.access_screen) });
           await cache.invalidateQueries({ queryKey: ["app_public_context"] });
         }}
@@ -182,20 +238,66 @@ function AccessEditor({ context }: { context: PublicContext }) {
                   {label}
                 </label>
               ))}
+              {image && (
+                <label className="admin-access-background">
+                  <input type="radio" name="access_background" value="image" checked={screen.background === "image"} onChange={() => update({ background: "image" })} />
+                  <span className="access-bg" data-background="image" style={{ backgroundImage: `url("${image}")` }} aria-hidden="true" />
+                  Imagem
+                </label>
+              )}
             </div>
+            <p className="admin-access-label">Ou envie seu próprio arquivo</p>
+            <button type="button" className="admin-access-attach" aria-labelledby="access-attach" aria-describedby="access-attach-hint"
+              onClick={() => backgroundInput.current?.click()}>
+              <span aria-hidden="true"><ImageIcon size={24} /></span>
+              <strong id="access-attach">Anexar imagem</strong>
+              <small id="access-attach-hint">Formatos: PNG, JPG ou WebP (até 500 KB depois de otimizada) · Tamanho mínimo: 1920 × 1080 pixels</small>
+            </button>
+            <input ref={backgroundInput} type="file" accept={backgroundTypes} hidden aria-labelledby="access-attach"
+              onChange={(event) => void choose("background", event.currentTarget, chooseBackground,
+                (background) => setDraft((current) => ({ ...current, background, screen: { ...current.screen, background: "image" } })))} />
+            {preparing.background && <p role="status">Otimizando a imagem…</p>}
+            {problems.background && <Notice error>{problems.background}</Notice>}
           </section>
           <section id="access-panel-logo" role="tabpanel" aria-labelledby="access-tab-logo" className="admin-access-panel"
             hidden={tab !== "logo"} tabIndex={0}>
             <p>Envie o logotipo que será exibido acima do formulário de acesso, na primeira tela que o usuário verá ao entrar na plataforma.</p>
             <div className="admin-access-logo">
               <span className="admin-access-logo-image"><InstallationLogo context={context} override={ownLogo} /></span>
-              <strong>{draft.logo?.file.name ?? (screen.logo_path ? "Logo exclusiva da tela de acesso" : "Logo de Plataforma e marca")}</strong>
-              {download && (
-                <a className="button icon-button" href={download} download aria-label="Baixar logo" title="Baixar logo">
-                  <Download size={20} aria-hidden="true" />
-                </a>
-              )}
+              <div className="admin-access-logo-name">
+                <strong>{draft.logo?.file.name ?? (screen.logo_path ? "Logo exclusiva da tela de acesso" : "Logo de Plataforma e marca")}</strong>
+                <small id="access-logo-hint">{logoHint}</small>
+              </div>
+              <div className="admin-access-logo-actions">
+                {ownLogo && (
+                  <button type="button" className="icon-button admin-access-remove" aria-label="Remover logo exclusiva" title="Remover logo exclusiva"
+                    onClick={(event) => {
+                      forget("logo");
+                      setDraft((current) => ({ ...current, logo: undefined, screen: { ...current.screen, logo_path: null } }));
+                      // O botão some: o foco vai para Trocar logo, e o evento input marca o Form como alterado.
+                      event.currentTarget.dispatchEvent(new Event("input", { bubbles: true }));
+                      requestAnimationFrame(() => changeLogo.current?.focus());
+                    }}>
+                    <Trash2 size={20} aria-hidden="true" />
+                  </button>
+                )}
+                {(draft.logo || download) && (
+                  <a className="button icon-button" href={draft.logo?.url ?? download!} download={draft.logo?.file.name ?? ""} aria-label="Baixar logo" title="Baixar logo">
+                    <Download size={20} aria-hidden="true" />
+                  </a>
+                )}
+                <button ref={changeLogo} type="button" className="icon-button" aria-label="Trocar logo" title="Trocar logo" aria-describedby="access-logo-hint"
+                  onClick={() => logoInput.current?.click()}>
+                  <Pencil size={20} aria-hidden="true" />
+                </button>
+              </div>
+              <input ref={logoInput} type="file" accept={acceptOf("light")} hidden aria-label="Trocar logo"
+                onChange={(event) => void choose("logo", event.currentTarget, async (file) => ({ file, ...await checkImageFile(file, "light") }),
+                  (logo) => setDraft((current) => ({ ...current, logo })))} />
             </div>
+            {preparing.logo && <p role="status">Preparando a prévia…</p>}
+            {draft.logo?.warnings.map((warning) => <Notice key={warning}>{warning}</Notice>)}
+            {problems.logo && <Notice error>{problems.logo}</Notice>}
             <p className="admin-access-note">
               Sem logo exclusiva, a tela de acesso usa a logo de Plataforma e marca, a colorida no tema claro e a branca no escuro. A logo enviada aqui vale só para a tela de acesso, nos dois temas, e Remover volta à logo de Plataforma e marca.
             </p>

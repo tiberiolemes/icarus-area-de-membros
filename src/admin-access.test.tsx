@@ -6,12 +6,14 @@ vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_URL", "http://127.0.0.1:58521");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
 });
-const { context, edge, auth } = vi.hoisted(() => ({
+const { context, edge, auth, optimizeFile } = vi.hoisted(() => ({
   context: {} as Record<string, unknown>,
   edge: vi.fn(),
   auth: { session: null as unknown, loading: false },
+  optimizeFile: vi.fn(),
 }));
 vi.mock("./api", async (importOriginal) => ({ ...await importOriginal<typeof import("./api")>(), edge }));
+vi.mock("./optimize", async (importOriginal) => ({ ...await importOriginal<typeof import("./optimize")>(), optimizeFile }));
 vi.mock("./auth", () => ({
   useBootstrap: () => ({
     data: { profile: { id: "admin-1", role: "admin" }, settings: { name: "Escola", name_revision: 0, brand_color: "#1d4ed8", modules: {} }, plans: [] },
@@ -53,6 +55,20 @@ beforeEach(() => {
   });
   auth.session = { access_token: "token", user: { id: "admin-1" } };
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+  size = { width: 1920, height: 1080 };
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ ...size, close: vi.fn() })));
+  optimizeFile.mockReset();
+  optimizeFile.mockImplementation(async () => optimized(409600));
+  URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+  URL.revokeObjectURL = vi.fn();
+  // O jsdom não tem Blob.arrayBuffer, que checkImageFile usa para ler o cabeçalho.
+  Blob.prototype.arrayBuffer ??= function (this: Blob) {
+    return new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(this);
+    });
+  };
 });
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); });
 
@@ -67,6 +83,16 @@ function show(path = "/admin/configuracoes?aba=acesso") {
 }
 const preview = () => document.querySelector<HTMLElement>(".admin-access-stage .access-screen")!;
 let reads = 0;
+let size = { width: 1920, height: 1080 };
+const optimized = (bytes: number) => new File([new Uint8Array(bytes)], "fundo.webp", { type: "image/webp" });
+const pngBytes = () => {
+  const bytes = new Uint8Array(64);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  return bytes;
+};
+const savedBackground = "access/background-44444444-4444-4444-8444-444444444444.webp";
+const choose = (label: string, file: File) => fireEvent.change(screen.getByLabelText(label, { selector: "input" }), { target: { files: [file] } });
+const sent = () => edge.mock.calls[0][1] as FormData;
 const leaving = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -244,6 +270,129 @@ it("Logotipo mostra a logo em uso e o link para baixá-la", async () => {
   panel = screen.getByRole("tabpanel", { name: "Logotipo" });
   expect(within(panel).getByText("Logo exclusiva da tela de acesso")).toBeInTheDocument();
   expect(within(panel).getByRole("link", { name: "Baixar logo" })).toHaveAttribute("href", storage + accessLogo);
+});
+
+it("imagem de 1920 × 1080 vira o fundo Imagem, aparece na prévia e só o arquivo otimizado sobe", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  const panel = screen.getByRole("tabpanel", { name: "Plano de fundo" });
+  expect(within(panel).getByText("Ou envie seu próprio arquivo")).toBeInTheDocument();
+  expect(within(panel).getByRole("button", { name: "Anexar imagem" }))
+    .toHaveAccessibleDescription("Formatos: PNG, JPG ou WebP (até 500 KB depois de otimizada) · Tamanho mínimo: 1920 × 1080 pixels");
+  expect(screen.getByLabelText("Anexar imagem", { selector: "input" })).toHaveAttribute("accept", "image/png,image/jpeg,image/webp");
+  const original = new File([pngBytes()], "praia.png", { type: "image/png" });
+  choose("Anexar imagem", original);
+  expect(within(panel).getByRole("status")).toHaveTextContent("Otimizando a imagem…");
+
+  expect(await within(panel).findByRole("radio", { name: "Imagem" })).toBeChecked();
+  expect(within(panel).queryByRole("status")).toBeNull();
+  expect(createImageBitmap).toHaveBeenCalledWith(original);
+  expect(optimizeFile).toHaveBeenCalledWith(original);
+  expect(preview().querySelector<HTMLElement>(".access-visual")!.style.backgroundImage).toContain("blob:fundo.webp");
+
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText("Tela de acesso salva.")).toBeInTheDocument();
+  expect(sent().get("background")).toBe(await optimizeFile.mock.results[0].value);
+  expect(JSON.parse(String(sent().get("settings")))).toMatchObject({ background: "image", background_path: null });
+  expect(sent().has("logo")).toBe(false);
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fundo.webp");
+});
+
+it("recusa imagem pequena, de outro formato ou pesada mesmo otimizada, sem criar o fundo Imagem", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  const panel = screen.getByRole("tabpanel", { name: "Plano de fundo" });
+  for (const [file, dimensions, weight, message] of [
+    [new File([pngBytes()], "pequena.png", { type: "image/png" }), { width: 1280, height: 720 }, 409600, "A imagem precisa ter pelo menos 1920 × 1080 pixels."],
+    [new File(["GIF89a"], "anima.gif", { type: "image/gif" }), size, 409600, "A imagem do plano de fundo precisa ser PNG, JPG ou WebP."],
+    [new File([pngBytes()], "pesada.jpg", { type: "image/jpeg" }), size, 614400, "Mesmo otimizada, a imagem ficou com 600 KB. O limite é 500 KB."],
+  ] as const) {
+    size = dimensions;
+    optimizeFile.mockImplementation(async () => optimized(weight));
+    choose("Anexar imagem", file);
+    await waitFor(() => expect(within(panel).getByRole("alert")).toHaveTextContent(message));
+    expect(within(panel).queryByRole("radio", { name: "Imagem" })).toBeNull();
+  }
+  expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  expect(edge).not.toHaveBeenCalled();
+});
+
+it("imagem trocada por um fundo pronto não sobe, e Cancelar descarta a imagem e libera a URL", async () => {
+  const view = show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  choose("Anexar imagem", new File([pngBytes()], "praia.png", { type: "image/png" }));
+  expect(await screen.findByRole("radio", { name: "Imagem" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Grade" }));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText("Tela de acesso salva.")).toBeInTheDocument();
+  expect(JSON.parse(String(sent().get("settings")))).toMatchObject({ background: "grid", background_path: null });
+  expect(sent().has("background")).toBe(false);
+  view.unmount();
+  cache.clear();
+  edge.mockClear();
+
+  context.access_screen = { ...split };
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  choose("Anexar imagem", new File([pngBytes()], "praia.png", { type: "image/png" }));
+  expect(await screen.findByRole("radio", { name: "Imagem" })).toBeChecked();
+  vi.mocked(URL.revokeObjectURL).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("radio", { name: "Imagem" })).toBeNull();
+  expect(screen.getByRole("radio", { name: "Padrão" })).toBeChecked();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fundo.webp");
+  expect(edge).not.toHaveBeenCalled();
+});
+
+it("Trocar logo mostra o arquivo escolhido na linha e na prévia, e Salvar envia a logo", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Logotipo" }));
+  const panel = screen.getByRole("tabpanel", { name: "Logotipo" });
+  expect(within(panel).getByText("SVG, PNG ou WebP · até 500 KB · PNG e WebP com pelo menos 240 × 60 px, de preferência com fundo transparente")).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Remover logo exclusiva" })).toBeNull();
+  expect(screen.getByLabelText("Trocar logo", { selector: "input" })).toHaveAttribute("accept", "image/png,image/webp,image/svg+xml");
+  size = { width: 960, height: 240 };
+  const logo = new File([pngBytes()], "nova-logo.png", { type: "image/png" });
+  choose("Trocar logo", logo);
+
+  expect(await within(panel).findByText("nova-logo.png")).toBeInTheDocument();
+  expect(preview().querySelector(".access-logo img")).toHaveAttribute("src", "blob:nova-logo.png");
+  expect(within(panel).getByRole("button", { name: "Remover logo exclusiva" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText("Tela de acesso salva.")).toBeInTheDocument();
+  expect(sent().get("logo")).toBe(logo);
+  expect(sent().has("background")).toBe(false);
+});
+
+it("Remover logo exclusiva volta à logo de Plataforma e marca e grava logo_path nulo", async () => {
+  context.access_screen = { ...split, logo_path: accessLogo, logo_ratio: 4 };
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Logotipo" }));
+  const panel = screen.getByRole("tabpanel", { name: "Logotipo" });
+  fireEvent.click(within(panel).getByRole("button", { name: "Remover logo exclusiva" }));
+  expect(within(panel).getByText("Logo de Plataforma e marca")).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Remover logo exclusiva" })).toBeNull();
+  expect(preview().querySelector(".access-logo img")).toHaveAttribute("src", storage + lightLogo);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  expect(await screen.findByText("Tela de acesso salva.")).toBeInTheDocument();
+  expect(JSON.parse(String(sent().get("settings")))).toMatchObject({ logo_path: null });
+  expect(sent().has("logo")).toBe(false);
+});
+
+it("com a imagem salva trocada em outra sessão, a recusa aparece e o fundo Imagem continua marcado", async () => {
+  context.access_screen = { ...split, background: "image", background_path: savedBackground };
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Plano de fundo" }));
+  expect(screen.getByRole("radio", { name: "Imagem" })).toBeChecked();
+  edge.mockRejectedValueOnce(new Error("Imagem indisponível. Envie o arquivo novamente."));
+  fireEvent.click(screen.getByRole("tab", { name: "Textos" }));
+  fireEvent.input(screen.getByRole("textbox", { name: "Título de destaque" }), { target: { value: "Aprenda com quem faz" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Imagem indisponível. Envie o arquivo novamente."));
+  expect(JSON.parse(String(sent().get("settings")))).toMatchObject({ background: "image", background_path: savedBackground });
+  fireEvent.click(screen.getByRole("tab", { name: "Plano de fundo" }));
+  expect(screen.getByRole("radio", { name: "Imagem" })).toBeChecked();
+  expect(preview().querySelector<HTMLElement>(".access-visual")!.style.backgroundImage).toContain(storage + savedBackground);
 });
 
 it("a aba Tela de acesso abre o artigo que explica a personalização", () => {

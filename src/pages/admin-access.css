@@ -182,7 +182,7 @@
 }
 .admin-access-panel[hidden] { display: none; }
 .admin-access-panel > p:first-child, .admin-access-note { color: var(--stitch-text-secondary); }
-.admin-access-panel .field { margin: 0; }
+.admin-access-panel :is(.field, .notice) { margin: 0; }
 .admin-access-panel :is(.field > span, .admin-access-label) {
   color: var(--stitch-text-heading);
   font-size: var(--stitch-type-body-lg-size);
@@ -267,6 +267,45 @@
 .admin-access-background > .access-bg[data-background="lines"] { --access-tile: 16cqi; }
 .admin-access-background > .access-bg[data-background="dots"] { --access-tile: 50cqi; }
 
+/* Anexar imagem: a linha inteira é o botão, com o quadro do ícone, o nome e a dica, como na referência. */
+.admin-settings .admin-access-attach {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: stretch;
+  gap: 2px var(--stitch-space-md);
+  width: 100%;
+  padding: var(--stitch-space-sm);
+  border-color: var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-control);
+  font-weight: 400;
+  text-align: start;
+}
+.admin-settings .admin-access-attach:hover { background: var(--stitch-surface-hover); }
+.admin-access-attach > span {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 88px;
+  height: 64px;
+  border-radius: var(--stitch-radius-base);
+  background: var(--stitch-surface-card);
+  color: var(--stitch-text-secondary);
+}
+.admin-access-attach > strong {
+  align-self: end;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  font-weight: 600;
+}
+.admin-access-attach > small {
+  align-self: start;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}
+
 .admin-access-logo {
   --brand-logo-height: 40px;
   --brand-logo-width: 160px;
@@ -279,14 +318,38 @@
   border-radius: var(--stitch-radius-md);
   background: var(--stitch-surface-control);
 }
-.admin-access-logo-image { display: inline-flex; max-width: 100%; }
+/* O teto da logo vale também para a quebra de linha: sem ele, a logo grande conta a largura natural e vai sozinha para a primeira linha. */
+.admin-access-logo-image { display: inline-flex; max-width: min(100%, var(--brand-logo-width)); }
 .admin-access-logo-image img:not(.brand-custom) { display: block; width: auto; max-width: 100%; height: 40px; }
 [data-theme="dark"] .admin-access-logo-image img:not(.brand-custom) { filter: invert(1); }
-.admin-access-logo strong {
-  flex: 1 1 10rem;
+.admin-access-logo-name {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 2px;
+  min-width: 0;
+}
+.admin-access-logo-name strong {
   color: var(--stitch-text-heading);
   overflow-wrap: anywhere;
 }
+.admin-access-logo-name small {
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}
+/* Excluir, Baixar e Trocar como ícones sem moldura, na ordem da referência; o de excluir na cor de erro. */
+.admin-access-logo-actions {
+  display: flex;
+  gap: var(--stitch-space-xs);
+  margin-inline-start: auto;
+}
+.admin-settings .admin-access-logo-actions .icon-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-heading);
+}
+.admin-settings .admin-access-logo-actions .icon-button:hover { background: var(--stitch-surface-hover); }
+.admin-settings .admin-access-logo-actions .admin-access-remove { color: var(--stitch-error); }
 
 /* Prévia: a tela em 1280 × 720, reduzida pelo ResizeObserver com zoom, que reduz também a altura; formulário mais alto que 720 aparece inteiro. */
 .admin-access-preview { display: grid; gap: var(--stitch-space-sm); }
@@ -397,4 +460,5 @@
   .admin-access-tabs { grid-template-columns: repeat(3, auto); }
   .admin-access-tabs svg { display: none; }
   .admin-settings .admin-access-tabs button { font-size: var(--stitch-type-body-md-size); }
+  .admin-access-attach > span { width: 56px; height: 56px; }
 }

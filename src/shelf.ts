@@ -39,11 +39,12 @@ export const verificationPrompt = ({ name, url }: { name: string; url: string })
 5. Como instalar com segurança, passo a passo.
 Se não conseguir abrir o link, me avise antes de responder.`;
 
-/** Item de app_private.shelf_json(): `github` só em repositório do GitHub, com os números nulos até a primeira consulta. */
+/** Item de app_private.shelf_json(): `github` só em repositório do GitHub, com os números nulos até a primeira consulta;
+ * `preview_path`, desde a 2.19.0, a prévia do site no bucket icarus-brand, só fora do GitHub e nula até a primeira consulta. */
 export type ShelfItem = {
   id: string; name: string; url: string; kind: ShelfKind; category_id: string | null; description: string; uses: string[];
   alternative_to: string; getting_started: string; level: ShelfLevel; requirements: string[]; cost: ShelfCost; tested: boolean; featured: boolean;
-  github: { repo: string; stars: number | null; pushed_at: string | null } | null;
+  github: { repo: string; stars: number | null; pushed_at: string | null } | null; preview_path: string | null;
 };
 /** DTO de app_shelf e app_portal_shelf: só publicados, e só as categorias com item publicado. */
 export type Shelf = { name: string; intro: string; github_due: boolean; categories: { id: string; name: string }[]; items: ShelfItem[] };

@@ -29,11 +29,11 @@ type Item = AdminShelfData["items"][number];
 const itemA: Item = {
   id: A, name: "A", url: "https://github.com/dono/a", kind: "tool", category_id: automation, description: "Faz A", uses: ["Listar", "Lembrar"],
   alternative_to: "", getting_started: "", level: "easy", requirements: ["Node 20"], cost: "free", tested: true, featured: true,
-  github: { repo: "dono/a", stars: null, pushed_at: null }, status: "published",
+  github: { repo: "dono/a", stars: null, pushed_at: null }, preview_path: null, status: "published",
 };
 const itemB: Item = {
   id: B, name: "B", url: "https://exemplo.com.br/b", kind: "app", category_id: null, description: "Faz B", uses: [], alternative_to: "",
-  getting_started: "", level: "medium", requirements: [], cost: "paid", tested: false, featured: false, github: null, status: "draft",
+  getting_started: "", level: "medium", requirements: [], cost: "paid", tested: false, featured: false, github: null, preview_path: null, status: "draft",
 };
 let shelf: AdminShelfData, shelfOn: boolean, refuse: Record<string, string>, hold: Partial<Record<string, Promise<void>>>;
 let calls: { name: string; body: Record<string, unknown> }[];

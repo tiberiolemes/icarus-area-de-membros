@@ -245,7 +245,7 @@ reset role;
 select pg_temp.ok(pg_temp.keys(:'dto') = array['categories', 'github_due', 'intro', 'items', 'name'], 'Prateleira com as chaves do topo');
 select pg_temp.ok((:'dto'::jsonb)->>'name' = 'Ferramentas' and (:'dto'::jsonb)->>'intro' = 'Indicações da equipe', 'nome e frase no DTO');
 select pg_temp.ok(not exists(select 1 from jsonb_array_elements(:'dto'::jsonb->'items') x where pg_temp.keys(x) <> array['alternative_to', 'category_id', 'cost', 'description',
- 'featured', 'getting_started', 'github', 'id', 'kind', 'level', 'name', 'requirements', 'tested', 'url', 'uses']), 'item com as chaves previstas');
+ 'featured', 'getting_started', 'github', 'id', 'kind', 'level', 'name', 'preview_path', 'requirements', 'tested', 'url', 'uses']), 'item com as chaves previstas');
 select pg_temp.ok(array(select x->>'id' from jsonb_array_elements(:'dto'::jsonb->'items') x) = array[pg_temp.ref('organizador')::text, pg_temp.ref('editor')::text],
  'só os publicados, na ordem');
 select pg_temp.ok(pg_temp.keys((:'dto'::jsonb)->'items'->0->'github') = array['pushed_at', 'repo', 'stars'] and (:'dto'::jsonb)->'items'->0->'github'->>'repo' = 'dono/organizador'
@@ -281,7 +281,7 @@ select pg_temp.ok((select array_agg(x->>'name' || ':' || (x->>'item_count') orde
  = array['Automação:1', 'Texto:1'], 'painel com todas as categorias e a contagem com rascunhos');
 select pg_temp.ok((select array_agg(x->>'status' order by n) from jsonb_array_elements(:'admin_dto'::jsonb->'items') with ordinality i(x, n)) = array['published', 'published', 'draft']
  and not exists(select 1 from jsonb_array_elements(:'admin_dto'::jsonb->'items') x where pg_temp.keys(x) <> array['alternative_to', 'category_id', 'cost', 'description',
- 'featured', 'getting_started', 'github', 'id', 'kind', 'level', 'name', 'requirements', 'status', 'tested', 'url', 'uses']), 'painel com todos os itens e o estado');
+ 'featured', 'getting_started', 'github', 'id', 'kind', 'level', 'name', 'preview_path', 'requirements', 'status', 'tested', 'url', 'uses']), 'painel com todos os itens e o estado');
 
 -- Sitemap e contexto.
 set local role anon;
@@ -362,6 +362,8 @@ insert into public.shelf_items(name, url, kind, description, status, order_index
 select 'Repo ' || n, 'https://github.com/dono/repo-' || n, 'tool', 'Repositório', 'published', 10 + n from generate_series(1, 11) n
 union all select 'Rascunho do GitHub', 'https://github.com/dono/rascunho-gh', 'tool', 'Rascunho', 'draft', 1
 union all select 'Fora do GitHub', 'https://exemplo.com.br/fora', 'tool', 'Fora', 'published', 2;
+-- A prévia do site em dia: o vencimento dela é de shelf_preview.sql.
+update public.shelf_items set preview_checked_at = now() where github_repo is null;
 set local role service_role;
 select public.app_shelf_github_claim() as claim1 \gset
 select public.app_shelf_github_claim() as claim2 \gset

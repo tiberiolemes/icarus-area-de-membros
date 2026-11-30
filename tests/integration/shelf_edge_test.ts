@@ -1,7 +1,8 @@
-import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1.0.19";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import type { Dependencies } from "../../supabase/functions/_shared/client.ts";
 import { createHandler } from "../../supabase/functions/shelf/index.ts";
+import { allowedUrl, findImage } from "../../supabase/functions/shelf/preview.ts";
 
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json", ...headers } });
 // O fetch de verdade preenche `url` com o endereço final, depois dos redirecionamentos; a resposta falsa precisa dele.
@@ -9,10 +10,15 @@ const at = (response: Response, url: string) => Object.defineProperty(response, 
 const repo = (stars: number, pushed_at: string | null = "2026-11-20T10:00:00Z") => ({ stargazers_count: stars, pushed_at, full_name: "x/y" });
 const item = (n: number, name = `dono/repo-${n}`) => ({ id: `0000000${n}-0000-4000-8000-000000000000`, repo: name });
 type Reply = Response | (() => Response | Promise<Response>);
+type Previews = { items: { id: string; url: string; path: string | null }[]; trash: string[] };
 
-function deps({ claim = [], github = {}, env = {}, refuse }: { claim?: { id: string; repo: string }[]; github?: Record<string, Reply>; env?: Record<string, string>; refuse?: string } = {}) {
+function deps({ claim = [], github = {}, env = {}, refuse, previews = { items: [], trash: [] }, sites = {}, storage = {}, refusePreview, failSave }: {
+  claim?: { id: string; repo: string }[]; github?: Record<string, Reply>; env?: Record<string, string>; refuse?: string;
+  previews?: Previews; sites?: Record<string, Reply>; storage?: { upload?: () => Response; remove?: () => Response }; refusePreview?: string; failSave?: boolean;
+} = {}) {
   const requests: { url: URL; headers: Headers; init: RequestInit }[] = [];
   const saves: unknown[] = [];
+  const previewSaves: { p_results: Record<string, unknown>[]; p_removed: string[] }[] = [];
   const values: Record<string, string> = { SUPABASE_URL: "http://127.0.0.1:58521", SUPABASE_ANON_KEY: "local-public", SUPABASE_SERVICE_ROLE_KEY: "local-test-secret", APP_ORIGIN: "http://127.0.0.1:8088", ICARUS_MODE: "local", ...env };
   const fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -24,13 +30,27 @@ function deps({ claim = [], github = {}, env = {}, refuse }: { claim?: { id: str
       saves.push(body);
       return json(body.p_results.filter((r) => !r.retry).length);
     }
-    const reply = url.origin === "https://api.github.com" && github[url.pathname.replace(/^\/repos\//, "")];
+    if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_preview_claim")
+      return refusePreview ? json({ code: "P0001", message: refusePreview, details: null, hint: null }, 400) : json(previews);
+    if (url.href === "http://127.0.0.1:58521/rest/v1/rpc/app_shelf_preview_save") {
+      const body = JSON.parse(String(init.body));
+      previewSaves.push(body);
+      if (failSave) return json({ code: "XX000", message: "falha", details: null, hint: null }, 500);
+      // Como o banco: conta o item cujo caminho mudou.
+      return json(body.p_results.filter((r: Record<string, unknown>) => "path" in r && r.path !== previews.items.find((i) => i.id === r.id)?.path).length);
+    }
+    if (url.pathname.startsWith("/storage/v1/object/icarus-brand/shelf/") && init.method === "POST") return storage.upload?.() ?? json({ Key: `icarus-brand${url.pathname.slice(31)}` });
+    if (url.pathname === "/storage/v1/object/icarus-brand" && init.method === "DELETE") return storage.remove?.() ?? json([]);
+    const reply = url.origin === "https://api.github.com" ? github[url.pathname.replace(/^\/repos\//, "")] : sites[url.href];
     if (reply) { const response = await (typeof reply === "function" ? reply() : reply); return response.url ? response : at(response, url.href); }
     throw Error(`Pedido inesperado: ${init.method ?? "GET"} ${url.href}`);
   }) as typeof globalThis.fetch;
   const d: Dependencies = { env: (name) => values[name], fetch, client: createClient };
   const post = (body?: string) => createHandler(d)(new Request("http://127.0.0.1:58521/functions/v1/shelf", { method: "POST", body }));
-  return { post, requests, saves, github: () => requests.filter((r) => r.url.origin === "https://api.github.com") };
+  const outside = () => requests.filter((r) => !["http://127.0.0.1:58521", "https://api.github.com"].includes(r.url.origin));
+  const uploads = () => requests.filter((r) => r.url.pathname.startsWith("/storage/v1/object/icarus-brand/shelf/"));
+  const removals = () => requests.filter((r) => r.url.pathname === "/storage/v1/object/icarus-brand" && r.init.method === "DELETE").map((r) => JSON.parse(String(r.init.body)).prefixes);
+  return { post, requests, saves, previewSaves, outside, uploads, removals, github: () => requests.filter((r) => r.url.origin === "https://api.github.com") };
 }
 
 Deno.test("shelf: sem item vencido, não chama o GitHub", async () => {
@@ -39,7 +59,7 @@ Deno.test("shelf: sem item vencido, não chama o GitHub", async () => {
   assertEquals([res.status, await res.json()], [200, { updated: 0 }]);
   assertEquals(github(), []);
   assertEquals(saves, []);
-  assertEquals(requests.map((r) => r.url.pathname), ["/rest/v1/rpc/app_shelf_github_claim"]);
+  assertEquals(requests.map((r) => r.url.pathname), ["/rest/v1/rpc/app_shelf_github_claim", "/rest/v1/rpc/app_shelf_preview_claim"]);
 });
 
 Deno.test("shelf: grava estrelas e data, com e sem token", async () => {
@@ -150,4 +170,265 @@ Deno.test("shelf: limite do banco vira 429", async () => {
   assertEquals(res.status, 429);
   assertEquals((await res.json()).error.code, "RATE_LIMITED");
   assertEquals(requests.map((r) => r.url.pathname), ["/rest/v1/rpc/app_shelf_github_claim"]);
+});
+
+// Prévia do site: imagens mínimas com o cabeçalho de cada formato, que é o que a Edge lê.
+function png(width: number, height: number) {
+  const bytes = new Uint8Array(33), view = new DataView(bytes.buffer);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  view.setUint32(16, width); view.setUint32(20, height);
+  return bytes;
+}
+function gif(width: number, height: number) {
+  const bytes = new Uint8Array(40), view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("GIF89a"));
+  view.setUint16(6, width, true); view.setUint16(8, height, true);
+  return bytes;
+}
+function jpeg(width: number, height: number) {
+  const bytes = new Uint8Array(40), view = new DataView(bytes.buffer);
+  bytes.set([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8]);
+  view.setUint16(25, height); view.setUint16(27, width);
+  return bytes;
+}
+function webp(width: number, height: number) {
+  const bytes = new Uint8Array(32), view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8X"));
+  view.setUint32(24, (width - 1) | ((height - 1) << 24), true); view.setUint16(28, (height - 1) >> 8, true);
+  return bytes;
+}
+const sha = async (bytes: Uint8Array<ArrayBuffer>) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (n) => n.toString(16).padStart(2, "0")).join("");
+const html = (head: string, headers: Record<string, string> = {}) => () => new Response(`<!doctype html><html><head>${head}</head><body></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", ...headers } });
+const image = (bytes: Uint8Array<ArrayBuffer>, type = "image/png", headers: Record<string, string> = {}) => () => new Response(bytes.slice(), { headers: { "content-type": type, ...headers } });
+const moved = (location: string, status = 301) => () => new Response(null, { status, headers: { location } });
+const og = (url: string) => `<meta property="og:image" content="${url}">`;
+const site = (n: number, url = `https://site-${n}.example.com/`, path: string | null = null) => ({ id: `1000000${n}-0000-4000-8000-000000000000`, url, path });
+const shelfPath = /^shelf\/[0-9a-f]{16}-[0-9a-f]{8}\.(png|jpg|webp|gif)$/;
+
+Deno.test("prévia: copia a og:image do site para o bucket e grava o caminho", async () => {
+  const bytes = png(1200, 630);
+  const { post, requests, previewSaves, uploads, outside } = deps({ previews: { items: [site(1)], trash: [] }, sites: {
+    "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(bytes),
+  } });
+  const res = await post();
+  assertEquals([res.status, await res.json()], [200, { updated: 1 }]);
+  assertEquals(requests.filter((r) => r.url.origin === "http://127.0.0.1:58521").map((r) => r.url.pathname).filter((p) => p.startsWith("/rest/")),
+    ["/rest/v1/rpc/app_shelf_github_claim", "/rest/v1/rpc/app_shelf_preview_claim", "/rest/v1/rpc/app_shelf_preview_save"]);
+  const [sent] = uploads();
+  const path = sent.url.pathname.replace("/storage/v1/object/icarus-brand/", "");
+  assertMatch(path, shelfPath);
+  assert(path.startsWith(`shelf/${(await sha(bytes)).slice(0, 16)}-`) && path.endsWith(".png"), path);
+  assertEquals([sent.headers.get("content-type"), sent.headers.get("cache-control"), sent.headers.get("x-upsert")], ["image/png", "max-age=31536000", "false"]);
+  assertEquals(new Uint8Array(sent.init.body as Uint8Array), bytes);
+  assertEquals(previewSaves, [{ p_results: [{ ...site(1), path }], p_removed: [] }]);
+  // Os pedidos ao site: prazo, redirecionamento manual e nada das chaves do Supabase.
+  assertEquals(outside().map((r) => r.url.href), ["https://site-1.example.com/", "https://cdn.example.com/og.png"]);
+  for (const r of outside()) {
+    assertEquals(r.init.redirect, "manual");
+    assert(r.init.signal instanceof AbortSignal, "pedido ao site com prazo");
+    assertEquals([r.headers.get("authorization"), r.headers.get("apikey"), r.headers.get("user-agent")], [null, null, "Icarus"]);
+  }
+});
+
+Deno.test("prévia: og:image por property ou name, aspas simples ou duplas, entidades e caminho relativo", () => {
+  const page = "https://site.example.com/blog/post";
+  const cases: [string, string | null][] = [
+    ['<meta property="og:image" content="https://cdn.example.com/a.png">', "https://cdn.example.com/a.png"],
+    ["<meta name='og:image' content='/img/a.png'>", "https://site.example.com/img/a.png"],
+    ['<META content="a.png" PROPERTY="OG:IMAGE" />', "https://site.example.com/blog/a.png"],
+    ['<meta property="og:image" content="https://cdn.example.com/a.png?w=1&amp;h=2&#38;x=&#x33;">', "https://cdn.example.com/a.png?w=1&h=2&x=3"],
+    ['<meta property="og:image:secure_url" content="https://cdn.example.com/b.png"><meta name="twitter:image" content="https://cdn.example.com/c.png">', "https://cdn.example.com/b.png"],
+    ['<meta name="twitter:image" content="https://cdn.example.com/c.png">', "https://cdn.example.com/c.png"],
+    ['<meta property="twitter:image" content="https://cdn.example.com/c.png"><meta property="og:image" content="https://cdn.example.com/a.png">', "https://cdn.example.com/a.png"],
+    ['<meta property="og:image" content="  "><meta name="twitter:image" content="https://cdn.example.com/c.png">', "https://cdn.example.com/c.png"],
+    ['<meta property="og:image" content="https://cdn.example.com/a.png"><meta property="og:image" content="https://cdn.example.com/z.png">', "https://cdn.example.com/a.png"],
+    ['<meta data-property="og:image" content="https://cdn.example.com/x.png"><meta property="og:title" content="Título">', null],
+    ['<meta property="og:image">', null],
+    ["", null],
+  ];
+  for (const [head, expected] of cases) {
+    const found = findImage(`<html><head>${head}</head></html>`);
+    assertEquals(found && new URL(found, page).href, expected, head);
+  }
+  // Custo em linha com o tamanho: tags sem fim e atributos sem aspas fechadas não travam a Edge.
+  const started = performance.now();
+  assertEquals(findImage('<meta "'.repeat(70_000) + '<meta content="'.repeat(30_000) + ">"), null);
+  assertEquals(findImage(('<meta property="og:image" content="' + "a ".repeat(2_000) + ">").repeat(100) + "<meta name=" + "a".repeat(400_000) + ">"), null);
+  assert(performance.now() - started < 2_000, `findImage levou ${performance.now() - started} ms`);
+});
+
+Deno.test("prévia: o endereço relativo vale a partir da página final, depois dos redirecionamentos", async () => {
+  const { post, previewSaves, outside } = deps({ previews: { items: [site(1)], trash: [] }, sites: {
+    "https://site-1.example.com/": moved("https://www.site-1.example.com/inicio/"),
+    "https://www.site-1.example.com/inicio/": moved("/home/", 302),
+    "https://www.site-1.example.com/home/": moved("pt/", 307),
+    "https://www.site-1.example.com/home/pt/": html(og("og.png")),
+    "https://www.site-1.example.com/home/pt/og.png": moved("https://cdn.example.com/og.png", 308),
+    "https://cdn.example.com/og.png": image(png(1200, 630)),
+  } });
+  assertEquals(await (await post()).json(), { updated: 1 });
+  assertMatch(String(previewSaves[0].p_results[0].path), shelfPath);
+  assertEquals(outside().length, 6);
+});
+
+Deno.test("prévia: recusa endereço da rede interna sem pedir nada a ele", async () => {
+  for (const blocked of ["http://cdn.example.com/x.png", "https://127.0.0.1/x.png", "https://127.1/x.png", "https://0x7f.0.0.1/x.png", "https://10.0.0.1/x.png",
+    "https://[::1]/x.png", "https://[::ffff:127.0.0.1]/x.png", "https://localhost/x.png", "https://localhost./x.png", "https://app.localhost/x.png", "https://intranet/x.png",
+    "https://impressora.local/x.png", "https://metadata.google.internal/x.png", "https://cdn.example.com:8443/x.png", "https://user:senha@cdn.example.com/x.png",
+    "https://user@cdn.example.com/x.png", "data:image/png;base64,iVBORw0KGgo=", "javascript:alert(1)", "ftp://cdn.example.com/x.png", "//"]) {
+    assertEquals(allowedUrl(blocked), null, blocked);
+  }
+  for (const allowed of ["https://cdn.example.com/x.png", "https://cdn.example.com:443/x.png", "https://cdn.example.com./x.png", "https://xn--fiq228c.example.com/x.png"])
+    assertEquals(allowedUrl(allowed)?.protocol, "https:", allowed);
+  // O link do item, a og:image e cada redirecionamento passam pela mesma conferência.
+  const { post, previewSaves, outside } = deps({ previews: { items: [site(1, "https://127.0.0.1/"), site(2, "https://intranet.local/"), site(3), site(4), site(5)], trash: [] }, sites: {
+    "https://site-3.example.com/": html(og("https://10.0.0.1/og.png")),
+    "https://site-4.example.com/": moved("https://localhost/"),
+    "https://site-5.example.com/": html(og("https://cdn.example.com/og.png")),
+    "https://cdn.example.com/og.png": moved("https://169.254.169.254/latest/meta-data/"),
+  } });
+  assertEquals(await (await post()).json(), { updated: 0 });
+  assertEquals(previewSaves[0].p_results, [site(1, "https://127.0.0.1/"), site(2, "https://intranet.local/"), site(3), site(4), site(5)].map(({ id, url }) => ({ id, url, path: null })));
+  assertEquals(outside().map((r) => r.url.href).sort(), ["https://cdn.example.com/og.png", "https://site-3.example.com/", "https://site-4.example.com/", "https://site-5.example.com/"]);
+});
+
+Deno.test("prévia: no máximo 3 redirecionamentos", async () => {
+  const { post, previewSaves, outside } = deps({ previews: { items: [site(1)], trash: [] }, sites: {
+    "https://site-1.example.com/": moved("https://a.example.com/"), "https://a.example.com/": moved("https://b.example.com/"),
+    "https://b.example.com/": moved("https://c.example.com/"), "https://c.example.com/": moved("https://d.example.com/"),
+  } });
+  assertEquals(await (await post()).json(), { updated: 0 });
+  assertEquals(previewSaves[0].p_results, [{ ...site(1), path: null }]);
+  assertEquals(outside().map((r) => r.url.hostname), ["site-1.example.com", "a.example.com", "b.example.com", "c.example.com"]);
+});
+
+Deno.test("prévia: PNG, JPEG, WebP e GIF pela assinatura, até 1 MB e 4096 px de cada lado", async () => {
+  const accepted: [string, Uint8Array<ArrayBuffer>, string][] = [["jpg", jpeg(1200, 630), "image/jpeg"], ["webp", webp(1200, 630), "image/webp"],
+    ["gif", gif(600, 300), "application/octet-stream"], ["png", png(4096, 4096), ""]];
+  for (const [ext, bytes, type] of accepted) {
+    const { post, previewSaves, uploads } = deps({ previews: { items: [site(1)], trash: [] }, sites: {
+      "https://site-1.example.com/": html(og("https://cdn.example.com/og")), "https://cdn.example.com/og": image(bytes, type),
+    } });
+    assertEquals(await (await post()).json(), { updated: 1 }, ext);
+    assert(String(previewSaves[0].p_results[0].path).endsWith(`.${ext}`), ext);
+    assertEquals(uploads()[0].headers.get("content-type"), { jpg: "image/jpeg", webp: "image/webp", gif: "image/gif", png: "image/png" }[ext], ext);
+  }
+  let pulled = 0;
+  const endless = () => new Response(new ReadableStream({ pull(controller) { pulled += 65_536; controller.enqueue(new Uint8Array(65_536)); } }), { headers: { "content-type": "image/png" } });
+  const big = new Uint8Array(1_048_577); big.set(png(1200, 630));
+  const refused: [string, () => Response][] = [
+    ["texto com content-type de imagem", image(new TextEncoder().encode("<html>não é imagem</html>".padEnd(64, " ")))],
+    ["SVG", image(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"></svg>'), "image/svg+xml")],
+    ["largura acima de 4096", image(png(4097, 100))],
+    ["altura acima de 4096", image(gif(100, 4097))],
+    ["sem dimensões", image(png(0, 630))],
+    ["content-length acima de 1 MB", image(png(1200, 630), "image/png", { "content-length": "1048577" })],
+    ["arquivo acima de 1 MB", image(big)],
+    ["corpo sem fim", endless],
+    ["404", () => new Response("não", { status: 404 })],
+  ];
+  for (const [label, reply] of refused) {
+    const { post, previewSaves, uploads } = deps({ previews: { items: [site(1)], trash: [] }, sites: {
+      "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": reply,
+    } });
+    assertEquals(await (await post()).json(), { updated: 0 }, label);
+    assertEquals(previewSaves[0].p_results, [{ ...site(1), path: null }], label);
+    assertEquals(uploads(), [], label);
+  }
+  assert(pulled <= 1_048_576 + 2 * 65_536, `leu ${pulled} bytes do corpo sem fim`);
+});
+
+Deno.test("prévia: página que não é HTML, sem imagem ou com a imagem depois de 512 KB fica sem imagem", async () => {
+  let pulled = 0;
+  const filler = new TextEncoder().encode("<p>texto</p>".repeat(5_000));
+  const long = () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("<html><head>")); }, pull(controller) {
+    pulled += filler.length;
+    controller.enqueue(pulled > 600_000 ? new TextEncoder().encode(og("https://cdn.example.com/og.png")) : filler);
+  } }), { headers: { "content-type": "text/html" } });
+  const pages: [string, Reply][] = [
+    ["JSON", () => json({ og: "https://cdn.example.com/og.png" })],
+    ["text/plain", () => new Response(`<html><head>${og("https://cdn.example.com/og.png")}</head></html>`)],
+    ["imagem no lugar da página", image(png(1200, 630))],
+    ["sem og:image", html('<meta property="og:title" content="Site">')],
+    ["og:image depois de 512 KB", long],
+    ["404", () => new Response("não", { status: 404, headers: { "content-type": "text/html" } })],
+    ["403", () => new Response("bloqueado", { status: 403, headers: { "content-type": "text/html" } })],
+    ["300", () => new Response(null, { status: 300, headers: { location: "https://a.example.com/" } })],
+  ];
+  for (const [label, reply] of pages) {
+    const { post, previewSaves, outside } = deps({ previews: { items: [site(1, "https://site-1.example.com/", "shelf/0123456789abcdef-01234567.png")], trash: [] }, sites: { "https://site-1.example.com/": reply } });
+    assertEquals(await (await post()).json(), { updated: 1 }, label);
+    assertEquals(previewSaves[0].p_results, [{ ...site(1), path: null }], label);
+    assertEquals(outside().length, 1, label);
+  }
+  assert(pulled <= 512 * 1024 + 2 * filler.length, `leu ${pulled} bytes da página`);
+});
+
+Deno.test("prévia: falha passageira adia só aquele item, sem tirar a imagem guardada", async () => {
+  const kept = "shelf/0123456789abcdef-01234567.png";
+  const failures: [string, Reply, Reply?][] = [
+    ["rede recusada", () => { throw new TypeError("error sending request: Connection refused"); }],
+    ["prazo vencido", () => { throw new DOMException("Signal timed out.", "TimeoutError"); }],
+    ["500", () => new Response("erro", { status: 500 })],
+    ["503", () => new Response("erro", { status: 503, headers: { "content-type": "text/html" } })],
+    ["429", () => new Response("limite", { status: 429 })],
+    ["408", () => new Response("prazo", { status: 408 })],
+    ["imagem com 502", html(og("https://cdn.example.com/og.png")), () => new Response("erro", { status: 502 })],
+    ["imagem com prazo vencido no corpo", html(og("https://cdn.example.com/og.png")), () => new Response(new ReadableStream({ pull() { throw new DOMException("Signal timed out.", "TimeoutError"); } }))],
+  ];
+  for (const [label, page, picture] of failures) {
+    const { post, previewSaves } = deps({ previews: { items: [site(1, "https://site-1.example.com/", kept), site(2)], trash: [] }, sites: {
+      "https://site-1.example.com/": page, ...picture ? { "https://cdn.example.com/og.png": picture } : {},
+      "https://site-2.example.com/": html(og("https://cdn.example.com/2.png")), "https://cdn.example.com/2.png": image(png(1200, 630)),
+    } });
+    assertEquals(await (await post()).json(), { updated: 1 }, label);
+    assertEquals(previewSaves[0].p_results[0], { id: site(1).id, url: site(1).url, retry: true }, label);
+    assertMatch(String(previewSaves[0].p_results[1].path), shelfPath, label);
+  }
+  // O bucket fora do ar também tenta de novo em 1 h.
+  const { post, previewSaves } = deps({ previews: { items: [site(1)], trash: [] }, storage: { upload: () => json({ statusCode: "500", error: "Internal", message: "falha" }, 500) },
+    sites: { "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)) } });
+  assertEquals(await (await post()).json(), { updated: 0 });
+  assertEquals(previewSaves[0].p_results, [{ id: site(1).id, url: site(1).url, retry: true }]);
+});
+
+Deno.test("prévia: a mesma imagem fica com o caminho de hoje, sem novo envio", async () => {
+  const bytes = png(1200, 630), current = `shelf/${(await sha(bytes)).slice(0, 16)}-89abcdef.png`;
+  const { post, previewSaves, uploads } = deps({ previews: { items: [site(1, "https://site-1.example.com/", current)], trash: [] }, sites: {
+    "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(bytes),
+  } });
+  assertEquals(await (await post()).json(), { updated: 0 });
+  assertEquals(previewSaves, [{ p_results: [{ ...site(1), path: current }], p_removed: [] }]);
+  assertEquals(uploads(), []);
+});
+
+Deno.test("prévia: a lixeira sai do bucket e depois do banco; falha no bucket deixa para depois", async () => {
+  const trash = ["shelf/0123456789abcdef-01234567.png", "shelf/fedcba9876543210-76543210.gif"];
+  const done = deps({ previews: { items: [], trash } });
+  assertEquals(await (await done.post()).json(), { updated: 0 });
+  assertEquals(done.removals(), [trash]);
+  assertEquals(done.previewSaves, [{ p_results: [], p_removed: trash }]);
+  const failed = deps({ previews: { items: [], trash }, storage: { remove: () => json({ statusCode: "500", error: "Internal", message: "falha" }, 500) } });
+  assertEquals(await (await failed.post()).json(), { updated: 0 });
+  assertEquals(failed.previewSaves, [{ p_results: [], p_removed: [] }]);
+});
+
+Deno.test("prévia: sem o save, a imagem enviada sai do bucket", async () => {
+  const { post, uploads, removals } = deps({ failSave: true, previews: { items: [site(1)], trash: [] }, sites: {
+    "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),
+  } });
+  const res = await post();
+  assertEquals(res.status, 503);
+  assertEquals(removals(), [[uploads()[0].url.pathname.replace("/storage/v1/object/icarus-brand/", "")]]);
+});
+
+Deno.test("prévia: GitHub e prévias somam na mesma rodada; limite da prévia vira 429", async () => {
+  const both = deps({ claim: [item(1)], github: { "dono/repo-1": json(repo(5)) }, previews: { items: [site(1)], trash: [] }, sites: {
+    "https://site-1.example.com/": html(og("https://cdn.example.com/og.png")), "https://cdn.example.com/og.png": image(png(1200, 630)),
+  } });
+  assertEquals(await (await both.post()).json(), { updated: 2 });
+  const limited = deps({ refusePreview: "Muitas solicitações. Aguarde um minuto." });
+  const res = await limited.post();
+  assertEquals(res.status, 429);
+  assertEquals((await res.json()).error.code, "RATE_LIMITED");
 });

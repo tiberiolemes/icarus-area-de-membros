@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Copy, ExternalLink } from "lucide-react";
 import { cache, edge, useRpc } from "../api";
+import { brandAssetUrl } from "../brand";
 import {
   byShelfName, filterShelf, githubImage, optionLabel, pushedText, readShelfFilters, shelfCosts, shelfKinds, shelfLevels, starsText,
   verificationPrompt, type Shelf, type ShelfItem,
@@ -17,6 +18,9 @@ function ShelfCard({ item, category }: { item: ShelfItem; category?: string }) {
   const [copied, setCopied] = useState("");
   const title = `shelf-item-${item.id}`;
   const { github } = item;
+  // O GitHub gera a prévia do repositório; a dos outros sites é a cópia da og:image guardada no Storage pela Edge shelf,
+  // só com o prefixo shelf/, como no HTML da Edge portal.
+  const thumb = github ? githubImage(github.repo) : item.preview_path?.startsWith("shelf/") ? brandAssetUrl(item.preview_path) : null;
   // Só a área de transferência local; a falha (permissão negada, página sem HTTPS) vira a frase do Action.
   const copy = (text: string, done: string) => async () => {
     setCopied("");
@@ -35,7 +39,7 @@ function ShelfCard({ item, category }: { item: ShelfItem; category?: string }) {
           <span className="shelf-kind">{optionLabel(shelfKinds, item.kind)}</span>
           {item.tested && <span className="badge shelf-tested">Testado por mim</span>}
         </p>
-        {github && image && <img className="shelf-thumb" src={githubImage(github.repo)} alt="" loading="lazy" width="1200" height="600"
+        {thumb && image && <img className="shelf-thumb" src={thumb} alt="" loading="lazy" width="1200" height="600"
           referrerPolicy="no-referrer" onError={() => setImage(false)} />}
         <h3 id={title}>{item.name}</h3>
         {github && <p className="shelf-repo">{github.repo}</p>}

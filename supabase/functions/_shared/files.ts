@@ -11,6 +11,7 @@ export function matchesSignature(mime: string, bytes: Uint8Array) {
   if (mime === "image/png") return bytes[0] === 137 && ascii(1, 4) === "PNG" && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10;
   if (mime === "image/jpeg") return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
   if (mime === "image/webp") return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+  if (mime === "image/gif") return ["GIF87a", "GIF89a"].includes(ascii(0, 6));
   // Só confirma reserva de MP4 feita antes da 2.13.0; reservas novas de vídeo são recusadas.
   if (mime === "video/mp4") return ascii(4, 8) === "ftyp";
   if (mime === "application/zip") return ascii(0, 2) === "PK" && [[3, 4], [5, 6], [7, 8]].some(([a, b]) => bytes[2] === a && bytes[3] === b);
@@ -18,8 +19,8 @@ export function matchesSignature(mime: string, bytes: Uint8Array) {
   if (mime === "text/plain") return bytes.length > 0 && bytes.every((b) => b >= 32 || [9, 10, 13].includes(b));
   return false;
 }
-/** Dimensões lidas do cabeçalho (PNG IHDR; WebP VP8, VP8L ou VP8X; JPEG SOF), sem decodificar a imagem. Precisa dos 30 primeiros
- * bytes (31 no VP8X); no JPEG, o SOF pode vir depois do EXIF, então precisa do arquivo até ele. */
+/** Dimensões lidas do cabeçalho (PNG IHDR; WebP VP8, VP8L ou VP8X; JPEG SOF; GIF tela lógica), sem decodificar a imagem. Precisa dos
+ * 30 primeiros bytes (31 no VP8X); no JPEG, o SOF pode vir depois do EXIF, então precisa do arquivo até ele. */
 export function imageSize(mime: string, bytes: Uint8Array): { width: number; height: number } | null {
   if (bytes.length < 30) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), chunk = new TextDecoder().decode(bytes.slice(12, 16));
@@ -35,6 +36,7 @@ export function imageSize(mime: string, bytes: Uint8Array): { width: number; hei
     return null;
   }
   if (mime === "image/png") return chunk === "IHDR" ? { width: view.getUint32(16), height: view.getUint32(20) } : null;
+  if (mime === "image/gif") return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
   if (mime !== "image/webp") return null;
   if (chunk === "VP8 " && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
   if (chunk === "VP8L" && bytes[20] === 0x2f) { const bits = view.getUint32(21, true); return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 }; }

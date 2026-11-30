@@ -496,7 +496,7 @@ export const memberArticles: HelpArticle[] = [
           "**Para que serve** lista até três usos.",
           "**Como começar** traz os primeiros passos, como os comandos de instalação, do jeito que a equipe escreveu.",
           "**Precisa de** mostra o nível e o que você precisa ter antes, como uma conta ou um programa instalado.",
-          "A linha logo acima dos botões mostra o custo (Grátis, Freemium ou Pago). Nos repositórios do GitHub, ela também mostra as estrelas e a data da última atualização, atualizadas uma vez por dia, e o cartão ganha a imagem do repositório.",
+          "A linha logo acima dos botões mostra o custo (Grátis, Freemium ou Pago). Nos repositórios do GitHub, ela também mostra as estrelas e a data da última atualização, atualizadas uma vez por dia, e o cartão ganha a imagem do repositório. Nos outros itens, o cartão mostra a imagem de compartilhamento do site, quando ele tem uma.",
         ],
       },
       {

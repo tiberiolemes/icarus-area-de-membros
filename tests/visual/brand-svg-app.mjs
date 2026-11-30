@@ -106,7 +106,9 @@ async function fixture(shape, theme, width, role) {
     switch (url.pathname.split("/").at(-1)) {
       case "user": return reply(user);
       case "app_bootstrap": return reply({ profile, plans: [], orders: [], settings: { ...published, name_revision: 0 } });
-      case "app_public_context": return reply(published);
+      // Instalação nova da 2.18.0: tela dividida, com a logo no formulário.
+      case "app_public_context": return reply({ ...published, access_screen: { layout: "split", flipped: false, title: "", description: "",
+        text_color: "white", background: "default", background_path: null, logo_path: null, logo_ratio: null } });
       case "app_touch_session": return reply({ expires_at: new Date(expires * 1000).toISOString(), warning_seconds: 60 });
       case "app_notifications": return reply({ items: [], unread_count: 0, total: 0, page: 1, page_size: 20 });
       case "app_certificate": return reply(certificate);
@@ -185,9 +187,9 @@ try {
           const { page, files, errors } = guest;
           assert(Math.abs(files[theme].ratio - art[2]) < 0.09, shape);
           await page.goto(origin + "/entrar");
-          await page.locator(".public-top .brand-custom").first().waitFor({ state: "attached" });
+          await page.locator(".access-logo .brand-custom").first().waitFor({ state: "attached" });
           await page.evaluate((tone) => { document.documentElement.dataset.theme = tone; }, theme);
-          const publicLogo = await assertImage(page.locator(".public-top .brand-custom:visible"), files[theme].ratio, storage);
+          const publicLogo = await assertImage(page.locator(".access-logo .brand-custom:visible"), files[theme].ratio, storage);
           await page.waitForFunction((path) => document.querySelector('link[rel="icon"]').href.endsWith(path), paths.icon);
           assert.equal(await page.locator('link[rel="icon"]').getAttribute("type"), "image/svg+xml");
           await capture(page, "entrada", shape, theme, width, [publicLogo]);

@@ -10,6 +10,7 @@ export const memberArticles: HelpArticle[] = [
     sections: [
       {
         title: "Entrar com e-mail e senha",
+        intro: "A aparência da tela de entrada é escolhida pela equipe da plataforma. Os links **Central de ajuda**, **Termos de uso** e **Privacidade** ficam abaixo do formulário ou, conforme a aparência, no topo e no rodapé da página.",
         steps: [
           "Abra o endereço da plataforma. Se você ainda não estiver conectado, a tela **Entre na sua área de membros** aparece sozinha. Quando a plataforma abre os cursos ao público, o endereço mostra o catálogo de cursos, e você clica em **Entrar**, no topo da página.",
           "Digite o **Email** e a **Senha** da sua conta.",

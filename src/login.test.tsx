@@ -211,9 +211,12 @@ it("sem fator ativo entra após a senha e preserva o destino interno", async () 
 });
 it("mantém o mesmo formulário e endereço no desafio, foca o código e permite corrigir sem repetir a senha", async () => {
   const { container, requests } = setup(true, true);
+  // A moldura só aparece depois do contexto público; o formulário é o mesmo da senha até o código.
+  await screen.findByText("Entrar", { selector: "button" });
   const form = container.querySelector("form");
   await password();
   const code = await screen.findByLabelText("Código de seis dígitos");
+  expect(code.closest(".access-screen main")).not.toBeNull();
   expect(container.querySelector("form")).toBe(form);
   expect(screen.getByTestId("location")).toHaveTextContent(
     "/entrar?returnTo=/admin/cursos",

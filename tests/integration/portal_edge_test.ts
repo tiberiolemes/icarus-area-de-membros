@@ -233,6 +233,10 @@ Deno.test("portal: aula de prévia com trilha, player, chamada e BreadcrumbList"
   text.app_portal_lesson = { ...text.app_portal_lesson, lesson: { id: preview, title: "Leitura", body: "", type: "text", duration_seconds: 0, has_media: false } };
   const plain = await (await get(deps({ data: text }).handler, `/cursos/estrategia/modulo-1/~${preview}`)).text();
   assert(!plain.includes("portal-player") && !plain.includes("portal-description"));
+  // Prévia em áudio: a mesma caixa do primeiro quadro do React (`is-audio`, sem o 16:9, com o texto de carregando), para a troca não saltar.
+  const audio = fixtures();
+  audio.app_portal_lesson = { ...audio.app_portal_lesson, lesson: { id: preview, title: "Boas-vindas", body: "<p>Comece por aqui.</p>", type: "audio", duration_seconds: 300, has_media: true } };
+  assertStringIncludes(await (await get(deps({ data: audio }).handler, `/cursos/estrategia/modulo-1/~${preview}`)).text(), '<div class="portal-player is-audio"><p>Preparando a prévia…</p></div><div class="portal-description">');
   assertStringIncludes(plain, '<meta name="description" content="Aula de prévia do curso Estratégia."/>');
   // Sem cadastro aberto, só "Entrar" (ruling 11) e o texto sem "Crie sua conta".
   const closedSignup = fixtures();

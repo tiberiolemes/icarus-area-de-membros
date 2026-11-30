@@ -12,7 +12,7 @@ export type PortalCourse = {
   modules: { slug: string; title: string; sections: { title: string; is_default: boolean; lessons: Lesson[] }[] }[];
   testimonials: { stars: number; comment: string; name: string }[];
 };
-export type PortalLesson = { lesson: { id: string; title: string; body: string; has_media: boolean }; course: { slug: string; title: string }; module: { slug: string; title: string } };
+export type PortalLesson = { lesson: { id: string; title: string; body: string; type: string; has_media: boolean }; course: { slug: string; title: string }; module: { slug: string; title: string } };
 export type PortalSitemap = { courses: { slug: string; previews: { module_slug: string; id: string }[] }[] };
 export type CatalogArgs = { p_query: string; p_page: number; p_sort: string };
 export type PortalPage = { status: number; title: string; description: string; canonical: string; site: string; image: { url: string; alt: string }; jsonLd: object; body: string; queries: [unknown[], unknown][]; index: boolean };
@@ -150,7 +150,8 @@ export function coursePage(ctx: PortalContext, data: PortalCourse, origin: strin
 export function lessonPage(ctx: PortalContext, data: PortalLesson, origin: string, imageUrl: string, logoUrl: string | null = null): PortalPage {
   const { lesson, course, module } = data, path = lessonPath(course.slug, module.slug, lesson.id), back = `/app${path}`;
   const body = `<article class="portal-lesson"><p class="portal-trail"><a href="${coursePath(course.slug)}">${escapeHtml(course.title)}</a> · ${escapeHtml(module.title)}</p><h1>${escapeHtml(lesson.title)}</h1>`
-    + `${lesson.has_media ? '<div class="portal-player"></div>' : ""}${paragraphs(lesson.body)}`
+    // O áudio tem a altura do conteúdo (`is-audio`): vai com o texto do primeiro quadro do PreviewPlayer, para a troca não saltar.
+    + `${!lesson.has_media ? "" : lesson.type === "audio" ? '<div class="portal-player is-audio"><p>Preparando a prévia…</p></div>' : '<div class="portal-player"></div>'}${paragraphs(lesson.body)}`
     + `<aside class="portal-signup" aria-labelledby="portal-signup-title"><h2 id="portal-signup-title">Continue o curso</h2><p>${ctx.registration_enabled ? "Crie sua conta ou entre" : "Entre"} para assistir às aulas fechadas.</p>${signup(ctx, back)}<a class="button" href="${coursePath(course.slug)}">Ver o curso</a></aside></article>`;
   return {
     status: 200, title: `${lesson.title} · ${course.title} · ${ctx.name}`, description: cut(plainParagraphs(lesson.body).join(" ") || `Aula de prévia do curso ${course.title}.`),

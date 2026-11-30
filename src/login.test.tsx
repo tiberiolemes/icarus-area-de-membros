@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import { cache, client } from "./api";
 import { AuthProvider, Gate, RoleGate } from "./auth";
 import { Access } from "./pages/access";
+import { settleMs } from "./ui";
 const id = "00000000-0000-4000-8000-000000000090";
 const factor = {
   id: "factor-login",
@@ -399,9 +400,13 @@ async function submitSignup() {
   startAt = "/cadastro?returnTo=/admin/cursos";
   setup(false);
   fireEvent.change(await screen.findByLabelText("Nome completo"), { target: { value: "Ana Exemplo" } });
+  await submitEmail("Continuar");
+  await screen.findByText("Etapa 2 de 2");
+  // Depois da trava do clique duplo, que vale também para o Continuar.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + settleMs);
   fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "SenhaFicticia123!" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /Li e aceito/ }));
-  await submitEmail("Criar conta");
+  fireEvent.submit(screen.getByRole("button", { name: "Criar conta" }).closest("form")!);
 }
 
 async function expectEmailConfirmation(text: string) {

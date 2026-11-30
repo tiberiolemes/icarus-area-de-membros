@@ -1016,6 +1016,85 @@ img.brand-custom[data-brand-shape="compact"] {
   color: var(--ic-text);
   font-weight: 600;
 }
+/* Cadastro em duas etapas: indicador com barra de duas partes e campos mais juntos que nos outros formulários de acesso. */
+.access .page-heading:has(+ .signup-progress) {
+  margin-bottom: 0;
+}
+.signup-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--stitch-space-sm) var(--stitch-space-md);
+}
+.signup-progress h2 {
+  margin: 0;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-headline-sm-size);
+  line-height: var(--stitch-type-headline-sm-line);
+  font-weight: var(--stitch-type-headline-sm-weight);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+}
+.signup-progress h2:focus {
+  outline: none;
+}
+.signup-progress p {
+  margin: 0;
+  color: var(--stitch-text-secondary);
+  font-size: 14px;
+}
+.signup-bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--stitch-space-xs);
+}
+.signup-bar > span {
+  height: var(--stitch-progress-size);
+  border-radius: var(--stitch-radius-full);
+  /* A trilha do DS no escuro tem a cor do cartão (#1F1F1F); a borda sutil aparece nos dois temas. */
+  background: var(--stitch-border-subtle);
+}
+.signup-bar > span:first-child,
+.signup-bar[data-step="2"] > span {
+  background: var(--stitch-progress-fill);
+}
+.signup-form {
+  container: signup / inline-size;
+  margin-block: var(--stitch-space-md) 0;
+}
+.signup-form .field {
+  margin-bottom: var(--stitch-space-md);
+}
+/* O alvo de 44 px continua no min-height; o texto de duas linhas dispensa a folga de cima e de baixo. */
+.signup-form .check {
+  margin-block: 0;
+  padding-block: var(--stitch-space-xs);
+}
+.signup-form .check > input {
+  top: calc(var(--stitch-space-xs) + 3px);
+}
+.signup-form .check-error {
+  margin-top: 0;
+}
+.signup-form .form-actions {
+  flex-wrap: nowrap;
+  gap: var(--stitch-space-sm);
+  margin-top: var(--stitch-space-md);
+}
+.signup-form .form-actions > .primary {
+  flex: 1;
+}
+.signup-form + .login-signup {
+  margin-top: var(--stitch-space-md);
+}
+/* Nome e telefone lado a lado quando cabem dois campos de 200 px com a calha de 12 px (412 px); abaixo, um embaixo do outro. */
+@container signup (width >= 412px) {
+  .signup-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--stitch-gutter-mobile);
+  }
+}
 .course-cover {
   width: 100%;
   aspect-ratio: 16/10;

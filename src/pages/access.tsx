@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Briefcase, Check, ListChecks, MailCheck, TrendingUp, Users } from "lucide-react";
 import "./onboarding.css";
@@ -418,9 +418,23 @@ export function Access({
 function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target: string }) {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
+  // Não é o `location` global: as URLs de retorno do Auth usam location.origin.
+  const route = useLocation();
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState<{ mode: EmailAccessMode; email: string } | null>(null);
   const context = useRpc<PublicContext>("app_public_context");
+  // Cadastro em duas etapas: a 2 é uma entrada do histórico marcada por esta montagem; o voltar leva à 1 e recarregar começa nela.
+  const [entry] = useState(Math.random);
+  const step = mode === "register" && route.state?.signup === entry ? 2 : 1;
+  const [username, setUsername] = useState("");
+  const stepTitle = useRef<HTMLHeadingElement>(null), shownStep = useRef(step), emailError = useRef(false), progress = useId();
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    // Na volta pelo erro de email, o aviso do envio fica com o foco, que o voltar do histórico levaria ao título.
+    (emailError.current ? document.querySelector<HTMLElement>('form [role="alert"]') : stepTitle.current)?.focus();
+    emailError.current = false;
+  }, [step]);
   const returnTo = encodeURIComponent(target);
   const loginPath = `/entrar?returnTo=${returnTo}`;
 
@@ -453,6 +467,12 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
   // Os dois indicadores vêm da mesma regra no banco; fechado, o cadastro mostra só o aviso e a saída.
   const registerClosed = !context.data?.registration_enabled || !context.data?.legal_ready;
   const resetUnavailable = mode === "reset" && !session;
+  const formOpen = !resetUnavailable && (mode !== "register" || (!!context.data && !registerClosed));
+  const emailField = (
+    <Field label="Email">
+      <input name="email" type="email" autoComplete="email" required maxLength={254} />
+    </Field>
+  );
   const titles = {
     register: "Crie sua conta",
     forgot: "Recupere seu acesso",
@@ -478,10 +498,18 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
           )}
         </QueryState>
       )}
-      {!resetUnavailable && (mode !== "register" || (context.data && !registerClosed)) && <Form
+      {mode === "register" && formOpen && (
+        <div className="signup-progress">
+          <h2 ref={stepTitle} tabIndex={-1} aria-describedby={progress}>{step === 1 ? "Seus dados" : "Sua senha"}</h2>
+          <p id={progress}>{`Etapa ${step} de 2`}</p>
+          <span className="signup-bar" data-step={step} aria-hidden="true"><span /><span /></span>
+        </div>
+      )}
+      {formOpen && <Form
         draft={false}
+        className={mode === "register" ? "signup-form" : undefined}
         label={
-          {
+          mode === "register" && step === 1 ? "Continuar" : {
             register: "Criar conta",
             forgot: "Solicitar recuperação",
             reset: "Salvar nova senha",
@@ -489,9 +517,18 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
           }[mode]
         }
         successMessage={mode === "reset" ? undefined : ""}
+        secondaryAction={step === 2 && <button type="button" onClick={() => navigate(-1)}>Voltar</button>}
+        // O Continuar conta como envio e zera o "não salvo"; na etapa 2, os dados da etapa 1 ainda se perdem ao sair.
+        dirty={step === 2 || undefined}
         onSave={async (data, form) => {
           const email = value(data, "email"),
             password = value(data, "password");
+          // Continuar: o envio da etapa 1 só confere os campos à vista (os da etapa 2 ficam desabilitados) e avança.
+          if (mode === "register" && step === 1) {
+            setUsername(email);
+            navigate(route, { state: { signup: entry } });
+            return;
+          }
           const auth = client().auth;
           try {
             if (mode === "register") {
@@ -521,6 +558,11 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
                     encodeURIComponent(target),
                 },
               });
+              // Erro sobre o email volta à etapa 1, onde o campo está à vista.
+              if (["email_address_invalid", "email_address_not_authorized", "email_exists"].includes(error?.code ?? "")) {
+                emailError.current = true;
+                navigate(-1);
+              }
               if (error) throw error;
             }
             if (mode === "forgot") {
@@ -565,78 +607,79 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
           if (mode !== "reset") setSent({ mode, email });
         }}
       >
-        {mode === "register" && (
+        {mode === "register" ? (
           <>
-            <Field label="Nome completo">
-              <input
-                name="full_name"
-                autoComplete="name"
+            <div hidden={step !== 1}>
+              <div className="signup-pair">
+                <Field label="Nome completo">
+                  <input name="full_name" autoComplete="name" required maxLength={160} />
+                </Field>
+                <Field label="Telefone (opcional)">
+                  <input name="phone" autoComplete="tel" type="tel" maxLength={32} />
+                </Field>
+              </div>
+              {emailField}
+            </div>
+            <fieldset hidden={step !== 2} disabled={step !== 2}>
+              {/* O gerenciador de senhas associa a senha nova ao email da etapa 1. */}
+              <input type="email" autoComplete="username" value={username} readOnly hidden />
+              <Password
+                label="Senha"
+                hint="12 ou mais caracteres, com maiúscula, minúscula, número e símbolo."
+                name="password"
+                autoComplete="new-password"
                 required
-                maxLength={160}
+                minLength={12}
+                maxLength={128}
               />
-            </Field>
-            <Field label="Telefone">
-              <input
-                name="phone"
-                autoComplete="tel"
-                type="tel"
-                maxLength={32}
-              />
-            </Field>
+              <CheckField name="legal" required disabled={!context.data?.legal_ready}>
+                Li e aceito os <Link to="/termos">Termos de uso</Link> e a{" "}
+                <Link to="/privacidade">Política de privacidade</Link>.
+              </CheckField>
+              <label className="check">
+                <input type="checkbox" name="marketing" />
+                Quero receber comunicações de marketing (opcional).
+              </label>
+              {/* Montado só aqui, perto do botão, para o token não vencer na etapa 1. */}
+              {step === 2 && <Captcha />}
+            </fieldset>
           </>
-        )}
-        {mode !== "reset" && (
-          <Field label="Email">
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-            />
-          </Field>
-        )}
-        {["register", "reset"].includes(mode) && (
-          <Password
-            label="Senha"
-            hint={
-              "Use pelo menos 12 caracteres, com letras e números. A política do servidor também será verificada."
-            }
-            name="password"
-            autoComplete={
-              "new-password"
-            }
-            required
-            minLength={12}
-            maxLength={128}
-          />
-        )}
-        {mode === "reset" && (
-          <Password
-            label="Confirme a nova senha"
-            name="password_confirm"
-            autoComplete="new-password"
-            required
-            minLength={12}
-          />
-        )}
-        {mode === "register" && (
+        ) : mode === "reset" ? (
           <>
-            <CheckField name="legal" required disabled={!context.data?.legal_ready}>
-              Li e aceito os <Link to="/termos">Termos de uso</Link> e a{" "}
-              <Link to="/privacidade">Política de privacidade</Link>.
-            </CheckField>
-            <label className="check">
-              <input type="checkbox" name="marketing" />
-              Quero receber comunicações de marketing (opcional).
-            </label>
+            <Password
+              label="Senha"
+              hint="Use pelo menos 12 caracteres, com letras e números. A política do servidor também será verificada."
+              name="password"
+              autoComplete="new-password"
+              required
+              minLength={12}
+              maxLength={128}
+            />
+            <Password
+              label="Confirme a nova senha"
+              name="password_confirm"
+              autoComplete="new-password"
+              required
+              minLength={12}
+            />
+          </>
+        ) : (
+          <>
+            {emailField}
+            <Captcha />
           </>
         )}
-        {mode !== "reset" && <Captcha />}
       </Form>}
-      <nav className="access-links">
-        <Link to={loginPath}>Voltar para entrar</Link>
-      </nav>
+      {mode === "register" && formOpen ? step === 1 && (
+        <p className="login-signup">
+          Já tem conta?{" "}
+          <Link className="text-action" to={loginPath}>Entrar</Link>
+        </p>
+      ) : (
+        <nav className="access-links">
+          <Link to={loginPath}>Voltar para entrar</Link>
+        </nav>
+      )}
     </AccessFrame>
   );
 }

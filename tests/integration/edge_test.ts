@@ -1090,6 +1090,110 @@ Deno.test("SVG só é processado depois da autorização, prévia não grava e u
   assert(!reject.requests.some((r) => r.url.includes("/storage/") || r.url.includes("app_brand_asset_commit")));
 });
 
+const accessSettings = { layout: "split", flipped: false, title: "Boas-vindas", description: "", text_color: "white", background: "default", background_path: null, logo_path: null };
+function sendAccess(d: Dependencies, settings: unknown, files: { logo?: File; background?: File } = {}) {
+  const form = new FormData(); form.set("kind", "access-screen"); form.set("settings", typeof settings === "string" ? settings : JSON.stringify(settings));
+  if (files.logo) form.set("logo", files.logo);
+  if (files.background) form.set("background", files.background);
+  return upload(d)(new Request("http://localhost/upload", { method: "POST", headers: { authorization: `Bearer ${jwt()}` }, body: form }));
+}
+const touchedAccess = (requests: { url: string }[]) => touchedBrand(requests) || requests.some((r) => r.url.includes("app_access_screen_commit"));
+const newLogo = `access/logo-${id}.png`, newBackground = `access/background-${other}.webp`;
+// Begin devolve o caminho da variante, o Storage aceita os dois envios e o commit responde como `commit` mandar.
+const accessDeps = (commit: (body: Record<string, unknown>) => Response, paths: Record<string, string> = { access_logo: newLogo, access_background: newBackground }) => brandDeps((url, init) =>
+  url.pathname.endsWith("app_brand_asset_begin") ? response(paths[JSON.parse(String(init.body)).p_variant])
+  : url.pathname.startsWith("/storage/v1/object/icarus-brand/") ? response({ Key: url.pathname })
+  : url.pathname.endsWith("app_access_screen_commit") ? commit(JSON.parse(String(init.body)))
+  : url.pathname === "/storage/v1/object/icarus-brand" && init.method === "DELETE" ? response([])
+  : undefined);
+const accessFiles = () => ({ logo: new File([pngLogo(960, 240)], "logo.png", { type: "image/png" }), background: new File([webpLogo("VP8X", 1920, 1080)], "fundo.webp", { type: "image/webp" }) });
+Deno.test("tela de acesso sem arquivo grava só pelo commit", async () => {
+  const saved = { ...accessSettings, logo_ratio: null };
+  const { d, requests } = accessDeps(() => response({ access_screen: saved, previous: [] }));
+  const result = await sendAccess(d, accessSettings);
+  equal(result.status, 200); equal(await result.json(), { access_screen: saved });
+  equal(requests.filter((r) => r.url.includes("app_access_screen_commit")).map((r) => r.body), [{ p_actor_id: id, p_screen: accessSettings, p_logo_ratio: null }]);
+  assert(!touchedBrand(requests), "sem begin nem Storage");
+});
+Deno.test("tela de acesso com logo e fundo envia, grava e só depois apaga os anteriores", async () => {
+  const oldLogo = `access/logo-${other}.svg`, oldBackground = `access/background-${id}.jpg`;
+  const settings = { ...accessSettings, background: "image", background_path: oldBackground, logo_path: oldLogo };
+  const saved = { ...settings, background_path: newBackground, logo_path: newLogo, logo_ratio: 4 };
+  // O caminho fora de access/ não sai do bucket, mesmo que o banco o devolva.
+  const { d, requests } = accessDeps(() => response({ access_screen: saved, previous: [oldLogo, oldBackground, `icon/${id}.png`] }));
+  const result = await sendAccess(d, settings, accessFiles());
+  equal(result.status, 200); equal(await result.json(), { access_screen: saved });
+  equal(requests.filter((r) => r.url.includes("app_brand_asset_begin")).map((r) => r.body), [
+    { p_actor_id: id, p_variant: "access_logo", p_content_type: "image/png" },
+    { p_actor_id: id, p_variant: "access_background", p_content_type: "image/webp" },
+  ]);
+  equal(requests.filter((r) => r.url.includes("app_access_screen_commit")).map((r) => r.body), [{ p_actor_id: id, p_screen: { ...settings, background_path: newBackground, logo_path: newLogo }, p_logo_ratio: 4 }]);
+  equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [oldLogo, oldBackground] }]);
+  const order = [`/icarus-brand/${newLogo}`, `/icarus-brand/${newBackground}`, "app_access_screen_commit"].map((part) => requests.findIndex((r) => r.url.includes(part)));
+  order.push(requests.findIndex((r) => r.method === "DELETE"));
+  assert(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `ordem envio, envio, commit, delete: ${order}`);
+});
+Deno.test("logo SVG sobe limpa com a proporção dela, fundo JPEG é aceito e arquivo novo que o banco não gravou sai do bucket", async () => {
+  const svgPath = `access/logo-${other}.svg`, jpgPath = `access/background-${id}.jpg`;
+  const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);
+  let stored: File | undefined, ratio: unknown;
+  const { d, requests } = brandDeps((url, init) => {
+    if (url.pathname.endsWith("app_brand_asset_begin")) return response(JSON.parse(String(init.body)).p_variant === "access_logo" ? svgPath : jpgPath);
+    if (url.pathname === `/storage/v1/object/icarus-brand/${svgPath}`) { stored = (init.body as FormData).get("") as File; return response({ Key: svgPath }); }
+    if (url.pathname === `/storage/v1/object/icarus-brand/${jpgPath}`) return response({ Key: jpgPath });
+    // O banco grava o fundo e devolve outra logo: a nova fica sem uso.
+    if (url.pathname.endsWith("app_access_screen_commit")) { ratio = JSON.parse(String(init.body)).p_logo_ratio; return response({ access_screen: { ...accessSettings, background: "image", background_path: jpgPath, logo_ratio: null }, previous: [] }); }
+    if (url.pathname === "/storage/v1/object/icarus-brand" && init.method === "DELETE") return response([]);
+  });
+  const svg = new File(['<svg viewBox="0 0 400 200" onload="alert(1)"><rect x="50" y="50" width="300" height="100" fill="black"/></svg>'], "logo.svg", { type: "image/svg+xml" });
+  const result = await sendAccess(d, { ...accessSettings, background: "image" }, { logo: svg, background: new File([jpeg], "fundo.jpg", { type: "image/jpeg" }) });
+  equal(result.status, 200);
+  if (!(stored instanceof Blob)) throw new Error("Storage não recebeu a logo");
+  assert(stored.type === "image/svg+xml" && !(await stored.text()).includes("onload"), "SVG limpo");
+  assert(typeof ratio === "number" && ratio > 2.9, `proporção do SVG limpo: ${ratio}`);
+  equal(requests.filter((r) => r.url.includes("app_brand_asset_begin")).map((r) => (r.body as Record<string, unknown>).p_content_type), ["image/svg+xml", "image/jpeg"]);
+  equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [svgPath] }]);
+});
+Deno.test("arquivo ou personalização recusados param antes do banco e do Storage", async () => {
+  const jpeg = new Uint8Array(64); jpeg.set([255, 216, 255, 224]);
+  const image = { ...accessSettings, background: "image" }, invalid = "Personalização da tela de acesso inválida.", kind = "A imagem do plano de fundo precisa ser PNG, JPG ou WebP de até 500 KB.";
+  for (const [settings, files, message] of [
+    [image, { background: new File([new TextEncoder().encode("GIF89a")], "fundo.gif", { type: "image/gif" }) }, kind],
+    [image, { background: new File([pngLogo(1920, 1080, 512001)], "fundo.png", { type: "image/png" }) }, kind],
+    [image, { background: new File([pngLogo(1920, 1080)], "fundo.png", { type: "image/webp" }) }, kind],
+    [image, { background: new File([jpeg], "fundo.png", { type: "image/png" }) }, "O conteúdo não corresponde ao tipo informado."],
+    [accessSettings, { logo: new File([pngLogo(239, 60)], "logo.png", { type: "image/png" }) }, "A logo precisa ter pelo menos 240 × 60 px e no máximo 4096 px de cada lado."],
+    [{ ...accessSettings, background: "grid" }, { background: accessFiles().background }, invalid],
+    ["{", {}, invalid],
+    ["[]", {}, invalid],
+    [{ ...accessSettings, title: "a".repeat(4096) }, {}, invalid],
+  ] as const) {
+    const { d, requests } = brandDeps();
+    const result = await sendAccess(d, settings, files);
+    equal(result.status, 422); equal((await result.json()).error.message, message);
+    assert(!touchedAccess(requests), message);
+  }
+});
+Deno.test("tela de acesso de quem não é admin para antes do banco", async () => {
+  for (const role of ["member", "instructor"]) {
+    const { d, requests } = brandDeps(undefined, role);
+    equal((await sendAccess(d, accessSettings, accessFiles())).status, 403);
+    assert(!touchedAccess(requests), role);
+  }
+});
+Deno.test("gravação recusada da tela de acesso apaga os arquivos novos", async () => {
+  const settings = { ...accessSettings, background: "image", logo_path: `access/logo-${other}.svg` };
+  for (const [commit, status, message] of [
+    [() => response({ code: "P0001", message: "Imagem indisponível. Envie o arquivo novamente." }, 400), 422, "Imagem indisponível. Envie o arquivo novamente."],
+    [() => response({ message: "falha" }, 500), 503, "Envio não confirmado. Tente novamente."],
+  ] as const) {
+    const { d, requests } = accessDeps(commit);
+    const result = await sendAccess(d, settings, accessFiles());
+    equal(result.status, status); equal((await result.json()).error.message, message);
+    equal(requests.filter((r) => r.method === "DELETE").map((r) => r.body), [{ prefixes: [newLogo, newBackground] }]);
+  }
+});
+
 const removedFile = `material/${other}/${id}.pdf`;
 const deleteDeps = (storage: () => Response, paths = [removedFile]) => deps((url, init) =>
   url.pathname.endsWith("/app_admin_delete") ? response({ id: other, paths })

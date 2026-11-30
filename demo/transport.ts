@@ -1,4 +1,5 @@
 import type { Certificate, Post, Profile, Ticket } from "../src/api";
+import { accessScreenProblem, trimAccessText, type AccessScreen } from "../src/access-screen";
 import { demoAccounts } from "./accounts";
 import roteiro from "./roteiro.txt?raw";
 import { accessScreenModel, certificateModel, date, demoId, futureDay, legalVersions, material, plans, seed, spaces, videoUrl, type Row } from "./fixtures";
@@ -784,6 +785,31 @@ function call(name: string, a: Args, profile: Profile) {
   }
 }
 
+const accessKeys = ["layout", "flipped", "title", "description", "text_color", "background", "background_path", "logo_path"];
+// Como a Edge upload com kind=access-screen e app_access_screen_commit, sem arquivos: a demonstração não guarda imagens.
+function saveAccessScreen(form: FormData, profile: Profile) {
+  if (profile.role !== "admin") return fail("Você não tem permissão para esta ação.", 403, "42501");
+  if (form.has("logo") || form.has("background")) return fail("Esta operação exige uma instalação do Icarus.", 501);
+  let raw: unknown = null;
+  try { raw = JSON.parse(str(form.get("settings"))); } catch { /* Recusado abaixo. */ }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail("Personalização da tela de acesso inválida.");
+  const s = raw as Record<string, unknown>;
+  // Chaves e tipos do JSON cru antes de tipar, na ordem do banco.
+  if (Object.keys(s).some((key) => !accessKeys.includes(key))) return fail("Campos não permitidos.");
+  if (accessKeys.some((key) => !(key in s)) || typeof s.flipped !== "boolean" || typeof s.title !== "string" || typeof s.description !== "string"
+    || [s.background_path, s.logo_path].some((path) => path !== null && typeof path !== "string")) return fail("Personalização da tela de acesso inválida.");
+  const screen = s as AccessScreen, current = state.installation.access_screen ?? accessScreenModel();
+  const problem = accessScreenProblem(screen);
+  if (problem) return fail(problem);
+  const background_path = screen.background === "image" ? screen.background_path : null;
+  if ((background_path !== null && background_path !== current.background_path) || (screen.logo_path !== null && screen.logo_path !== current.logo_path))
+    return fail("Imagem indisponível. Envie o arquivo novamente.");
+  state.installation.access_screen = { layout: screen.layout, flipped: screen.flipped, title: trimAccessText(screen.title), description: trimAccessText(screen.description),
+    text_color: screen.text_color, background: screen.background, background_path, logo_path: screen.logo_path, logo_ratio: screen.logo_path === null ? null : current.logo_ratio };
+  store();
+  return Response.json({ access_screen: state.installation.access_screen });
+}
+
 export const transport: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   if (request.signal.aborted) throw new DOMException("Cancelado", "AbortError");
@@ -847,6 +873,10 @@ export const transport: typeof fetch = async (input, init) => {
     if (covered) return Response.json({ url: cover ??= URL.createObjectURL(new Blob([coverArt], { type: "image/svg+xml" })),
       expires_at: expires(), provider: "storage", focus: covered.cover_focus ?? "50% 50%" });
     return fail("Arquivo indisponível nesta demonstração.", 404);
+  }
+  if (path === "/functions/v1/upload" && request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+    const form = await request.formData();
+    if (form.get("kind") === "access-screen") return saveAccessScreen(form, profile);
   }
   // A demo não fala com o Gravatar: a imagem padrão gerada continua no lugar.
   if (path === "/functions/v1/upload" && a.action === "gravatar") return Response.json({ avatar: false });

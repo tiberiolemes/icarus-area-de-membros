@@ -8,6 +8,7 @@ const noVideo = "A plataforma não recebe vídeo. Use o Bunny Stream ou o YouTub
 const ownFile = /^(lesson|material)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z0-9]+$/;
 import { objectExists } from "../_shared/storage.ts";
 import { removeBrandLogo, saveBrandLogo } from "./brand.ts";
+import { saveAccessScreen } from "./access.ts";
 export const createHandler = (d: Dependencies = defaults) => endpoint(async (req) => {
   const a = (await actor(req, d))!;
   if (req.headers.get("content-type")?.startsWith("application/json")) {
@@ -57,6 +58,7 @@ export const createHandler = (d: Dependencies = defaults) => endpoint(async (req
   catch { throw new HttpError(422, "INVALID_INPUT", "Envie o arquivo com os metadados."); }
   const file = form.get("file"), kind = text(form.get("kind"), 32);
   if (kind === "brand-asset" || kind === "brand-asset-preview") return await saveBrandLogo(a, form, kind === "brand-asset-preview");
+  if (kind === "access-screen") return await saveAccessScreen(a, form);
   const resourceId = uuid(form.get("resource_id"));
   const screenshot = kind === "feedback-screenshot";
   if (file instanceof File && isVideo(kind, file.type)) throw new HttpError(422, "INVALID_FILE", noVideo);

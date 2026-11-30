@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A tela `/cadastro` passa a ter duas etapas curtas ("Seus dados" e "Sua senha") no mesmo formulário, e a versão 2.18.1 sai com isso e as correções da 2.18.0 já commitadas neste branch.
+**Goal:** A tela `/cadastro` passa a ter duas etapas curtas ("Seus dados" e "Sua senha") no mesmo formulário, os itens da Prateleira fora do GitHub ganham a prévia do site guardada no Storage, o JPEG do Safari passa a caber no limite, e a versão 2.19.0 sai com isso e as correções da 2.18.0 já commitadas neste branch.
 
 **Architecture:** O modo `register` de `src/pages/access.tsx` continua sendo um `Form` só; as duas etapas ficam montadas e a de fora de vista recebe `hidden`. Um estado local `step` (1 ou 2), espelhado no estado do histórico para o voltar do navegador, decide o que aparece; o `Captcha` só monta na etapa 2.
 
@@ -56,11 +56,39 @@
 - [ ] **Step 5: Navegador (demo).** `/#/cadastro` nos cinco layouts (estado `installation.access_screen` da demo), etapas 1 e 2 a 360 × 780 e 1280 × 800, claro e escuro: altura do documento por etapa registrada (antes e depois), nome e telefone lado a lado onde o formulário tem largura para isso (Moderno, Flutuante e Tela cheia a 1280) e um embaixo do outro na coluna de 30% da Tela dividida e a 360, sem rolagem horizontal, foco visível em Continuar, Voltar e Criar conta. Expected: cada etapa sem rolar a 1280 × 800.
 - [ ] **Step 6: Commit** `feat: criar conta em duas etapas`.
 
-### Task 2: Versão 2.18.1, verificação e PR
+### Task 2: Prévia do site nos itens fora do GitHub
 
-**Files:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/operations.md` (só se citar a versão na tabela de atualização)
+**Spec:** `docs/superpowers/specs/2026-11-30-prateleira-previa-do-site-design.md`
 
-- [ ] **Step 1:** `CHANGELOG.md` "2.18.1 · 2026-11-30": criar conta em duas etapas; limite de envio de arquivos com a frase de limite (Plataforma e marca e Tela de acesso); recusa ao excluir categoria da Prateleira que continua visível. Atualização: publicar a Edge `upload` desta revisão e o frontend; sem migration.
-- [ ] **Step 2:** `npm version 2.18.1 --no-git-tag-version`.
+**Files:**
+- Create: `supabase/migrations/202611300003_shelf_preview.sql`, `supabase/tests/shelf_preview.sql`, `supabase/functions/shelf/preview.ts`
+- Modify: `supabase/functions/shelf/index.ts`, `tests/integration/shelf_edge_test.ts`, `src/shelf.ts`, `src/pages/shelf.tsx`, `src/shelf-page.test.tsx`, `supabase/functions/portal/html.ts` (e a gêmea), `tests/integration/portal_edge_test.ts`, `demo/transport.ts` e `demo/fixtures.ts` (o DTO novo), `docs/CONTRACT.md`, `docs/api.md`, `docs/operations.md`, `docs/data-dictionary.md`, a ajuda do admin da Prateleira
+
+**Interfaces:**
+- Consumes: `app_private.shelf_json()` e o par claim/save da 2.18.0 (última definição em `202611300002_shelf.sql`), `_shared/files.ts` (`imageSize`, assinaturas), o cliente de Storage com `service_role` usado pela Edge `portal` para as imagens de compartilhamento.
+- Produces: no item do DTO, `preview_path: string | null` (caminho em `icarus-brand`, só em item fora do GitHub); o front monta a URL pública com o mesmo helper de `brandAssetUrl`.
+
+- [ ] **Step 1: Testes que falham**: SQL (colunas, `preview_path` no DTO só para item publicado e fora do GitHub, `github_due` verdadeiro com prévia vencida e módulo ligado, troca de link zerando a prévia, save só com o link igual ao do claim, grants só `service_role`); Edge (casos da Verificação do desenho, com fetch falso para o site e para o Storage); tela (cartão fora do GitHub com `preview_path` mostra `img.shelf-thumb` com a URL do Storage; sem `preview_path`, sem imagem; GitHub como hoje); `portal` (mesma marcação no HTML).
+- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 3: Implementar.**
+- [ ] **Step 4: Rodar a suíte SQL inteira no banco descartável (com o ensaio de atualização a partir da 202611300002), `node scripts/test-integrations.mjs`, `npm test` e `npm run typecheck`.** Expected: PASS.
+- [ ] **Step 5: Commit** `feat: prévia do site nos itens da Prateleira fora do GitHub`.
+
+### Task 3: JPEG do Safari dentro do limite
+
+**Files:** `src/optimize.ts`, o teste do otimizador (`grep -rln "optimizeFile" src/*.test.*`)
+
+- [ ] **Step 1: Teste que falha**: com o canvas simulado devolvendo JPEG (sem WebP, como o Safari) e tamanhos que só ficam abaixo de 512.000 bytes com qualidade 0,6, `optimizeFile` devolve um JPEG de até 512.000 bytes; com WebP disponível, o caminho de hoje não muda.
+- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 3: Implementar**: quando a saída é JPEG e nenhuma combinação de hoje coube no limite, tentar qualidades 0,7 e 0,6 nas mesmas áreas, sem descer a área abaixo de 1600², e devolver a primeira que couber (ou a menor, como hoje).
+- [ ] **Step 4: Rodar o teste, `npm test` e `npm run typecheck`.** Expected: PASS.
+- [ ] **Step 5: Commit** `fix: JPEG do Safari reduzido até caber no limite`.
+
+### Task 4: Versão 2.19.0, verificação e PR
+
+**Files:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/operations.md`
+
+- [ ] **Step 1:** `CHANGELOG.md` "2.19.0 · 2026-11-30": criar conta em duas etapas; prévia do site nos itens da Prateleira fora do GitHub; JPEG do Safari reduzido até caber no limite; limite de envio de arquivos com a frase de limite; recusa ao excluir categoria da Prateleira que continua visível. Atualização: aplicar `202611300003`, publicar as Edge Functions desta revisão (`upload`, `shelf`, `portal`) e o frontend. `docs/operations.md` com a tabela e o parágrafo "Na atualização da 2.18.0 para a 2.19.0".
+- [ ] **Step 2:** `npm version 2.19.0 --no-git-tag-version`.
 - [ ] **Step 3:** `npm run typecheck`, `npm test`, `node scripts/test-integrations.mjs`, `node --test scripts/clean-install.test.mjs scripts/local.test.mjs`, `npm run build`, `npm run build:demo`, todos com saída 0.
 - [ ] **Step 4:** revisão final do branch, uma onda de correção, PR sem merge.

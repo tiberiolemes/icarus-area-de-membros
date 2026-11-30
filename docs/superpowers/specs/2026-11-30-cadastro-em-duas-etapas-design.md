@@ -1,6 +1,6 @@
 # Criar conta em duas etapas
 
-Desenho curto, aprovado pelo Tibério em 30/nov/2026 ("Sim, duas etapas, pode seguir"), com o acréscimo dele no mesmo dia: juntar às duas etapas os espaçamentos menores, nome e telefone lado a lado no computador e a dica da senha mais curta. Entra com as correções da 2.18.0 na versão 2.18.1.
+Desenho curto, aprovado pelo Tibério em 30/nov/2026 ("Sim, duas etapas, pode seguir"), com o acréscimo dele no mesmo dia: juntar às duas etapas os espaçamentos menores, nome e telefone lado a lado no computador e a dica da senha mais curta. Entra com as correções da 2.18.0 na versão 2.19.0 (a prévia do site nos itens da Prateleira entrou no mesmo PR).
 
 ## Intenção
 
@@ -49,7 +49,7 @@ A tela de criar conta ficou longa demais na altura: em membros.tiberiolemes.com.
 - "Telefone (opcional)" no rótulo, porque hoje o campo já é opcional e não diz.
 - O título da página continua "Crie sua conta"; as etapas ganham um subtítulo ("Seus dados" e "Sua senha").
 - O voltar do navegador usa o estado do histórico, sem parâmetro no endereço.
-- Versão 2.18.1, por ser melhoria de uma tela existente junto de correções.
+- Versão 2.19.0, porque a prévia do site entrou no mesmo PR.
 
 ## Deixado para quem constrói
 

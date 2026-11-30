@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 // Só as consultas que a Edge portal põe na ilha; outra chave (como a do bootstrap) nunca entra no cache por ela.
-const seeded = ["app_public_context", "app_portal_catalog", "app_portal_course", "app_portal_lesson"];
+const seeded = ["app_public_context", "app_portal_catalog", "app_portal_course", "app_portal_lesson", "app_portal_shelf"];
 /** Semeia o cache com a ilha `#portal-data` da Edge portal, para a primeira tela React já ter os dados do HTML. */
 export function seedPortalData(doc: Document, client: QueryClient) {
   try {

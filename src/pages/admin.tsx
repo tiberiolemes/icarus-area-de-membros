@@ -8,10 +8,8 @@ import {
 } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ArrowDown,
   Award,
   ArrowRight,
-  ArrowUp,
   BookOpen,
   Check,
   CreditCard,
@@ -87,6 +85,7 @@ import {
 import { RichEditor } from "../rich";
 import { AdminBrand } from "./admin-brand";
 import { AdminPortal } from "./admin-portal";
+import { AdminAccess } from "./admin-access";
 import { CertificateDefaultsEditor, CourseCertificate } from "./admin-certificate";
 import { AdminCatalogLaunch } from "./admin-catalog-launch";
 import { CoverFocus } from "./admin-course-cover";
@@ -102,9 +101,8 @@ import { materialSize, materialTypes, save, text, useAll, type Row } from "./adm
 import { LessonLinks, LessonMaterials } from "./admin-material-lessons";
 import { Archive, DangerZone, useDeletedNotice } from "./admin-delete";
 import { BunnyPicker } from "./admin-bunny-picker";
-import { DragOrder, persistOrder, useDragOrder } from "./admin-drag";
+import { DragOrder, OrderControl, useDragOrder } from "./admin-drag";
 import { PresentationPicker } from "./admin-presentation-picker";
-import { moveItem } from "../reorder";
 import "../admin-content.css";
 
 type MemberDetail = {
@@ -364,36 +362,6 @@ const accessData = (data: FormData) => ({
   access_mode: value(data, "access_mode"),
   plan_ids: data.getAll("plan_ids").map(String),
 });
-function OrderControl({
-  entity,
-  row,
-  siblings,
-  drag,
-}: {
-  entity: string;
-  row: Row;
-  siblings: Row[];
-  drag: ReturnType<typeof useDragOrder>;
-}) {
-  const index = siblings.findIndex((item) => item.id === row.id);
-  async function move(direction: number) {
-    const target = index + direction;
-    if (target < 0 || target >= siblings.length) return;
-    await drag.run(() => persistOrder(entity, moveItem(siblings, index, target)));
-  }
-  return (
-    <div className="order-controls">
-      <Action disabled={drag.busy || index <= 0} run={() => move(-1)}>
-        <ArrowUp size={18} aria-hidden="true" />
-        <span className="sr-only">Subir {text(row, "title")}</span>
-      </Action>
-      <Action disabled={drag.busy || index >= siblings.length - 1} run={() => move(1)}>
-        <ArrowDown size={18} aria-hidden="true" />
-        <span className="sr-only">Descer {text(row, "title")}</span>
-      </Action>
-    </div>
-  );
-}
 export function AdminCourses() {
   return (
     <AdminSurface
@@ -609,7 +577,7 @@ function StructureActions({
       >
         <Pencil size={18} aria-hidden="true" />
       </button>
-      {siblings && <OrderControl entity={entity} row={row} siblings={siblings} drag={drag} />}
+      {siblings && <OrderControl row={row} siblings={siblings} drag={drag} />}
       {drag.handle(row)}
     </div>
   );
@@ -2535,6 +2503,7 @@ const communityTabs = [
 const settingsTabs = [
   ["onboarding", "Onboarding"],
   ["marca", "Plataforma e marca"],
+  ["acesso", "Tela de acesso"],
   ["certificado", "Certificado"],
   ["modulos", "Módulos"],
   ["portal", "Portal público"],
@@ -2621,7 +2590,7 @@ const coreModules = [
 
 function AdminModules() {
   const boot = useBootstrap();
-  const state = readModules(boot.data?.settings?.modules);
+  const state = readModules(boot.data?.settings?.modules), shelfName = boot.data?.settings?.shelf_name;
   const toggle = useMutation({
     mutationFn: ({ key, enabled }: { key: ModuleKey; enabled: boolean }) =>
       rpc("app_admin_set_module", { p_key: key, p_enabled: enabled }),
@@ -2656,11 +2625,11 @@ function AdminModules() {
               <span className="settings-module-state" data-on="true">Sempre ativo</span>
             </li>
           ))}
-          {modules.map(({ key, label, Icon, description }) => (
+          {modules.map(({ key, Icon, description }) => (
             <li key={key}>
               <Icon size={20} aria-hidden="true" />
               <div>
-                <h3 id={`module-${key}`}>{label}</h3>
+                <h3 id={`module-${key}`}>{moduleLabel(key, shelfName)}</h3>
                 <p id={`module-${key}-description`}>{description}</p>
               </div>
               <span className="settings-module-state" data-on={state[key]}>{state[key] ? "Ativo" : "Desativado"}</span>
@@ -2675,11 +2644,11 @@ function AdminModules() {
           ))}
         </ul>
         {toggle.isError && saved && (
-          <Notice error>Não foi possível {saved.enabled ? "ligar" : "desligar"} o módulo {moduleLabel(saved.key)}. {errorMessage(toggle.error)}</Notice>
+          <Notice error>Não foi possível {saved.enabled ? "ligar" : "desligar"} o módulo {moduleLabel(saved.key, shelfName)}. {errorMessage(toggle.error)}</Notice>
         )}
         <p className="settings-module-status" role="status">
           {toggle.isPending || (toggle.isSuccess && boot.isFetching) ? "Salvando…"
-            : toggle.isSuccess && saved ? `Módulo ${moduleLabel(saved.key)} ${saved.enabled ? "ligado" : "desligado"}.` : ""}
+            : toggle.isSuccess && saved ? `Módulo ${moduleLabel(saved.key, shelfName)} ${saved.enabled ? "ligado" : "desligado"}.` : ""}
         </p>
       </section>
     </SettingsSurface>
@@ -2843,6 +2812,15 @@ export function AdminSettings() {
       description="Gerencie o nome e a logo da plataforma e os documentos legais."
     >
       <AdminBrand />
+    </SettingsSurface>
+  );
+  if (tab === "acesso") return (
+    <SettingsSurface
+      tab="acesso"
+      title="Tela de acesso"
+      description="Escolha a aparência da tela de acesso e personalize o título e a mensagem de boas-vindas exibidos aos seus usuários."
+    >
+      <AdminAccess />
     </SettingsSurface>
   );
   if (tab === "certificado") return (

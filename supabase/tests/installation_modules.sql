@@ -76,7 +76,7 @@ from unnest(array['anon', 'authenticated', 'service_role']) r,
 
 -- Padrão: tudo ligado, exposto só como booleanos.
 set local role anon;
-select pg_temp.ok(public.app_public_context()->'modules' = '{"community":true,"materials":true,"podcasts":true,"ranking":true,"live_events":true,"support":true,"help":true,"feedback":true}', 'Contexto público com os oito módulos ligados');
+select pg_temp.ok(public.app_public_context()->'modules' = '{"community":true,"materials":true,"podcasts":true,"ranking":true,"live_events":true,"support":true,"help":true,"feedback":true,"shelf":false}', 'Contexto público com os oito módulos ligados e a Prateleira desligada');
 select pg_temp.denied($q$select public.app_admin_set_module('ranking', false)$q$, '42501', 'Anônimo não troca módulo');
 reset role;
 

@@ -32,7 +32,11 @@ it("monta a URL pública só para caminhos de marca gerados pelo servidor", () =
   }
   expect(brandAssetUrl(light)).toBe(`http://127.0.0.1:58521/storage/v1/object/public/icarus-brand/${light}`);
   expect(brandAssetUrl(dark)).toBe(`http://127.0.0.1:58521/storage/v1/object/public/icarus-brand/${dark}`);
-  for (const path of [null, undefined, "", "../icarus-private/x.png", "https://exemplo.test/logo.png", "logo/light-x.png", "signature/44444444-4444-4444-8444-444444444444.svg"]) {
+  for (const path of ["access/logo-55555555-5555-4555-8555-555555555555.svg", "access/background-55555555-5555-4555-8555-555555555555.jpg"]) {
+    expect(brandAssetUrl(path)).toBe(`http://127.0.0.1:58521/storage/v1/object/public/icarus-brand/${path}`);
+  }
+  for (const path of [null, undefined, "", "../icarus-private/x.png", "https://exemplo.test/logo.png", "logo/light-x.png", "signature/44444444-4444-4444-8444-444444444444.svg",
+    "access/background-55555555-5555-4555-8555-555555555555.svg", "access/logo-55555555-5555-4555-8555-555555555555.jpg"]) {
     expect(brandAssetUrl(path)).toBeNull();
   }
 });

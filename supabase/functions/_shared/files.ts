@@ -18,10 +18,22 @@ export function matchesSignature(mime: string, bytes: Uint8Array) {
   if (mime === "text/plain") return bytes.length > 0 && bytes.every((b) => b >= 32 || [9, 10, 13].includes(b));
   return false;
 }
-/** Dimensões lidas do cabeçalho (PNG IHDR; WebP VP8, VP8L ou VP8X), sem decodificar a imagem. Precisa dos 30 primeiros bytes (31 no VP8X). */
+/** Dimensões lidas do cabeçalho (PNG IHDR; WebP VP8, VP8L ou VP8X; JPEG SOF), sem decodificar a imagem. Precisa dos 30 primeiros
+ * bytes (31 no VP8X); no JPEG, o SOF pode vir depois do EXIF, então precisa do arquivo até ele. */
 export function imageSize(mime: string, bytes: Uint8Array): { width: number; height: number } | null {
   if (bytes.length < 30) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), chunk = new TextDecoder().decode(bytes.slice(12, 16));
+  if (mime === "image/jpeg") {
+    // Segmento a segmento depois do SOI até o primeiro SOF (C0 a CF, menos DHT C4, JPG C8 e DAC CC).
+    for (let i = 2; i + 9 <= bytes.length;) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1];
+      if (marker === 0xff) { i++; continue; }
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: view.getUint16(i + 7), height: view.getUint16(i + 5) };
+      i += 2 + view.getUint16(i + 2);
+    }
+    return null;
+  }
   if (mime === "image/png") return chunk === "IHDR" ? { width: view.getUint32(16), height: view.getUint32(20) } : null;
   if (mime !== "image/webp") return null;
   if (chunk === "VP8 " && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };

@@ -1,0 +1,289 @@
+/* Moldura da tela de acesso. O Clássico usa a moldura pública de style.css; os outros quatro, as regras abaixo. */
+.access-screen {
+  container: access / inline-size;
+}
+.access-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+.access-stage {
+  display: grid;
+  min-height: 100dvh;
+  background: var(--stitch-surface-card);
+}
+.access-panel {
+  grid-area: panel;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  background: var(--stitch-surface-card);
+  color: var(--stitch-text-primary);
+}
+.access-panel > .access {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.access-logo {
+  --brand-logo-height: 48px;
+  --brand-logo-width: 200px;
+  --brand-logo-compact: 48px;
+  margin-block-end: var(--stitch-space-lg);
+}
+.access-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  vertical-align: top;
+}
+.access-logo img:not(.brand-custom) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 48px;
+}
+[data-theme="dark"] .access-logo img:not(.brand-custom) {
+  filter: invert(1);
+}
+.access-platform {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--stitch-space-lg);
+  margin-block-start: var(--stitch-space-lg);
+  padding-block-start: var(--stitch-space-sm);
+  border-block-start: 1px solid var(--stitch-border-subtle);
+  font-size: 14px;
+}
+.access-platform a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--stitch-text-secondary);
+}
+.access-visual {
+  grid-area: visual;
+  display: grid;
+  align-content: center;
+  gap: var(--stitch-space-md);
+  min-width: 0;
+  color: #fff;
+}
+.access-screen[data-text="black"] .access-visual {
+  color: #09090b;
+}
+.access-visual p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.access-visual-title {
+  font-weight: 700;
+  letter-spacing: var(--stitch-type-headline-lg-tracking);
+}
+
+/* Fundos prontos na Cor da marca, com sobreposições brancas sutis. --access-tile e --access-ring mudam a escala (amostras do painel). */
+.access-bg {
+  --access-bg-tile: var(--access-tile, 32px);
+  --access-bg-ring: var(--access-ring, calc(var(--access-bg-tile) * 6));
+  --access-bg-line: rgb(255 255 255 / 16%);
+  --access-bg-fill: rgb(255 255 255 / 9%);
+  background-color: var(--access-color, #000);
+}
+.access-bg[data-background="default"] {
+  background-color: #18181b;
+}
+.access-bg:is([data-background="default"], [data-background="rings"]) {
+  --r: var(--access-bg-ring);
+  background-image:
+    radial-gradient(circle at calc(var(--r) * 0.6) calc(var(--r) * 0.8), transparent calc(var(--r) * 0.72),
+      var(--access-bg-fill) calc(var(--r) * 0.72 + 1px) var(--r), transparent calc(var(--r) + 1px)),
+    radial-gradient(circle at calc(100% - var(--r) * 0.8) calc(100% - var(--r) * 0.8), transparent calc(var(--r) * 0.72),
+      var(--access-bg-fill) calc(var(--r) * 0.72 + 1px) var(--r), transparent calc(var(--r) + 1px));
+}
+.access-bg[data-background="grid"] {
+  background-image:
+    linear-gradient(var(--access-bg-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--access-bg-line) 1px, transparent 1px);
+  background-size: var(--access-bg-tile) var(--access-bg-tile);
+}
+.access-bg[data-background="lines"] {
+  background-image: repeating-linear-gradient(135deg, var(--access-bg-line) 0 2px, transparent 2px var(--access-bg-tile));
+}
+.access-bg[data-background="dots"] {
+  background-image: conic-gradient(at 4px 4px, transparent 75%, var(--access-bg-line) 0);
+  background-size: var(--access-bg-tile) var(--access-bg-tile);
+  background-position: calc(var(--access-bg-tile) / 2 - 2px) calc(var(--access-bg-tile) / 2 - 2px);
+}
+.access-bg[data-background="checker"] {
+  background-image: conic-gradient(transparent 25%, var(--access-bg-fill) 0 50%, transparent 0 75%, var(--access-bg-fill) 0);
+  background-size: calc(var(--access-bg-tile) * 10) calc(var(--access-bg-tile) * 10);
+}
+.access-bg[data-background="mosaic"] {
+  background-image: linear-gradient(135deg, var(--access-bg-fill) 50%, transparent 50%);
+  background-size: calc(var(--access-bg-tile) * 5) calc(var(--access-bg-tile) * 5);
+}
+.access-bg[data-background="gradient"] {
+  background-image: linear-gradient(color-mix(in srgb, var(--access-color) 85%, #fff), color-mix(in srgb, var(--access-color) 75%, #000));
+}
+.access-bg[data-background="image"] {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* Sem inverter: visual à esquerda e formulário à direita; data-flipped espelha. */
+@container access (width >= 768px) {
+  .access-stage {
+    grid-template-areas: "visual panel";
+    grid-template-columns: minmax(0, 7fr) minmax(400px, 3fr);
+  }
+  .access-screen[data-flipped="true"] > .access-stage {
+    grid-template-areas: "panel visual";
+    grid-template-columns: minmax(400px, 3fr) minmax(0, 7fr);
+  }
+  .access-panel > .access {
+    max-width: 400px;
+    padding: 32px;
+  }
+  .access-visual {
+    justify-content: center;
+    grid-template-columns: minmax(0, 640px);
+    padding: 48px max(32px, 6cqw);
+  }
+  .access-visual-title {
+    max-width: 640px;
+    font-size: clamp(32px, 4.4cqw, 56px);
+    line-height: 1.1;
+  }
+  .access-visual-description {
+    max-width: 560px;
+    font-size: 18px;
+    line-height: 28px;
+    white-space: pre-line;
+  }
+  .access-screen[data-layout="modern"] .access-visual {
+    margin: 16px;
+    border-radius: 24px;
+  }
+}
+
+/* Tela cheia e Flutuante: o fundo cobre a tela e o formulário fica por cima, no seu lado. Só a partir de 960 px; abaixo, o
+   título ficaria espremido ao lado do formulário, e os dois vão para a coluna com faixa (blocos seguintes). */
+@container access (width >= 960px) {
+  .access-screen:is([data-layout="full"], [data-layout="floating"]) > .access-stage {
+    grid-template-areas: ". panel";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .access-screen:is([data-layout="full"], [data-layout="floating"])[data-flipped="true"] > .access-stage {
+    grid-template-areas: "panel .";
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .access-screen:is([data-layout="full"], [data-layout="floating"]) .access-visual {
+    grid-area: 1 / 1 / -1 / -1;
+    --access-side: calc(440px + max(32px, 6cqw));
+    padding-inline-end: var(--access-side);
+  }
+  .access-screen[data-layout="floating"] .access-visual {
+    --access-side: calc(440px + max(32px, 8cqw) + max(32px, 6cqw));
+  }
+  .access-screen:is([data-layout="full"], [data-layout="floating"])[data-flipped="true"] .access-visual {
+    padding-inline: var(--access-side) max(32px, 6cqw);
+  }
+  .access-screen:is([data-layout="full"], [data-layout="floating"]) .access-panel {
+    position: relative;
+    z-index: 1;
+  }
+  .access-screen[data-layout="full"] .access-panel {
+    width: 440px;
+  }
+  .access-screen[data-layout="floating"] .access-panel {
+    padding: 32px max(32px, 8cqw);
+    background: none;
+  }
+  .access-screen[data-layout="floating"] .access-panel > .access {
+    width: 440px;
+    max-width: 100%;
+    padding: 40px;
+    border-radius: var(--stitch-radius-lg);
+    background: var(--stitch-surface-card);
+    box-shadow: var(--stitch-shadow-dialog);
+  }
+}
+
+/* Tela cheia e Flutuante entre 768 e 960 px: a mesma coluna do bloco abaixo, desfazendo a tela dividida de cima. */
+@container access (768px <= width < 960px) {
+  .access-screen:is([data-layout="full"], [data-layout="floating"]) {
+    & > .access-stage {
+      grid-template-areas: "visual" "panel";
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    & .access-panel {
+      place-items: start stretch;
+    }
+    & .access-panel > .access {
+      max-width: 480px;
+      margin-inline: auto;
+      padding: 24px 16px;
+    }
+    & .access-visual {
+      justify-content: normal;
+      grid-template-columns: none;
+      min-height: 72px;
+      padding: 24px 16px;
+    }
+    & .access-visual-title {
+      display: -webkit-box;
+      overflow: hidden;
+      max-width: none;
+      font-size: 24px;
+      line-height: 32px;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    & .access-visual-description {
+      display: none;
+    }
+  }
+}
+
+/* Coluna: o visual vira uma faixa no topo, só com o título, e inverter não muda nada. */
+@container access (width < 768px) {
+  .access-stage {
+    grid-template-areas: "visual" "panel";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .access-panel {
+    place-items: start stretch;
+  }
+  .access-panel > .access {
+    max-width: none;
+    padding: 24px 16px;
+  }
+  .access-visual {
+    min-height: 72px;
+    padding: 24px 16px;
+  }
+  .access-visual-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 24px;
+    line-height: 32px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .access-visual-description {
+    display: none;
+  }
+}
+/* Coluna a partir de 600 px: o formulário fica na largura do cartão do Clássico, centralizado. */
+@container access (600px <= width < 768px) {
+  .access-panel > .access {
+    max-width: 480px;
+    margin-inline: auto;
+  }
+}

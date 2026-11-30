@@ -19,6 +19,8 @@ import { NotificationHistory } from "./pages/notifications";
 import { seedPortalData } from "./portal-data";
 import "./style.css";
 import "./portal.css";
+// Global como o portal.css: o HTML estático da Edge portal usa as mesmas classes.
+import "./shelf.css";
 
 function MemberNotifications() {
   const { data } = useBootstrap();
@@ -33,6 +35,8 @@ function MemberRanking() {
 const PortalHome = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalHome })));
 const PortalCourse = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalCourse })));
 const PortalLesson = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalLesson })));
+const PortalShelf = lazy(() => import("./pages/shelf").then((m) => ({ default: m.PortalShelf })));
+const MemberShelf = lazy(() => import("./pages/shelf").then((m) => ({ default: m.MemberShelf })));
 // A ajuda carrega o texto de todos os artigos: só entra quando alguém abre a Central.
 const Help = lazy(() => import("./pages/help").then((m) => ({ default: m.Help })));
 const Ranking = lazy(() => import("./pages/ranking").then((m) => ({ default: m.Ranking })));
@@ -40,6 +44,7 @@ const Events = lazy(() => import("./pages/events").then((m) => ({ default: m.Eve
 const AdminEvents = lazy(() => import("./pages/admin-events").then((m) => ({ default: m.AdminEvents })));
 const Podcasts = lazy(() => import("./pages/podcasts").then((m) => ({ default: m.Podcasts })));
 const AdminPodcasts = lazy(() => import("./pages/admin-podcasts").then((m) => ({ default: m.AdminPodcasts })));
+const AdminShelf = lazy(() => import("./pages/admin-shelf").then((m) => ({ default: m.AdminShelf })));
 const AdminFeedbacks = lazy(() => import("./pages/admin-feedbacks").then((m) => ({ default: m.AdminFeedbacks })));
 const AdminRatings = lazy(() => import("./pages/admin-ratings").then((m) => ({ default: m.AdminRatings })));
 const AdminDashboard = lazy(() => import("./pages/admin-dashboard").then((m) => ({ default: m.AdminDashboard })));
@@ -172,6 +177,7 @@ function App() {
                 <Route path="/" element={<PortalHome />} />
                 <Route path="/cursos/:curso" element={<PortalCourse />} />
                 <Route path="/cursos/:curso/:modulo/:aula" element={<PortalLesson />} />
+                <Route path="/prateleira" element={<PortalShelf />} />
                 <Route path="/entrar" element={<Access mode="login" />} />
                 <Route path="/cadastro" element={<Access mode="register" />} />
                 <Route path="/recuperar" element={<Access mode="forgot" />} />
@@ -230,6 +236,7 @@ function App() {
                   <Route path="materiais" element={<Materials />} />
                   <Route path="materiais/:pasta" element={<Materials />} />
                   <Route path="podcasts" element={<Podcasts />} />
+                  <Route path="prateleira" element={<MemberShelf />} />
                   <Route path="certificados" element={<Certificates />} />
                   <Route path="ranking" element={<MemberRanking />} />
                   <Route path="encontros-ao-vivo" element={<Events />} />
@@ -296,6 +303,7 @@ function App() {
                   />
                   <Route path="encontros" element={restricted(["admin"], <AdminEvents />)} />
                   <Route path="podcasts/:episodio?" element={restricted(["admin"], <AdminPodcasts />)} />
+                  <Route path="prateleira/:item?" element={restricted(["admin"], <AdminShelf />)} />
                   <Route path="avaliacoes" element={restricted(["admin", "instructor"], <AdminRatings />)} />
                   <Route path="feedbacks" element={restricted(["admin"], <AdminFeedbacks />)} />
                   <Route path="dashboard" element={restricted(["admin"], <AdminDashboard analyticsPath="/admin/analytics" />)} />

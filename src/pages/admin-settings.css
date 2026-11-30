@@ -227,7 +227,8 @@
 }
 
 .admin-settings .settings-modules li > svg { align-self: start; margin-block-start: 2px; color: var(--stitch-text-secondary); }
-.admin-settings .settings-modules div { display: grid; gap: var(--stitch-space-xs); min-width: 0; }
+/* O nome da Prateleira aceita 40 caracteres sem espaço: quebra dentro da linha, no título e no status. */
+.admin-settings .settings-modules div { display: grid; gap: var(--stitch-space-xs); min-width: 0; overflow-wrap: anywhere; }
 .admin-settings .settings-modules h3 {
   margin: 0;
   color: var(--stitch-text-heading);
@@ -251,7 +252,7 @@
 .admin-settings :is(.admin-row, .search) :is(a.button, button) { white-space: nowrap; }
 .admin-settings .settings-modules .notification-switch,
 .admin-settings .settings-modules .notification-switch:hover { border: 0; background: transparent; }
-.admin-settings .settings-module-status { min-block-size: 1.5em; }
+.admin-settings .settings-module-status { min-block-size: 1.5em; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {
   .admin-settings .settings-events dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }

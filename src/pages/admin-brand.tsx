@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppWindow, FileText, Globe, ImageUp, PaintBucket, Palette } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cache, client, edge, rpc } from "../api";
 import { useAuth, useBootstrap } from "../auth";
 import { clearDraft, draftStorageKey, type SavedDraft } from "../draft";
@@ -16,7 +16,7 @@ const nameFields = (draft: NameDraft): SavedDraft["fields"] => [
 type NameSave = { name: string; revision: number; saved: boolean };
 type Variant = "light" | "dark" | "icon";
 
-const logoHint = "SVG, PNG ou WebP · até 500 KB · PNG e WebP com pelo menos 240 × 60 px, de preferência com fundo transparente";
+export const logoHint = "SVG, PNG ou WebP · até 500 KB · PNG e WebP com pelo menos 240 × 60 px, de preferência com fundo transparente";
 const assetCopy: Record<AssetVariant, { title: string; noun: string; preview: string; current: string; use: string; empty: string; hint: string; confirm: string; saved: string; removed: string }> = {
   light: {
     title: "Logo colorida", noun: "logo colorida", preview: "Prévia da logo colorida", current: "Logo colorida atual",
@@ -180,15 +180,26 @@ export function AssetCard({ variant, saved, savedRatio, draft: controlled, onDra
 /** Cor de fundo da imagem de compartilhamento, com o texto branco por cima; o servidor repete as duas recusas. */
 function BrandColor({ saved }: { saved: string }) {
   const [color, setColor] = useState(saved);
+  const { hash } = useLocation();
+  const section = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null);
+  // Vindo de Tela de acesso: no quadro seguinte, depois de o RouteFocus focar o título da página.
+  useEffect(() => {
+    if (hash !== "#cor-da-marca") return;
+    const frame = requestAnimationFrame(() => {
+      section.current?.scrollIntoView({ block: "start" });
+      input.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
   const code = color.trim().toLowerCase();
   const valid = colorFormat.test(code);
   const contrast = valid ? whiteContrast(code) : 0;
   const shown = valid ? code : saved;
   return (
-    <section className="settings-panel" aria-labelledby="brand-color-title">
+    <section ref={section} id="cor-da-marca" className="settings-panel" aria-labelledby="brand-color-title">
       <header>
         <h2 id="brand-color-title"><PaintBucket size={20} aria-hidden="true" /> Cor da marca</h2>
-        <p>É o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso, com a logo branca, ou o nome da instalação, e os textos em branco.</p>
+        <p>É o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso, com a logo branca, ou o nome da instalação, e os textos em branco. Também colore os planos de fundo da tela de acesso.</p>
       </header>
       <Form
         label="Salvar cor"
@@ -212,7 +223,7 @@ function BrandColor({ saved }: { saved: string }) {
         </div>
         <div className="brand-color-fields">
           <Field label="Código da cor" hint="No formato #RRGGBB, como #1d4ed8.">
-            <input name="brand_color" autoComplete="off" spellCheck={false} value={color} onChange={(event) => setColor(event.currentTarget.value)} />
+            <input ref={input} name="brand_color" autoComplete="off" spellCheck={false} value={color} onChange={(event) => setColor(event.currentTarget.value)} />
           </Field>
           <Field label="Escolher no seletor">
             <input type="color" value={shown} onChange={(event) => setColor(event.currentTarget.value)} />

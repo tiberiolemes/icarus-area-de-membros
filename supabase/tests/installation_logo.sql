@@ -50,7 +50,7 @@ select pg_temp.ok(has_function_privilege('service_role', 'public.app_brand_asset
   and has_function_privilege('service_role', 'public.app_brand_asset_commit(uuid,text,text,uuid,double precision)', 'EXECUTE'), 'Edge executa as RPCs');
 select pg_temp.ok(not has_table_privilege(r, 'app_private.installation_brand', 'SELECT,UPDATE'), 'Marca fechada para ' || r)
 from unnest(array['anon', 'authenticated', 'service_role']) r;
-select pg_temp.ok((select public and file_size_limit = 512000 and allowed_mime_types = array['image/png', 'image/webp', 'image/svg+xml'] from storage.buckets where id = 'icarus-brand'), 'Bucket público só PNG, WebP e SVG até 500 KB');
+select pg_temp.ok((select public and file_size_limit = 512000 and allowed_mime_types = array['image/png', 'image/webp', 'image/svg+xml', 'image/jpeg'] from storage.buckets where id = 'icarus-brand'), 'Bucket público só PNG, WebP, SVG e JPEG até 500 KB');
 select pg_temp.ok(not exists(select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
   and policyname <> 'icarus_brand_service_only' and coalesce(qual, '') || coalesce(with_check, '') not like '%icarus-private%'), 'Nenhuma policy de storage.objects alcança o bucket de marca');
 

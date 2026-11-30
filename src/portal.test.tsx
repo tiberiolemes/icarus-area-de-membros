@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ const catalog = (items: PortalCard[], fields: Partial<PortalCatalog> = {}): Port
 const home = { p_query: "", p_page: 1, p_sort: "recent" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
-let registration = false, portal: boolean | undefined = true, contextGate = Promise.resolve();
+let registration = false, portal: boolean | undefined = true, contextGate = Promise.resolve(), shelf: Record<string, unknown> = {};
 function portalFetch(reply: (args: Record<string, unknown>) => Response = () => json(catalog([card("estrategia"), card("vendas")]))) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -33,7 +33,7 @@ function portalFetch(reply: (args: Record<string, unknown>) => Response = () => 
     calls.push({ name, args });
     if (name === "app_public_context") {
       await contextGate;
-      return json({ name: "Escola", registration_enabled: registration, portal_enabled: portal });
+      return json({ name: "Escola", registration_enabled: registration, portal_enabled: portal, ...shelf });
     }
     if (name.startsWith("app_portal_")) return reply(args);
     return json({});
@@ -59,7 +59,7 @@ function island(queries: unknown) {
 }
 
 beforeEach(() => {
-  cache.clear(); localStorage.clear(); sessionStorage.clear(); registration = false; portal = true; contextGate = Promise.resolve();
+  cache.clear(); localStorage.clear(); sessionStorage.clear(); registration = false; portal = true; contextGate = Promise.resolve(); shelf = {};
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => { cleanup(); cache.clear(); dropPortalStatic(); vi.unstubAllGlobals(); });
@@ -114,6 +114,30 @@ describe("catálogo do visitante", () => {
     portalFetch();
     mount();
     expect(await screen.findByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro?returnTo=%2Fapp%2Fcursos");
+  });
+
+  it("com a Prateleira ligada, o topo traz as seções do portal entre a marca e o acesso", async () => {
+    shelf = { modules: { shelf: true }, shelf_name: "Ferramentas" };
+    portalFetch();
+    mount();
+    const nav = await screen.findByRole("navigation", { name: "Seções do portal" });
+    expect(nav.previousElementSibling).toHaveClass("portal-brand");
+    expect(nav.nextElementSibling).toHaveClass("portal-actions");
+    const courses = within(nav).getByRole("link", { name: "Cursos" });
+    expect(courses).toHaveAttribute("href", "/");
+    expect(courses).toHaveAttribute("aria-current", "page");
+    const page = within(nav).getByRole("link", { name: "Ferramentas" });
+    expect(page).toHaveAttribute("href", "/prateleira");
+    expect(page).not.toHaveAttribute("aria-current");
+  });
+
+  it("com a Prateleira desligada, o topo fica sem as seções do portal", async () => {
+    shelf = { modules: {}, shelf_name: null };
+    portalFetch();
+    mount();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cursos de gestão" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Acesso" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Seções do portal" })).not.toBeInTheDocument();
   });
 
   it("corta a busca em 200 caracteres e normaliza página e ordem como a Edge", async () => {

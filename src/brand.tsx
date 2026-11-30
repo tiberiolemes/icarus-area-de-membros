@@ -6,9 +6,9 @@ export const defaultLogo = import.meta.env.BASE_URL + "brand/icarus-horizontal-p
 export const defaultIcon = import.meta.env.BASE_URL + "brand/icarus-icone.svg";
 export const defaultTouchIcon = import.meta.env.BASE_URL + "brand/icarus-icone-180.png";
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const assetPath = new RegExp(`^(logo/(light|dark)-${uuid}\\.(png|webp|svg)|icon/${uuid}\\.(png|svg)|signature/${uuid}\\.png)$`);
+const assetPath = new RegExp(`^(logo/(light|dark)-${uuid}\\.(png|webp|svg)|icon/${uuid}\\.(png|svg)|signature/${uuid}\\.png|access/logo-${uuid}\\.(png|webp|svg)|access/background-${uuid}\\.(png|jpg|webp))$`);
 
-/** URL pública de logo, ícone ou assinatura no bucket de marca; só aceita o caminho que o servidor gera. */
+/** URL pública de logo, ícone, assinatura ou imagem da tela de acesso no bucket de marca; só aceita o caminho que o servidor gera. */
 export function brandAssetUrl(path: unknown) {
   return typeof path === "string" && assetPath.test(path) && supabase ? supabase.storage.from("icarus-brand").getPublicUrl(path).data.publicUrl : null;
 }

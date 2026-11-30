@@ -1,6 +1,6 @@
 // Fica fora de help-content para o menu e o guia não carregarem o texto de todos os artigos.
 const adminSettingsHelp: Record<string, string> = {
-  onboarding: "perguntas-do-primeiro-acesso", marca: "marca-da-plataforma", certificado: "certificado-do-curso", modulos: "modulos", portal: "portal-publico", legal: "documentos-legais",
+  onboarding: "perguntas-do-primeiro-acesso", marca: "marca-da-plataforma", acesso: "tela-de-acesso", certificado: "certificado-do-curso", modulos: "modulos", portal: "portal-publico", legal: "documentos-legais",
   equipe: "equipe-e-papeis", auditoria: "privacidade-e-auditoria", privacidade: "privacidade-e-auditoria",
 };
 const screenHelp: [RegExp, string][] = [
@@ -18,11 +18,13 @@ const screenHelp: [RegExp, string][] = [
   [/^\/admin\/comentarios-aula/, "comentarios-de-aula"],
   [/^\/admin\/suporte/, "atender-chamados"],
   [/^\/admin\/feedbacks/, "administracao-feedback"],
+  [/^\/admin\/prateleira/, "administracao-prateleira"],
   [/^\/admin/, "administracao"],
   [/^\/app\/cursos\/[^/]+\/[^/]+\/[^/]+/, "recursos-da-aula"],
   [/^\/app\/cursos/, "cursos"],
   [/^\/app\/materiais/, "materiais"],
   [/^\/app\/podcasts/, "podcasts"],
+  [/^\/app\/prateleira/, "prateleira"],
   [/^\/app\/certificados/, "certificados"],
   [/^\/app\/ranking/, "ranking"],
   [/^\/app\/encontros-ao-vivo/, "encontros"],

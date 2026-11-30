@@ -431,6 +431,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.portal]
 verify_jwt = false
+[functions.shelf]
+verify_jwt = false
 # Directory under `supabase/` where declarative files are written.
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.

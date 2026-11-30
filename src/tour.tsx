@@ -61,6 +61,16 @@ const steps = [
     body: "Abra o destaque ou busque pelo título no acervo. No episódio, escolha um capítulo para avançar e use Marcar como assistido para salvar a indicação na sua conta.",
   },
   {
+    target: "shelf",
+    title: "Encontre uma ferramenta",
+    body: "Busque pelo nome ou pelo uso e combine os filtros de categoria, tipo, nível, custo e testados. Em cada item, Abrir leva ao site, Copiar link copia o endereço e Copiar pedido de verificação para a sua IA copia um texto pronto para a sua IA conferir o item antes de instalar.",
+  },
+  {
+    target: "admin-shelf",
+    title: "Monte a Prateleira",
+    body: "Dê nome e frase à página e use Novo item para cadastrar uma indicação ou Editar para mudar e publicar. Reordenar muda a ordem da página. Em Categorias, crie, renomeie ou exclua as que estão vazias.",
+  },
+  {
     target: "admin-podcasts",
     title: "Gerencie os episódios",
     body: "Use Novo episódio para cadastrar um vídeo ou Editar para rever um episódio salvo. O estado Publicado exibe o episódio no acervo. Somente um episódio publicado pode ficar em destaque por vez.",
@@ -159,6 +169,11 @@ const steps = [
     target: "admin-settings-brand",
     title: "Edite o nome, a logo, a cor e o ícone da plataforma",
     body: "Use Salvar nome para publicar o nome. Se outra sessão tiver alterado o nome, revise o valor publicado antes de reenviar. Envie a versão colorida e a branca em SVG, PNG ou WebP. Confira o encaixe nos menus, nas telas de entrada, no painel e no certificado, nos dois temas, antes de salvar. Em Cor da marca, escolha uma amostra ou digite o código e use Salvar cor. O texto branco precisa de contraste de pelo menos 4,5:1 sobre ela. O favicon aceita SVG ou PNG quadrado.",
+  },
+  {
+    target: "admin-settings-access",
+    title: "Personalize a tela de acesso",
+    body: "Escolha um dos cinco layouts e use Alternar disposição para trocar os lados. Em Textos, escreva o título de destaque e a descrição; em Plano de fundo, escolha um dos fundos prontos ou use Anexar imagem; em Logotipo, troque a logo só desta tela. Confira a pré-visualização e use Salvar.",
   },
   {
     target: "admin-settings-certificate",

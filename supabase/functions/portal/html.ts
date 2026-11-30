@@ -1,7 +1,7 @@
 import { courseDuration, lessonCount, ratingText } from "./share.ts";
 
 // Os DTOs das RPCs do portal (202611290008_portal_public.sql) e o trecho de app_public_context que a página usa.
-export type PortalContext = { name: string; registration_enabled?: boolean; brand_color?: string; logo_light?: string | null; logo_dark?: string | null };
+export type PortalContext = { name: string; registration_enabled?: boolean; brand_color?: string; logo_light?: string | null; logo_dark?: string | null; modules?: Record<string, unknown>; shelf_name?: string | null };
 type Rating = { average: number; count: number } | null;
 export type PortalCard = { slug: string; title: string; summary: string; cover_id: string | null; cover_focus: string; module_count: number; lesson_count: number; duration_seconds: number; rating: Rating };
 export type PortalCatalog = { title: string; subtitle: string; items: PortalCard[]; total: number; page: number; page_size: number };
@@ -13,7 +13,14 @@ export type PortalCourse = {
   testimonials: { stars: number; comment: string; name: string }[];
 };
 export type PortalLesson = { lesson: { id: string; title: string; body: string; type: string; has_media: boolean }; course: { slug: string; title: string }; module: { slug: string; title: string } };
-export type PortalSitemap = { courses: { slug: string; previews: { module_slug: string; id: string }[] }[] };
+export type PortalSitemap = { courses: { slug: string; previews: { module_slug: string; id: string }[] }[]; shelf?: boolean };
+type ShelfItem = {
+  id: string; name: string; url: string; kind: string; category_id: string | null; description: string; uses: string[]; alternative_to: string;
+  getting_started: string; level: string; requirements: string[]; cost: string; tested: boolean; featured: boolean;
+  github: { repo: string; stars: number | null; pushed_at: string | null } | null;
+};
+/** DTO de app_portal_shelf (202611300002_shelf.sql): só itens publicados, na ordem do painel. */
+export type PortalShelf = { name: string; intro: string; github_due: boolean; categories: { id: string; name: string }[]; items: ShelfItem[] };
 export type CatalogArgs = { p_query: string; p_page: number; p_sort: string };
 export type PortalPage = { status: number; title: string; description: string; canonical: string; site: string; image: { url: string; alt: string }; jsonLd: object; body: string; queries: [unknown[], unknown][]; index: boolean };
 
@@ -44,12 +51,17 @@ const paragraphs = (html: string) => {
 const signup = (ctx: PortalContext, back: string, css = "button primary") =>
   ctx.registration_enabled ? `<a class="${css}" href="${cadastro(back)}">Criar conta</a>` : `<a class="${css}" href="${entrar(back)}">Entrar</a>`;
 
-function frame(ctx: PortalContext, back: string, logoUrl: string | null, main: string) {
+function frame(ctx: PortalContext, back: string, logoUrl: string | null, main: string, current?: "catalog" | "shelf") {
   const name = escapeHtml(ctx.name);
   const brand = logoUrl ? `<img class="brand-custom" src="${escapeHtml(logoUrl)}" alt="${name}"/>`
     : ctx.name === "Icarus" ? '<img src="/brand/icarus-horizontal-preto.svg" alt="Icarus" width="244" height="64"/>'
     : `<strong class="installation-name">${name}</strong>`;
-  return `<header class="public-top portal-top"><a class="portal-brand" href="/">${brand}</a><nav class="portal-actions" aria-label="Acesso"><a class="button" href="${entrar(back)}">Entrar</a>${ctx.registration_enabled ? `<a class="button primary" href="${cadastro(back)}">Criar conta</a>` : ""}</nav></header>`
+  // As seções do PublicFrame (src/pages/access.tsx), só com a Prateleira ligada; aria-current só no catálogo e na Prateleira.
+  const here = (page: string) => page === current ? ' aria-current="page"' : "";
+  const shelfName = (typeof ctx.shelf_name === "string" && ctx.shelf_name.trim()) || "Prateleira";
+  const links = ctx.modules?.shelf === true
+    ? `<nav class="portal-links" aria-label="Seções do portal"><a href="/"${here("catalog")}>Cursos</a><a href="/prateleira"${here("shelf")}>${escapeHtml(shelfName)}</a></nav>` : "";
+  return `<header class="public-top portal-top"><a class="portal-brand" href="/">${brand}</a>${links}<nav class="portal-actions" aria-label="Acesso"><a class="button" href="${entrar(back)}">Entrar</a>${ctx.registration_enabled ? `<a class="button primary" href="${cadastro(back)}">Criar conta</a>` : ""}</nav></header>`
     + `<main id="main" class="public-main portal-main">${main}</main><footer><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a></footer>`;
 }
 function cover(card: PortalCard) {
@@ -103,7 +115,7 @@ export function catalogPage(ctx: PortalContext, data: PortalCatalog, origin: str
     status: 200, title: `${data.title} · ${ctx.name}`, description: cut(data.subtitle || `Cursos de ${ctx.name}.`), canonical: `${origin}/`, site: ctx.name,
     image: { url: imageUrl, alt: data.title },
     jsonLd: { "@context": "https://schema.org", "@type": "ItemList", itemListElement: data.items.map((item, i) => ({ "@type": "ListItem", position: first + i + 1, url: `${origin}${coursePath(item.slug)}` })) },
-    body: frame(ctx, "/app/cursos", logoUrl, body), queries: [context(ctx), [["app_portal_catalog", args], data]],
+    body: frame(ctx, "/app/cursos", logoUrl, body, "catalog"), queries: [context(ctx), [["app_portal_catalog", args], data]],
     index: !args.p_query && args.p_sort === "recent" && args.p_page === 1,
   };
 }
@@ -162,8 +174,72 @@ export function lessonPage(ctx: PortalContext, data: PortalLesson, origin: strin
   };
 }
 
+// Listas, rótulos, estrelas, data, imagem e ordem das categorias da Prateleira: gêmeas de src/shelf.ts. Mudar uma pede mudar a outra.
+const shelfKinds = [["app", "App"], ["skill", "Skill"], ["terminal", "Terminal"], ["library", "Biblioteca"], ["model", "Modelo"],
+  ["components", "Componentes"], ["mcp", "MCP"], ["plugin", "Plugin"], ["data", "Dados"], ["tool", "Ferramenta"]] as const;
+const shelfLevels = [["easy", "Fácil"], ["medium", "Médio"], ["advanced", "Avançado"]] as const;
+const shelfCosts = [["free", "Grátis"], ["freemium", "Freemium"], ["paid", "Pago"]] as const;
+const optionLabel = (list: readonly (readonly [string, string])[], value: string) => list.find(([key]) => key === value)?.[1] ?? "";
+const stars = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+export const starsText = (count: number) => count === 1 ? "1 estrela" : `${stars.format(count).replace(/\s/g, " ")} estrelas`;
+const pushed = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" });
+export const pushedText = (iso: string) => `Última atualização em ${pushed.format(new Date(iso))}`;
+export const githubImage = (repo: string) => `https://opengraph.githubassets.com/1/${repo}`;
+const byShelfName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, "pt-BR");
+
+// Os ícones do lucide-react que a página React desenha, no mesmo tamanho: a troca pelo React não mexe nos botões.
+const icon = (size: number, name: string, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-${name}" aria-hidden="true">${body}</svg>`;
+const copyIcon = icon(18, "copy", '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>');
+const openIcon = icon(18, "external-link", '<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>');
+const searchIcon = icon(18, "search", '<path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle>');
+const inboxIcon = icon(20, "inbox", '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>');
+
+const listItems = (values: string[]) => values.map((value) => `<li>${escapeHtml(value)}</li>`).join("");
+/** Cartão de ShelfCard (src/pages/shelf.tsx), elemento por elemento; bloco, linha ou selo sem conteúdo não aparece. As cópias só funcionam no React. */
+function shelfCard(item: ShelfItem, category: string | undefined) {
+  const id = escapeHtml(`shelf-item-${item.id}`), name = escapeHtml(item.name), { github } = item;
+  const meta = [optionLabel(shelfCosts, item.cost), github?.stars != null ? starsText(github.stars) : "", github?.pushed_at ? pushedText(github.pushed_at) : ""];
+  return `<li class="shelf-card"><article aria-labelledby="${id}"><p class="shelf-eyebrow">${category ? `<span>${escapeHtml(category)}</span>` : ""}<span class="shelf-kind">${optionLabel(shelfKinds, item.kind)}</span>`
+    + `${item.tested ? '<span class="badge shelf-tested">Testado por mim</span>' : ""}</p>`
+    + (github ? `<img class="shelf-thumb" src="${escapeHtml(githubImage(github.repo))}" alt="" loading="lazy" width="1200" height="600" referrerpolicy="no-referrer"/>` : "")
+    + `<h3 id="${id}">${name}</h3>${github ? `<p class="shelf-repo">${escapeHtml(github.repo)}</p>` : ""}`
+    + `${item.alternative_to ? `<p class="shelf-alternative">Alternativa a ${escapeHtml(item.alternative_to)}</p>` : ""}<p class="shelf-description">${escapeHtml(item.description)}</p>`
+    + (item.uses.length ? `<div class="shelf-block"><h4>Para que serve</h4><ul>${listItems(item.uses)}</ul></div>` : "")
+    + (item.getting_started ? `<div class="shelf-block"><h4>Como começar</h4><pre class="shelf-start">${escapeHtml(item.getting_started)}</pre></div>` : "")
+    + `<div class="shelf-block"><h4>Precisa de</h4><ul class="shelf-tags">${listItems([optionLabel(shelfLevels, item.level), ...item.requirements])}</ul></div>`
+    + `<p class="shelf-meta">${escapeHtml(meta.filter(Boolean).join(" · "))}</p><div class="shelf-actions">`
+    + `<a class="button primary" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${openIcon}Abrir <span class="sr-only">${name}, em nova aba</span></a>`
+    + `<span class="action"><button>${copyIcon}Copiar link <span class="sr-only">de ${name}</span></button></span>`
+    + `<span class="action"><button>${copyIcon}Copiar pedido de verificação para a sua IA <span class="sr-only">sobre ${name}</span></button></span>`
+    + '<span class="shelf-copied" role="status"></span></div></article></li>';
+}
+const select = (label: string, all: string, options: readonly (readonly [string, string])[]) =>
+  `<select aria-label="${label}"><option value="">${all}</option>${options.map(([value, text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join("")}</select>`;
+/** A página de ShelfView com todos os itens: busca e filtros na marcação do React, aplicados só por ele. */
+export function shelfPage(ctx: PortalContext, data: PortalShelf, origin: string, imageUrl: string, logoUrl: string | null, index: boolean): PortalPage {
+  const names = new Map(data.categories.map(({ id, name }) => [id, name])), total = data.items.length;
+  const featured = data.items.filter((item) => item.featured), rest = data.items.filter((item) => !item.featured);
+  const section = (id: string, title: string, list: ShelfItem[]) => list.length
+    ? `<section class="shelf-section" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><ul class="shelf-grid">${list.map((item) => shelfCard(item, names.get(item.category_id ?? ""))).join("")}</ul></section>` : "";
+  const tools = `<div class="shelf-tools"><form class="search stitch-search" role="search" aria-label="Buscar itens"><label class="sr-only" for="shelf-search">Buscar itens</label>`
+    + `<input id="shelf-search" name="q" placeholder="Buscar por nome, uso ou requisito" type="search" value=""/><button type="submit" aria-label="Buscar itens">${searchIcon}</button></form>`
+    + `<div class="shelf-filters">${select("Filtrar por categoria", "Todas as categorias", [...data.categories].sort(byShelfName).map(({ name }) => [name, name] as const))}`
+    + `${select("Filtrar por tipo", "Todos os tipos", shelfKinds)}${select("Filtrar por nível", "Todos os níveis", shelfLevels)}`
+    + '<label class="check"><input type="checkbox"/>Sem custo</label><label class="check"><input type="checkbox"/>Só os testados</label></div></div>';
+  const body = `<div class="shelf" data-tour="shelf"><section class="shelf-hero"><h1>${escapeHtml(data.name)}</h1>${data.intro ? `<p>${escapeHtml(data.intro)}</p>` : ""}</section>`
+    + (total ? `${tools}<p class="shelf-count" role="status">Mostrando ${total} de ${total}</p>${section("shelf-featured", "Comece por estas", featured)}`
+      + section("shelf-rest", featured.length ? "Outras indicações" : "Indicações", rest)
+      : `<div class="empty">${inboxIcon}<div><p>Nenhum item publicado ainda.</p></div></div>`) + "</div>";
+  return {
+    status: 200, title: `${data.name} · ${ctx.name}`, description: cut(data.intro || `${data.name} de ${ctx.name}.`), canonical: `${origin}/prateleira`, site: ctx.name,
+    image: { url: imageUrl, alt: data.name },
+    jsonLd: { "@context": "https://schema.org", "@type": "ItemList", name: data.name, itemListElement: data.items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: item.url })) },
+    body: frame(ctx, "/app/prateleira", logoUrl, body, "shelf"), queries: [context(ctx), [["app_portal_shelf", {}], data]], index,
+  };
+}
+
 export function sitemapXml(origin: string, data: PortalSitemap) {
-  const urls = [`${origin}/`, ...data.courses.flatMap((c) => [`${origin}${coursePath(c.slug)}`, ...c.previews.map((p) => `${origin}${lessonPath(c.slug, p.module_slug, p.id)}`)])];
+  const urls = [`${origin}/`, ...data.shelf ? [`${origin}/prateleira`] : [], ...data.courses.flatMap((c) => [`${origin}${coursePath(c.slug)}`, ...c.previews.map((p) => `${origin}${lessonPath(c.slug, p.module_slug, p.id)}`)])];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `<url><loc>${escapeHtml(url)}</loc></url>`).join("\n")}\n</urlset>\n`;
 }
 export const robotsTxt = (origin: string) => `User-agent: *\nAllow: /\nDisallow: /app/\nDisallow: /admin/\nSitemap: ${origin}/sitemap.xml\n`;

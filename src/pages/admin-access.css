@@ -1,0 +1,477 @@
+/* Aba Tela de acesso: a composição da referência com os tokens do DS. Seletores com `>` ou classes próprias, para não alcançar a prévia. */
+.admin-access {
+  min-width: 0;
+  padding: var(--stitch-space-lg);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-card);
+}
+.admin-access-form { margin: 0; }
+.admin-access-form > fieldset {
+  display: grid;
+  gap: var(--stitch-space-lg);
+}
+
+/* Opções de rádio desenhadas: o input cobre a opção, transparente, e o foco aparece na opção inteira. */
+:is(.admin-access-layout, .admin-access-background, .admin-access-color) {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--stitch-space-sm);
+  min-width: 0;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+  text-align: center;
+  cursor: pointer;
+}
+:is(.admin-access-layout, .admin-access-background, .admin-access-color) > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+:is(.admin-access-layout, .admin-access-background, .admin-access-color):has(> input:checked) {
+  color: var(--stitch-text-heading);
+  font-weight: 600;
+}
+:is(.admin-access-layout, .admin-access-background, .admin-access-color):has(> input:focus-visible) {
+  outline: var(--stitch-focus-width) solid var(--stitch-focus);
+  outline-offset: var(--stitch-focus-offset);
+  border-radius: var(--stitch-radius-base);
+}
+:is(.admin-access-layout, .admin-access-background, .admin-access-color) > input:checked + span {
+  box-shadow: 0 0 0 2px var(--stitch-surface-card), 0 0 0 4px var(--stitch-action);
+}
+
+/* Miniaturas dos layouts: lado visual em surface-inverse e formulário com logo, dois campos e botão, espelhados pelo interruptor. */
+.admin-access-layouts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 136px));
+  justify-content: space-between;
+  gap: var(--stitch-space-md);
+}
+.admin-access-thumb {
+  display: grid;
+  grid-template: "visual form" 1fr / 7fr 3fr;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--stitch-border-width) solid var(--stitch-border-strong);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-card);
+}
+.admin-access-thumb[data-flipped="true"] { grid-template: "form visual" 1fr / 3fr 7fr; }
+.admin-access-thumb-visual {
+  grid-area: visual;
+  background: var(--stitch-surface-inverse);
+}
+.admin-access-thumb-form {
+  grid-area: form;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  background: var(--stitch-surface-card);
+}
+.admin-access-thumb-form > span {
+  height: 7px;
+  border: 1px solid var(--stitch-border-strong);
+  border-radius: 2px;
+}
+.admin-access-thumb-form > span:first-child {
+  width: 10px;
+  height: 10px;
+  margin-block-end: 2px;
+  border: 0;
+  background: var(--stitch-action);
+}
+.admin-access-thumb-form > span:last-child {
+  border: 0;
+  background: var(--stitch-action);
+}
+.admin-access-thumb[data-layout="classic"] {
+  grid-template: "form" 1fr / 1fr;
+  padding: 20%;
+  background: var(--stitch-surface-control);
+}
+.admin-access-thumb[data-layout="classic"] .admin-access-thumb-visual { display: none; }
+.admin-access-thumb[data-layout="classic"] .admin-access-thumb-form {
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: 4px;
+}
+.admin-access-thumb[data-layout="modern"] .admin-access-thumb-visual {
+  margin: 6px;
+  border-radius: 6px;
+}
+.admin-access-thumb:is([data-layout="full"], [data-layout="floating"]) { grid-template: "visual form" 1fr / 1fr 36%; }
+.admin-access-thumb:is([data-layout="full"], [data-layout="floating"])[data-flipped="true"] { grid-template: "form visual" 1fr / 36% 1fr; }
+.admin-access-thumb[data-layout="floating"] { grid-template-columns: 1fr 50%; }
+.admin-access-thumb[data-layout="floating"][data-flipped="true"] { grid-template-columns: 50% 1fr; }
+.admin-access-thumb:is([data-layout="full"], [data-layout="floating"]) .admin-access-thumb-visual { grid-area: 1 / 1 / -1 / -1; }
+.admin-access-thumb[data-layout="floating"] .admin-access-thumb-form {
+  margin: 24% 16%;
+  border-radius: 4px;
+  box-shadow: var(--stitch-shadow-dialog);
+}
+
+/* Alternar disposição */
+.admin-access-flip {
+  display: flex;
+  align-items: center;
+  gap: var(--stitch-space-sm);
+  padding: var(--stitch-space-sm) var(--stitch-space-md) var(--stitch-space-sm) var(--stitch-space-xs);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-control);
+}
+.admin-access-flip > div { display: grid; min-width: 0; }
+.admin-access-flip strong {
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  font-weight: 600;
+}
+.admin-access-flip p { color: var(--stitch-text-secondary); }
+.admin-settings .admin-access-flip .notification-switch,
+.admin-settings .admin-access-flip .notification-switch:hover { flex: none; border: 0; background: transparent; }
+
+/* Abas: segmento sobre a superfície de controle e o painel claro por dentro, como a referência. */
+.admin-access-deck {
+  display: grid;
+  gap: var(--stitch-space-sm);
+  padding: var(--stitch-space-sm);
+  border-radius: var(--stitch-radius-lg);
+  background: var(--stitch-surface-control);
+}
+.admin-access-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--stitch-space-xs);
+}
+.admin-settings .admin-access-tabs button {
+  padding-inline: var(--stitch-space-sm);
+  border-color: transparent;
+  border-radius: var(--stitch-radius-full);
+  background: transparent;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-lg-size);
+  white-space: normal;
+}
+.admin-settings .admin-access-tabs button:hover { background: transparent; color: var(--stitch-text-heading); }
+/* Aba marcada: no claro, a pílula branca sem borda e com sombra da referência; no escuro, onde a sombra some, os tokens
+   das abas de Configurações (admin-settings.css). */
+.admin-settings .admin-access-tabs [aria-selected="true"],
+.admin-settings .admin-access-tabs [aria-selected="true"]:hover {
+  background: var(--stitch-surface-card);
+  color: var(--stitch-text-heading);
+  font-weight: 600;
+  box-shadow: var(--stitch-shadow-card);
+}
+[data-theme="dark"] .admin-settings .admin-access-tabs [aria-selected="true"],
+[data-theme="dark"] .admin-settings .admin-access-tabs [aria-selected="true"]:hover {
+  border-color: var(--stitch-border-strong);
+  background: var(--stitch-surface-segment-active);
+}
+/* Contorno para dentro, como nas abas da aula: as abas encostam umas nas outras e no limite do segmento. */
+.admin-settings .admin-access-tabs button:focus-visible { outline-offset: -3px; }
+.admin-access-panel {
+  display: grid;
+  gap: var(--stitch-space-md);
+  min-width: 0;
+  padding: var(--stitch-space-lg);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-card);
+}
+.admin-access-panel[hidden] { display: none; }
+/* A região viva vazia sai da grade, sem abrir o espaço do gap; continua na árvore de acessibilidade. */
+.admin-access-panel > [role="status"]:empty { position: absolute; }
+.admin-access-panel > p:first-child, .admin-access-note { color: var(--stitch-text-secondary); }
+.admin-access-panel :is(.field, .notice) { margin: 0; }
+.admin-access-panel :is(.field > span, .admin-access-label) {
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  font-weight: 600;
+}
+.admin-access-panel .field :is(input, textarea) {
+  width: 100%;
+  min-block-size: var(--stitch-control-min-size);
+  border-color: var(--stitch-text-muted);
+  border-radius: var(--stitch-radius-base);
+  background: var(--stitch-surface-input);
+  color: var(--stitch-text-primary);
+  font-size: var(--stitch-type-body-lg-size);
+}
+.admin-access-panel .field textarea { resize: vertical; }
+.admin-access-panel .field small {
+  color: var(--stitch-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.admin-access-panel .admin-access-label + [role="radiogroup"] { margin-block-start: calc(-1 * var(--stitch-space-sm)); }
+
+.admin-access-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stitch-space-md);
+}
+.admin-access-color { min-width: 56px; }
+.admin-access-color > span {
+  width: 40px;
+  height: 40px;
+  border: var(--stitch-border-width) solid var(--stitch-border-strong);
+  border-radius: var(--stitch-radius-full);
+}
+
+.admin-access-brand-color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-xs) var(--stitch-space-md);
+  padding: var(--stitch-space-xs) var(--stitch-space-md);
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+}
+.admin-access-brand-color > span {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--stitch-radius-base);
+  box-shadow: inset 0 0 0 1px var(--stitch-border-translucent);
+}
+.admin-access-brand-color > div {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--stitch-space-sm);
+}
+.admin-access-brand-color strong { color: var(--stitch-text-heading); }
+.admin-access-brand-color code { color: var(--stitch-text-secondary); font-size: var(--stitch-type-body-md-size); }
+.admin-access-brand-color a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--stitch-control-min-size);
+  color: var(--stitch-text-heading);
+  font-weight: 600;
+}
+
+/* Amostras dos fundos: o mesmo desenho da tela, com o ladrilho em fração da amostra para repetir como as miniaturas. */
+.admin-access-backgrounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--stitch-space-md) var(--stitch-space-sm);
+}
+.admin-access-background { container-type: inline-size; }
+.admin-access-background > .access-bg {
+  --access-tile: 10cqi;
+  --access-ring: 40cqi;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--stitch-radius-md);
+}
+.admin-access-background > .access-bg[data-background="grid"] { --access-tile: 20cqi; }
+.admin-access-background > .access-bg[data-background="lines"] { --access-tile: 16cqi; }
+.admin-access-background > .access-bg[data-background="dots"] { --access-tile: 50cqi; }
+
+/* Anexar imagem: a linha inteira é o botão, com o quadro do ícone, o nome e a dica, como na referência. */
+.admin-settings .admin-access-attach {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: stretch;
+  gap: 2px var(--stitch-space-md);
+  width: 100%;
+  padding: var(--stitch-space-sm);
+  border-color: var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-control);
+  font-weight: 400;
+  text-align: start;
+}
+.admin-settings .admin-access-attach:hover { background: var(--stitch-surface-hover); }
+.admin-access-attach > small > span { white-space: nowrap; }
+.admin-access-attach > span {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 88px;
+  height: 64px;
+  border-radius: var(--stitch-radius-base);
+  background: var(--stitch-surface-card);
+  color: var(--stitch-text-secondary);
+}
+.admin-access-attach > strong {
+  align-self: end;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  font-weight: 600;
+}
+.admin-access-attach > small {
+  align-self: start;
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}
+
+.admin-access-logo {
+  --brand-logo-height: 40px;
+  --brand-logo-width: 160px;
+  --brand-logo-compact: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-sm) var(--stitch-space-md);
+  padding: var(--stitch-space-sm) var(--stitch-space-md);
+  border-radius: var(--stitch-radius-md);
+  background: var(--stitch-surface-control);
+}
+/* O teto da logo vale também para a quebra de linha: sem ele, a logo grande conta a largura natural e vai sozinha para a primeira linha. */
+.admin-access-logo-image { display: inline-flex; max-width: min(100%, var(--brand-logo-width)); }
+.admin-access-logo-image img:not(.brand-custom) { display: block; width: auto; max-width: 100%; height: 40px; }
+[data-theme="dark"] .admin-access-logo-image img:not(.brand-custom) { filter: invert(1); }
+.admin-access-logo-name {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 2px;
+  min-width: 0;
+}
+.admin-access-logo-name strong {
+  color: var(--stitch-text-heading);
+  overflow-wrap: anywhere;
+}
+.admin-access-logo-name small {
+  color: var(--stitch-text-secondary);
+  font-size: var(--stitch-type-body-md-size);
+  line-height: var(--stitch-type-body-md-line);
+}
+/* Excluir, Baixar e Trocar como ícones sem moldura, na ordem da referência; o de excluir na cor de erro. */
+.admin-access-logo-actions {
+  display: flex;
+  gap: var(--stitch-space-xs);
+  margin-inline-start: auto;
+}
+.admin-settings .admin-access-logo-actions .icon-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-heading);
+}
+.admin-settings .admin-access-logo-actions .icon-button:hover { background: var(--stitch-surface-hover); }
+.admin-settings .admin-access-logo-actions .admin-access-remove { color: var(--stitch-error); }
+
+/* Prévia: a tela em 1280 × 720, reduzida pelo ResizeObserver com zoom, que reduz também a altura; formulário mais alto que 720 aparece inteiro. */
+.admin-access-preview { display: grid; gap: var(--stitch-space-sm); }
+.admin-access-preview > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--stitch-space-sm);
+}
+.admin-access-preview h2 {
+  color: var(--stitch-text-heading);
+  font: var(--stitch-type-headline-sm-weight) var(--stitch-type-headline-sm-size) / var(--stitch-type-headline-sm-line) var(--stitch-font-family);
+  letter-spacing: var(--stitch-type-headline-sm-tracking);
+}
+.admin-settings .admin-access-expand {
+  padding-inline: var(--stitch-space-sm);
+  border-color: transparent;
+  background: transparent;
+  color: var(--stitch-text-heading);
+  font-size: var(--stitch-type-body-lg-size);
+  font-weight: 600;
+}
+.admin-access-stage {
+  overflow: hidden;
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  border-radius: var(--stitch-radius-lg);
+  box-shadow: var(--stitch-shadow-active);
+}
+/* A prévia mora dentro de .admin-settings: volta à fonte da página e desfaz as regras do painel que alcançam o exemplo. */
+.admin-access-canvas {
+  width: 1280px;
+  background: var(--ic-background);
+  color: var(--ic-text);
+  font: 400 16px / 1.6 var(--ic-font-family);
+}
+.admin-access-canvas :is(.access-stage, .public-layout) { min-height: 720px; }
+.admin-settings .admin-access-canvas button { border-radius: var(--ic-radius-control); }
+.admin-settings .admin-access-canvas .password-toggle { border: 0; background: transparent; color: inherit; }
+.admin-settings .admin-access-canvas .login-signup { margin-block-start: 24px; }
+.admin-access-sample-title,
+.admin-settings .admin-access-sample-title {
+  margin: 0 0 44px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Rodapé: Cancelar à esquerda e Salvar à direita, separados do conteúdo. */
+.admin-access-form > fieldset > .form-actions {
+  margin: 0;
+  padding-block-start: var(--stitch-space-lg);
+  border-block-start: var(--stitch-border-width) solid var(--stitch-border-subtle);
+}
+@media (min-width: 640px) {
+  .admin-access-form > fieldset > .form-actions > .primary {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}
+
+/* Tela cheia: o diálogo ocupa a janela; título e descrição só para leitor de tela. */
+.dialog.admin-access-fullscreen {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  transform: none;
+}
+.admin-access-fullscreen > :is(h2, p) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.admin-access-fullscreen > .close {
+  z-index: 2;
+  border: var(--stitch-border-width) solid var(--stitch-border-subtle);
+  background: var(--stitch-surface-card);
+  color: var(--stitch-text-heading);
+  box-shadow: var(--stitch-shadow-active);
+}
+
+@media (max-width: 680px) {
+  .admin-access { padding: var(--stitch-space-md); }
+  .admin-access-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .admin-access-deck { padding: var(--stitch-space-xs); }
+  .admin-access-panel { padding: var(--stitch-space-md); }
+}
+/* Na faixa do celular, o título não passa por baixo do Fechar. */
+@container access (width < 768px) {
+  .admin-access-fullscreen .access-visual { padding-inline-end: 72px; }
+}
+/* Tela cheia e Flutuante seguem na faixa até 960 px, e o bloco delas em access-layout.css zera esse respiro. */
+@container access (width < 960px) {
+  .admin-access-fullscreen .access-screen:is([data-layout="full"], [data-layout="floating"]) .access-visual { padding-inline-end: 72px; }
+}
+/* Celular: as três abas numa linha só, sem os ícones; na tela cheia, o título do exemplo no tamanho do celular, como em style.css. */
+@media (max-width: 480px) {
+  .admin-access-fullscreen .admin-access-sample-title { font-size: 24px; }
+  .admin-access-tabs { grid-template-columns: repeat(3, auto); }
+  .admin-access-tabs svg { display: none; }
+  .admin-settings .admin-access-tabs button { font-size: var(--stitch-type-body-md-size); }
+  .admin-access-attach > span { width: 56px; height: 56px; }
+}

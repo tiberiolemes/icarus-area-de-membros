@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Briefcase, Check, ListChecks, MailCheck, TrendingUp, Users } from "lucide-react";
 import "./onboarding.css";
 import {
@@ -16,8 +17,10 @@ import {
 import type { Profile } from "../api";
 import { useAuth, useBootstrap } from "../auth";
 import { Captcha, captchaToken, resetCaptcha } from "../captcha";
-import { BrandLogo, brandAssetUrl, brandRatio, defaultLogo } from "../brand";
-import { readModules } from "../modules";
+import { brandAssetUrl } from "../brand";
+import { AccessBrand, AccessLayout, InstallationLogo, accessColor } from "../access-layout";
+import { readAccessScreen } from "../access-screen";
+import { readModules, shelfLabel } from "../modules";
 import {
   Action,
   CheckField,
@@ -32,13 +35,18 @@ import {
   value,
 } from "../ui";
 
-type PublicContext = {
+export type PublicContext = {
   name: string;
   modules?: unknown;
   logo_light?: string | null;
   logo_dark?: string | null;
   logo_light_ratio?: number | null;
   logo_dark_ratio?: number | null;
+  brand_color?: string;
+  portal_enabled?: boolean;
+  /** Só com a Prateleira ligada; antes da 2.18.0, ausente. */
+  shelf_name?: string | null;
+  access_screen?: unknown;
   registration_enabled: boolean;
   legal_ready: boolean;
   legal_versions: {
@@ -50,7 +58,10 @@ type PublicContext = {
   }[];
   plans: unknown[];
 };
-/** Com `portal`, a moldura do visitante do portal público: a marca leva ao catálogo e o topo traz Entrar e Criar conta, com volta a `returnTo`. */
+/**
+ * Com `portal`, a moldura do visitante do portal público: a marca leva ao catálogo, a Prateleira ligada põe Cursos e o nome
+ * dela no topo, e o topo traz Entrar e Criar conta, com volta a `returnTo`.
+ */
 export function PublicFrame({ children, portal }: { children: React.ReactNode; portal?: { returnTo: string } }) {
   const context = useRpc<PublicContext>("app_public_context");
   const name = context.data?.name || "Icarus";
@@ -60,11 +71,14 @@ export function PublicFrame({ children, portal }: { children: React.ReactNode; p
       <header className={portal ? "public-top portal-top" : "public-top"}>
         <Link to={portal ? "/" : "/entrar"} aria-label={`${name}, início`}
           className={[portal && "portal-brand", name !== "Icarus" && "public-installation-name"].filter(Boolean).join(" ") || undefined}>
-          <BrandLogo light={brandAssetUrl(context.data?.logo_light)} dark={brandAssetUrl(context.data?.logo_dark)} name={name}
-            ratios={{ light: brandRatio(context.data?.logo_light_ratio), dark: brandRatio(context.data?.logo_dark_ratio) }}
-            fallback={name === "Icarus" ? <img src={defaultLogo} alt="Icarus" width="244" height="64" />
-              : <strong className="installation-name" title={name}>{name}</strong>} />
+          <InstallationLogo context={context.data} />
         </Link>
+        {portal && readModules(context.data?.modules).shelf && (
+          <nav className="portal-links" aria-label="Seções do portal">
+            <NavLink to="/" end>Cursos</NavLink>
+            <NavLink to="/prateleira" end>{shelfLabel(context.data?.shelf_name)}</NavLink>
+          </nav>
+        )}
         {portal ? (
           <nav className="portal-actions" aria-label="Acesso">
             <Link className="button" to={`/entrar?returnTo=${back}`}>Entrar</Link>
@@ -83,54 +97,73 @@ export function PublicFrame({ children, portal }: { children: React.ReactNode; p
     </div>
   );
 }
+/**
+ * Moldura das telas de entrar, com a personalização da tela de acesso. Enquanto o contexto carrega, só o carregando,
+ * para a tela não trocar de layout; sem ele (falha ou banco sem a 2.18.0), o Clássico, a tela de antes.
+ */
+export function AccessFrame({ children }: { children: ReactNode }) {
+  // A chave de useRpc; o login limpa o cache, e a tela anterior fica até o contexto voltar, sem desmontar o formulário do código.
+  const context = useQuery({ queryKey: ["app_public_context", {}], queryFn: () => rpc<PublicContext>("app_public_context"),
+    placeholderData: keepPreviousData });
+  if (context.isPending) return <main id="main" className="access-loading"><Loading /></main>;
+  const data = context.data;
+  const screen = readAccessScreen(data?.access_screen), logo = brandAssetUrl(screen.logo_path);
+  return (
+    <AccessLayout screen={screen} color={accessColor(data)}
+      imageUrl={screen.background === "image" ? brandAssetUrl(screen.background_path) : null}
+      help={readModules(data?.modules).help}
+      logo={<AccessBrand context={data} override={logo ? { src: logo, ratio: screen.logo_ratio ?? undefined } : null} />}>
+      {children}
+      <RouteFocus name={data?.name || "Icarus"} />
+    </AccessLayout>
+  );
+}
 export function PasswordSetup() {
   return (
-    <PublicFrame>
-      <div className="access">
-        <Heading title="Defina sua primeira senha">
-          Conclua o convite para acessar a área de membros.
-        </Heading>
-        <Form
-          draft={false}
-          label="Definir senha e continuar"
-          onSave={async (data, form) => {
-            try {
-              const password = value(data, "password");
-              if (password !== value(data, "confirm"))
-                throw new Error("As senhas precisam ser iguais.");
-              await edge("password-setup", { password });
-              await cache.invalidateQueries({ queryKey: ["bootstrap"] });
-            } finally {
-              form.reset();
-            }
-          }}
-        >
-          <Password
-            label="Nova senha"
-            hint="Use pelo menos 12 caracteres, com letras e números."
-            name="password"
-            autoComplete="new-password"
-            required
-            minLength={12}
-            maxLength={128}
-          />
-          <Password
-            label="Confirme sua nova senha"
-            name="confirm"
-            autoComplete="new-password"
-            required
-            minLength={12}
-          />
-        </Form>
-        <Action
-          run={async () => {
-            await signOut();
-          }}
-        >
-          Sair e usar outra conta
-        </Action>
-      </div>
-    </PublicFrame>
+    <AccessFrame>
+      <Heading title="Defina sua primeira senha">
+        Conclua o convite para acessar a área de membros.
+      </Heading>
+      <Form
+        draft={false}
+        label="Definir senha e continuar"
+        onSave={async (data, form) => {
+          try {
+            const password = value(data, "password");
+            if (password !== value(data, "confirm"))
+              throw new Error("As senhas precisam ser iguais.");
+            await edge("password-setup", { password });
+            await cache.invalidateQueries({ queryKey: ["bootstrap"] });
+          } finally {
+            form.reset();
+          }
+        }}
+      >
+        <Password
+          label="Nova senha"
+          hint="Use pelo menos 12 caracteres, com letras e números."
+          name="password"
+          autoComplete="new-password"
+          required
+          minLength={12}
+          maxLength={128}
+        />
+        <Password
+          label="Confirme sua nova senha"
+          name="confirm"
+          autoComplete="new-password"
+          required
+          minLength={12}
+        />
+      </Form>
+      <Action
+        run={async () => {
+          await signOut();
+        }}
+      >
+        Sair e usar outra conta
+      </Action>
+    </AccessFrame>
   );
 }
 function Login({ target }: { target: string }) {
@@ -202,172 +235,170 @@ function Login({ target }: { target: string }) {
     if (factors.length) codeInput.current?.focus();
   }, [factors]);
   return (
-    <PublicFrame>
-      <div className="access" data-tour="login">
-        <Heading title="Entre na sua área de membros" />
-        {import.meta.env.MODE === "demo" && demoAccounts && <Notice>
-          <p>Demonstração com dados fictícios. Escolha um perfil ou use as credenciais abaixo.</p>
-          <div className="actions">
-            {demoAccounts.map(({ email, password, label, role }) => <Action key={role} run={async () => {
-              const { error } = await client().auth.signInWithPassword({ email, password });
-              if (error) throw error;
-            }}>Entrar como {label.toLocaleLowerCase("pt-BR")}</Action>)}
-          </div>
-          <dl>{demoAccounts.map(({ email, password, label }) =>
-            <div key={email}><dt>{label}</dt><dd>{email} · <code>{password}</code></dd></div>
-          )}</dl>
-        </Notice>}
-        {failure && <Notice error>{failure}</Notice>}
-        <Form
-          draft={false}
-          label={factors.length ? "Verificar e entrar" : "Entrar"}
-          successMessage=""
-          disabled={loading || checking || (!!session && !factors.length)}
-          onSave={async (data, form) => {
-            try {
-              if (factors.length) {
-                const factorId = factors.length === 1
-                  ? factors[0].id
-                  : value(data, "factor");
-                const remember = data.get("remember") === "on";
-                let notRemembered = false;
-                remembering.current = remember;
-                try {
-                  const { error } = await client().auth.mfa.challengeAndVerify({
-                    factorId,
-                    code: value(data, "code"),
-                  });
-                  if (error) throw error;
-                } catch (error) {
-                  remembering.current = false;
-                  throw error;
-                }
-                // O código já passou: se lembrar falhar, a pessoa entra com a sessão comum e recebe o aviso.
-                if (remember) notRemembered = await rpc("app_remember_session").then(() => false, () => true);
-                navigate(destination, { replace: true, state: notRemembered ? { notRemembered } : undefined });
-              } else {
-                setNeedsConfirmation(false);
-                const { error } = await client().auth.signInWithPassword({
-                  email: value(data, "email"),
-                  password: String(data.get("password") ?? ""),
-                  options: { captchaToken: captchaToken(data) },
+    <AccessFrame>
+      <Heading title="Entre na sua área de membros" />
+      {import.meta.env.MODE === "demo" && demoAccounts && <Notice>
+        <p>Demonstração com dados fictícios. Escolha um perfil ou use as credenciais abaixo.</p>
+        <div className="actions">
+          {demoAccounts.map(({ email, password, label, role }) => <Action key={role} run={async () => {
+            const { error } = await client().auth.signInWithPassword({ email, password });
+            if (error) throw error;
+          }}>Entrar como {label.toLocaleLowerCase("pt-BR")}</Action>)}
+        </div>
+        <dl>{demoAccounts.map(({ email, password, label }) =>
+          <div key={email}><dt>{label}</dt><dd>{email} · <code>{password}</code></dd></div>
+        )}</dl>
+      </Notice>}
+      {failure && <Notice error>{failure}</Notice>}
+      <Form
+        draft={false}
+        label={factors.length ? "Verificar e entrar" : "Entrar"}
+        successMessage=""
+        disabled={loading || checking || (!!session && !factors.length)}
+        onSave={async (data, form) => {
+          try {
+            if (factors.length) {
+              const factorId = factors.length === 1
+                ? factors[0].id
+                : value(data, "factor");
+              const remember = data.get("remember") === "on";
+              let notRemembered = false;
+              remembering.current = remember;
+              try {
+                const { error } = await client().auth.mfa.challengeAndVerify({
+                  factorId,
+                  code: value(data, "code"),
                 });
-                if (error?.code === "email_not_confirmed") {
-                  setNeedsConfirmation(true);
-                  throw new Error("Confirme seu email antes de entrar. Você pode solicitar um novo link abaixo.");
-                }
                 if (error) throw error;
+              } catch (error) {
+                remembering.current = false;
+                throw error;
               }
-            } finally {
-              resetCaptcha();
-              form.querySelectorAll<HTMLInputElement>(
-                "input[data-sensitive=password], input[name=code]",
-              ).forEach((input) => {
-                input.value = "";
+              // O código já passou: se lembrar falhar, a pessoa entra com a sessão comum e recebe o aviso.
+              if (remember) notRemembered = await rpc("app_remember_session").then(() => false, () => true);
+              navigate(destination, { replace: true, state: notRemembered ? { notRemembered } : undefined });
+            } else {
+              setNeedsConfirmation(false);
+              const { error } = await client().auth.signInWithPassword({
+                email: value(data, "email"),
+                password: String(data.get("password") ?? ""),
+                options: { captchaToken: captchaToken(data) },
               });
+              if (error?.code === "email_not_confirmed") {
+                setNeedsConfirmation(true);
+                throw new Error("Confirme seu email antes de entrar. Você pode solicitar um novo link abaixo.");
+              }
+              if (error) throw error;
             }
-          }}
-        >
-          <>
-            {checking && <Loading />}
-            {factors.length
-              ? (
-                <>
-                  <p role="status">
-                    Informe o código do seu aplicativo autenticador para
-                    concluir o acesso.
-                  </p>
-                  {factors.length > 1 && (
-                    <Field label="Autenticador">
-                      <select name="factor">
-                        {factors.map((factor) => (
-                          <option key={factor.id} value={factor.id}>
-                            {factor.friendly_name || "Aplicativo autenticador"}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  )}
-                  <Field label="Código de seis dígitos">
-                    <input
-                      ref={codeInput}
-                      name="code"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      minLength={6}
-                      maxLength={6}
-                      required
-                    />
-                  </Field>
-                  <label className="check">
-                    <input type="checkbox" name="remember" />
-                    Lembrar por 15 dias
-                  </label>
-                </>
-              )
-              : (
-                <>
-                  <Field label="Email">
-                    <input
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      maxLength={254}
-                      onChange={() => setNeedsConfirmation(false)}
-                    />
-                  </Field>
-                  <div className="login-password">
-                    <Password
-                      label="Senha"
-                      name="password"
-                      autoComplete="current-password"
-                      required
-                      maxLength={128}
-                    />
-                    {!session && (
-                      <div className="login-recovery">
-                        <Link className="text-action" to={"/recuperar?returnTo=" + encodeURIComponent(target)}>
-                          Esqueci minha senha
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                  <Captcha />
-                </>
-              )}
-          </>
-        </Form>
-        {session
-          ? (
-            <Action
-              run={async () => {
-                await signOut();
-              }}
-            >
-              Voltar para email e senha
-            </Action>
-          )
-          : (
-            <>
-              {needsConfirmation && (
-                <p className="login-confirmation">
-                  <Link className="text-action" to={"/confirmar-email?returnTo=" + encodeURIComponent(target)}>
-                    Reenviar confirmação de email
-                  </Link>
+          } finally {
+            resetCaptcha();
+            form.querySelectorAll<HTMLInputElement>(
+              "input[data-sensitive=password], input[name=code]",
+            ).forEach((input) => {
+              input.value = "";
+            });
+          }
+        }}
+      >
+        <>
+          {checking && <Loading />}
+          {factors.length
+            ? (
+              <>
+                <p role="status">
+                  Informe o código do seu aplicativo autenticador para
+                  concluir o acesso.
                 </p>
-              )}
-              <p className="login-signup">
-                Ainda não tem conta?{" "}
-                <Link className="text-action" to={"/cadastro?returnTo=" + encodeURIComponent(target)}>
-                  Criar conta
+                {factors.length > 1 && (
+                  <Field label="Autenticador">
+                    <select name="factor">
+                      {factors.map((factor) => (
+                        <option key={factor.id} value={factor.id}>
+                          {factor.friendly_name || "Aplicativo autenticador"}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                <Field label="Código de seis dígitos">
+                  <input
+                    ref={codeInput}
+                    name="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    minLength={6}
+                    maxLength={6}
+                    required
+                  />
+                </Field>
+                <label className="check">
+                  <input type="checkbox" name="remember" />
+                  Lembrar por 15 dias
+                </label>
+              </>
+            )
+            : (
+              <>
+                <Field label="Email">
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    onChange={() => setNeedsConfirmation(false)}
+                  />
+                </Field>
+                <div className="login-password">
+                  <Password
+                    label="Senha"
+                    name="password"
+                    autoComplete="current-password"
+                    required
+                    maxLength={128}
+                  />
+                  {!session && (
+                    <div className="login-recovery">
+                      <Link className="text-action" to={"/recuperar?returnTo=" + encodeURIComponent(target)}>
+                        Esqueci minha senha
+                      </Link>
+                    </div>
+                  )}
+                </div>
+                <Captcha />
+              </>
+            )}
+        </>
+      </Form>
+      {session
+        ? (
+          <Action
+            run={async () => {
+              await signOut();
+            }}
+          >
+            Voltar para email e senha
+          </Action>
+        )
+        : (
+          <>
+            {needsConfirmation && (
+              <p className="login-confirmation">
+                <Link className="text-action" to={"/confirmar-email?returnTo=" + encodeURIComponent(target)}>
+                  Reenviar confirmação de email
                 </Link>
               </p>
-            </>
-          )}
-      </div>
-    </PublicFrame>
+            )}
+            <p className="login-signup">
+              Ainda não tem conta?{" "}
+              <Link className="text-action" to={"/cadastro?returnTo=" + encodeURIComponent(target)}>
+                Criar conta
+              </Link>
+            </p>
+          </>
+        )}
+    </AccessFrame>
   );
 }
 
@@ -396,28 +427,26 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
   if (sent) {
     const email = <strong style={{ overflowWrap: "anywhere" }}>{sent.email}</strong>;
     return (
-      <PublicFrame>
-        <div className="access">
-          <MailCheck
-            size={28}
-            aria-hidden="true"
-            style={{ display: "block", marginBlockEnd: "var(--stitch-space-sm)" }}
-          />
-          <Heading title="Confira seu email">
-            {sent.mode === "register" && <>
-              Se o endereço puder ser cadastrado, você vai receber um link de confirmação em {email}. Abra a mensagem e clique no link para ativar sua conta.
-            </>}
-            {sent.mode === "forgot" && <>Se houver uma conta com {email}, você vai receber um link para criar uma nova senha.</>}
-            {sent.mode === "confirm" && <>Se houver uma confirmação pendente para {email}, enviamos um novo link.</>}
-          </Heading>
-          {sent.mode === "register" && <p>Não chegou em alguns minutos? Confira a pasta de spam ou reenvie a confirmação.</p>}
-          <div className="actions">
-            <Link className="button primary" to={loginPath}>Voltar para entrar</Link>
-            {sent.mode === "register" && <Link className="button" to={`/confirmar-email?returnTo=${returnTo}`}>Reenviar confirmação</Link>}
-            {sent.mode === "forgot" && <button type="button" onClick={() => setSent(null)}>Enviar de novo</button>}
-          </div>
+      <AccessFrame>
+        <MailCheck
+          size={28}
+          aria-hidden="true"
+          style={{ display: "block", marginBlockEnd: "var(--stitch-space-sm)" }}
+        />
+        <Heading title="Confira seu email">
+          {sent.mode === "register" && <>
+            Se o endereço puder ser cadastrado, você vai receber um link de confirmação em {email}. Abra a mensagem e clique no link para ativar sua conta.
+          </>}
+          {sent.mode === "forgot" && <>Se houver uma conta com {email}, você vai receber um link para criar uma nova senha.</>}
+          {sent.mode === "confirm" && <>Se houver uma confirmação pendente para {email}, enviamos um novo link.</>}
+        </Heading>
+        {sent.mode === "register" && <p>Não chegou em alguns minutos? Confira a pasta de spam ou reenvie a confirmação.</p>}
+        <div className="actions">
+          <Link className="button primary" to={loginPath}>Voltar para entrar</Link>
+          {sent.mode === "register" && <Link className="button" to={`/confirmar-email?returnTo=${returnTo}`}>Reenviar confirmação</Link>}
+          {sent.mode === "forgot" && <button type="button" onClick={() => setSent(null)}>Enviar de novo</button>}
         </div>
-      </PublicFrame>
+      </AccessFrame>
     );
   }
 
@@ -431,186 +460,184 @@ function AccessForm({ mode, target }: { mode: "reset" | EmailAccessMode; target:
     confirm: "Confirme seu email",
   };
   return (
-    <PublicFrame>
-      <div className="access">
-        <Heading title={titles[mode]} />
-        {message && <Notice>{message}</Notice>}
-        {resetUnavailable && (loading ? <Loading /> : <Notice>
-          <p>Abra o link mais recente enviado por email para definir uma nova senha.</p>
-          <Link className="button" to="/recuperar">Solicitar recuperação</Link>
-        </Notice>)}
-        {mode === "register" && (
-          <QueryState query={context}>
-            {registerClosed && (
-              <Notice>
-                {context.data?.legal_ready
-                  ? "O cadastro está indisponível nesta instalação."
-                  : "Os documentos legais ainda não foram publicados. O cadastro será liberado após essa configuração."}
-              </Notice>
-            )}
-          </QueryState>
-        )}
-        {!resetUnavailable && (mode !== "register" || (context.data && !registerClosed)) && <Form
-          draft={false}
-          label={
-            {
-              register: "Criar conta",
-              forgot: "Solicitar recuperação",
-              reset: "Salvar nova senha",
-              confirm: "Reenviar confirmação",
-            }[mode]
-          }
-          successMessage={mode === "reset" ? undefined : ""}
-          onSave={async (data, form) => {
-            const email = value(data, "email"),
-              password = value(data, "password");
-            const auth = client().auth;
-            try {
-              if (mode === "register") {
-                if (
-                  !context.data?.registration_enabled ||
-                  !context.data?.legal_ready
-                )
-                  throw new Error(
-                    "Cadastro indisponível até a publicação dos documentos legais.",
-                  );
-                const { error } = await auth.signUp({
-                  email,
-                  password,
-                  options: {
-                    data: {
-                      full_name: value(data, "full_name"),
-                      phone: value(data, "phone"),
-                      legal_version_ids: context.data.legal_versions.map(
-                        (v) => v.id,
-                      ),
-                      marketing_opt_in: data.has("marketing"),
-                    },
-                    captchaToken: captchaToken(data),
-                    emailRedirectTo:
-                      location.origin +
-                      "/auth/callback?returnTo=" +
-                      encodeURIComponent(target),
-                  },
-                });
-                if (error) throw error;
-              }
-              if (mode === "forgot") {
-                const { error } = await auth.resetPasswordForEmail(email, {
-                  captchaToken: captchaToken(data),
-                  redirectTo:
-                    location.origin +
-                    "/auth/callback?returnTo=/app/configuracoes?aba=seguranca",
-                });
-                if (error) throw error;
-              }
-              if (mode === "reset") {
-                if (password !== value(data, "password_confirm"))
-                  throw new Error("As senhas precisam ser iguais.");
-                const { error } = await auth.updateUser({ password });
-                if (error) throw error;
-                setMessage("Senha atualizada.");
-                navigate(target, { replace: true });
-              }
-              if (mode === "confirm") {
-                const { error } = await auth.resend({
-                  type: "signup",
-                  email,
-                  options: {
-                    captchaToken: captchaToken(data),
-                    emailRedirectTo:
-                      location.origin +
-                      "/auth/callback?returnTo=" +
-                      encodeURIComponent(target),
-                  },
-                });
-                if (error) throw error;
-              }
-            } finally {
-              if (mode !== "reset") resetCaptcha();
-              form
-                .querySelectorAll<HTMLInputElement>(
-                  "input[data-sensitive=password]",
-                )
-                .forEach((input) => (input.value = ""));
-            }
-            if (mode !== "reset") setSent({ mode, email });
-          }}
-        >
-          {mode === "register" && (
-            <>
-              <Field label="Nome completo">
-                <input
-                  name="full_name"
-                  autoComplete="name"
-                  required
-                  maxLength={160}
-                />
-              </Field>
-              <Field label="Telefone">
-                <input
-                  name="phone"
-                  autoComplete="tel"
-                  type="tel"
-                  maxLength={32}
-                />
-              </Field>
-            </>
+    <AccessFrame>
+      <Heading title={titles[mode]} />
+      {message && <Notice>{message}</Notice>}
+      {resetUnavailable && (loading ? <Loading /> : <Notice>
+        <p>Abra o link mais recente enviado por email para definir uma nova senha.</p>
+        <Link className="button" to="/recuperar">Solicitar recuperação</Link>
+      </Notice>)}
+      {mode === "register" && (
+        <QueryState query={context}>
+          {registerClosed && (
+            <Notice>
+              {context.data?.legal_ready
+                ? "O cadastro está indisponível nesta instalação."
+                : "Os documentos legais ainda não foram publicados. O cadastro será liberado após essa configuração."}
+            </Notice>
           )}
-          {mode !== "reset" && (
-            <Field label="Email">
+        </QueryState>
+      )}
+      {!resetUnavailable && (mode !== "register" || (context.data && !registerClosed)) && <Form
+        draft={false}
+        label={
+          {
+            register: "Criar conta",
+            forgot: "Solicitar recuperação",
+            reset: "Salvar nova senha",
+            confirm: "Reenviar confirmação",
+          }[mode]
+        }
+        successMessage={mode === "reset" ? undefined : ""}
+        onSave={async (data, form) => {
+          const email = value(data, "email"),
+            password = value(data, "password");
+          const auth = client().auth;
+          try {
+            if (mode === "register") {
+              if (
+                !context.data?.registration_enabled ||
+                !context.data?.legal_ready
+              )
+                throw new Error(
+                  "Cadastro indisponível até a publicação dos documentos legais.",
+                );
+              const { error } = await auth.signUp({
+                email,
+                password,
+                options: {
+                  data: {
+                    full_name: value(data, "full_name"),
+                    phone: value(data, "phone"),
+                    legal_version_ids: context.data.legal_versions.map(
+                      (v) => v.id,
+                    ),
+                    marketing_opt_in: data.has("marketing"),
+                  },
+                  captchaToken: captchaToken(data),
+                  emailRedirectTo:
+                    location.origin +
+                    "/auth/callback?returnTo=" +
+                    encodeURIComponent(target),
+                },
+              });
+              if (error) throw error;
+            }
+            if (mode === "forgot") {
+              const { error } = await auth.resetPasswordForEmail(email, {
+                captchaToken: captchaToken(data),
+                redirectTo:
+                  location.origin +
+                  "/auth/callback?returnTo=/app/configuracoes?aba=seguranca",
+              });
+              if (error) throw error;
+            }
+            if (mode === "reset") {
+              if (password !== value(data, "password_confirm"))
+                throw new Error("As senhas precisam ser iguais.");
+              const { error } = await auth.updateUser({ password });
+              if (error) throw error;
+              setMessage("Senha atualizada.");
+              navigate(target, { replace: true });
+            }
+            if (mode === "confirm") {
+              const { error } = await auth.resend({
+                type: "signup",
+                email,
+                options: {
+                  captchaToken: captchaToken(data),
+                  emailRedirectTo:
+                    location.origin +
+                    "/auth/callback?returnTo=" +
+                    encodeURIComponent(target),
+                },
+              });
+              if (error) throw error;
+            }
+          } finally {
+            if (mode !== "reset") resetCaptcha();
+            form
+              .querySelectorAll<HTMLInputElement>(
+                "input[data-sensitive=password]",
+              )
+              .forEach((input) => (input.value = ""));
+          }
+          if (mode !== "reset") setSent({ mode, email });
+        }}
+      >
+        {mode === "register" && (
+          <>
+            <Field label="Nome completo">
               <input
-                name="email"
-                type="email"
-                autoComplete="email"
+                name="full_name"
+                autoComplete="name"
                 required
-                maxLength={254}
+                maxLength={160}
               />
             </Field>
-          )}
-          {["register", "reset"].includes(mode) && (
-            <Password
-              label="Senha"
-              hint={
-                "Use pelo menos 12 caracteres, com letras e números. A política do servidor também será verificada."
-              }
-              name="password"
-              autoComplete={
-                "new-password"
-              }
+            <Field label="Telefone">
+              <input
+                name="phone"
+                autoComplete="tel"
+                type="tel"
+                maxLength={32}
+              />
+            </Field>
+          </>
+        )}
+        {mode !== "reset" && (
+          <Field label="Email">
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
               required
-              minLength={12}
-              maxLength={128}
+              maxLength={254}
             />
-          )}
-          {mode === "reset" && (
-            <Password
-              label="Confirme a nova senha"
-              name="password_confirm"
-              autoComplete="new-password"
-              required
-              minLength={12}
-            />
-          )}
-          {mode === "register" && (
-            <>
-              <CheckField name="legal" required disabled={!context.data?.legal_ready}>
-                Li e aceito os <Link to="/termos">Termos de uso</Link> e a{" "}
-                <Link to="/privacidade">Política de privacidade</Link>.
-              </CheckField>
-              <label className="check">
-                <input type="checkbox" name="marketing" />
-                Quero receber comunicações de marketing (opcional).
-              </label>
-            </>
-          )}
-          {mode !== "reset" && <Captcha />}
-        </Form>}
-        <nav className="access-links">
-          <Link to={loginPath}>Voltar para entrar</Link>
-        </nav>
-      </div>
-    </PublicFrame>
+          </Field>
+        )}
+        {["register", "reset"].includes(mode) && (
+          <Password
+            label="Senha"
+            hint={
+              "Use pelo menos 12 caracteres, com letras e números. A política do servidor também será verificada."
+            }
+            name="password"
+            autoComplete={
+              "new-password"
+            }
+            required
+            minLength={12}
+            maxLength={128}
+          />
+        )}
+        {mode === "reset" && (
+          <Password
+            label="Confirme a nova senha"
+            name="password_confirm"
+            autoComplete="new-password"
+            required
+            minLength={12}
+          />
+        )}
+        {mode === "register" && (
+          <>
+            <CheckField name="legal" required disabled={!context.data?.legal_ready}>
+              Li e aceito os <Link to="/termos">Termos de uso</Link> e a{" "}
+              <Link to="/privacidade">Política de privacidade</Link>.
+            </CheckField>
+            <label className="check">
+              <input type="checkbox" name="marketing" />
+              Quero receber comunicações de marketing (opcional).
+            </label>
+          </>
+        )}
+        {mode !== "reset" && <Captcha />}
+      </Form>}
+      <nav className="access-links">
+        <Link to={loginPath}>Voltar para entrar</Link>
+      </nav>
+    </AccessFrame>
   );
 }
 export function Callback() {
@@ -660,22 +687,20 @@ export function Callback() {
     };
   }, []);
   return (
-    <PublicFrame>
-      <div className="access">
-        <Heading title={error ? "Link expirado ou inválido" : "Confirmando seu acesso"} />
-        {error ? (
-          <Notice error>
-            <p>{error}</p>
-            <div className="actions">
-              {!recovery && <Link className="button" to={`/confirmar-email?returnTo=${returnTo}`}>Reenviar confirmação</Link>}
-              {!confirmation && <Link className="button" to={`/recuperar?returnTo=${returnTo}`}>Solicitar recuperação</Link>}
-            </div>
-          </Notice>
-        ) : (
-          <p role="status">Aguarde a confirmação da sua sessão…</p>
-        )}
-      </div>
-    </PublicFrame>
+    <AccessFrame>
+      <Heading title={error ? "Link expirado ou inválido" : "Confirmando seu acesso"} />
+      {error ? (
+        <Notice error>
+          <p>{error}</p>
+          <div className="actions">
+            {!recovery && <Link className="button" to={`/confirmar-email?returnTo=${returnTo}`}>Reenviar confirmação</Link>}
+            {!confirmation && <Link className="button" to={`/recuperar?returnTo=${returnTo}`}>Solicitar recuperação</Link>}
+          </div>
+        </Notice>
+      ) : (
+        <p role="status">Aguarde a confirmação da sua sessão…</p>
+      )}
+    </AccessFrame>
   );
 }
 export type OnboardingQuestion = {

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CalendarDays, FolderOpen, HelpCircle, LifeBuoy, MessageSquare, MessageSquareText, Podcast, Trophy } from "lucide-react";
+import { CalendarDays, FolderOpen, HelpCircle, Library, LifeBuoy, MessageSquare, MessageSquareText, Podcast, Trophy } from "lucide-react";
 import { useBootstrap } from "./auth";
 import { Heading } from "./ui";
 
@@ -21,14 +21,16 @@ export const modules = [
     description: "Some a central de ajuda e os links para ela, inclusive na tela de entrada. O guia de cada tela continua, e a equipe segue vendo a ajuda." },
   { key: "feedback", label: "Feedback dos alunos", Icon: MessageSquareText,
     description: "Some o botão Enviar feedback do cabeçalho. Os feedbacks recebidos continuam na triagem do painel." },
+  { key: "shelf", label: "Prateleira", Icon: Library,
+    description: "Página com as ferramentas e os repositórios que a equipe indica, com busca e filtros. Começa desligada. Com o portal público ligado, abre também para visitantes em /prateleira. O nome, a frase e os itens ficam em Conteúdo, no painel." },
 ] as const;
 export type ModuleKey = (typeof modules)[number]["key"];
 export type Modules = Record<ModuleKey, boolean>;
 
-/** Sem o campo, como num servidor anterior à 2.5.0, tudo continua ligado. */
+/** Sem o campo, como num servidor anterior à 2.5.0, tudo continua ligado, menos a Prateleira, que começa desligada (2.18.0). */
 export function readModules(value: unknown): Modules {
   const state = value && typeof value === "object" ? value as Partial<Record<ModuleKey, unknown>> : {};
-  return Object.fromEntries(modules.map(({ key }) => [key, state[key] !== false])) as Modules;
+  return Object.fromEntries(modules.map(({ key }) => [key, key === "shelf" ? state[key] === true : state[key] !== false])) as Modules;
 }
 
 export function useModules() {
@@ -37,7 +39,7 @@ export function useModules() {
 
 const sections: Readonly<Record<string, ModuleKey | undefined>> = {
   ajuda: "help", comunidade: "community", materiais: "materials", podcasts: "podcasts", ranking: "ranking",
-  "encontros-ao-vivo": "live_events", encontros: "live_events", suporte: "support", feedbacks: "feedback",
+  "encontros-ao-vivo": "live_events", encontros: "live_events", suporte: "support", feedbacks: "feedback", prateleira: "shelf",
 };
 
 /** Módulo dono de uma rota do aluno (/app), do painel (/admin) ou da Central de ajuda. */
@@ -52,8 +54,13 @@ export function pathOpen(state: Modules, pathname: string) {
   return !key || state[key];
 }
 
-export function moduleLabel(key: ModuleKey) {
-  return modules.find((item) => item.key === key)!.label;
+/** Nome que a instalação deu à Prateleira; o endereço continua /prateleira. */
+export function shelfLabel(name: unknown) {
+  return (typeof name === "string" && name.trim()) || "Prateleira";
+}
+
+export function moduleLabel(key: ModuleKey, shelfName?: unknown) {
+  return key === "shelf" ? shelfLabel(shelfName) : modules.find((item) => item.key === key)!.label;
 }
 
 export function ModuleUnavailable({ home = "/app/cursos" }: { home?: string }) {

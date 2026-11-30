@@ -21,10 +21,11 @@ export function ratingText(rating: { average: number; count: number }) {
   return { visible: `${average} · ${count}`, spoken: `Nota ${average} de 5, ${count}` };
 }
 // O servidor só manda a nota com 5 avaliações ou mais.
-export function shareFacts(input: { course_count?: number; lesson_count?: number; duration_seconds?: number; rating?: { average: number; count: number } | null }) {
-  const { course_count, lesson_count, duration_seconds, rating } = input;
+export function shareFacts(input: { course_count?: number; item_count?: number; lesson_count?: number; duration_seconds?: number; rating?: { average: number; count: number } | null }) {
+  const { course_count, item_count, lesson_count, duration_seconds, rating } = input;
   return [
     course_count ? `${course_count} ${course_count === 1 ? "curso" : "cursos"}` : "",
+    item_count ? `${item_count} ${item_count === 1 ? "item" : "itens"}` : "",
     lesson_count ? lessonCount(lesson_count) : "",
     duration_seconds ? courseDuration(duration_seconds) : "",
     rating ? `Nota ${ratingText(rating).visible}` : "",
@@ -120,7 +121,7 @@ export async function shareLogo(admin: SupabaseClient, path: string | null): Pro
   catch { return null; }
 }
 
-/** `key` é `catalogo` ou `curso-<slug>`; a versão vem de shareVersion, então o mesmo nome guarda sempre o mesmo conteúdo. */
+/** `key` é `catalogo`, `prateleira` ou `curso-<slug>`; a versão vem de shareVersion, então o mesmo nome guarda sempre o mesmo conteúdo. */
 export async function shareImage(d: Dependencies, admin: SupabaseClient, key: string, version: string, card: Omit<ShareCard, "logo">, logoPath: string | null, base: URL) {
   const storage = admin.storage.from(bucket), path = `share/${key}-${version}.png`;
   const stored = await storage.download(path);

@@ -4,7 +4,7 @@ import { HttpError, text, uuid } from "../_shared/http.ts";
 import { imageSize, matchesSignature } from "../_shared/files.ts";
 import { normalizeBrandSvg } from "./svg.ts";
 
-type Actor = { admin: SupabaseClient; userInfo: { id: string }; profile: { role: string } };
+export type Actor = { admin: SupabaseClient; userInfo: { id: string }; profile: { role: string } };
 const bucket = "icarus-brand";
 const types: Record<string, string | undefined> = { png: "image/png", webp: "image/webp", svg: "image/svg+xml" };
 // Logo horizontal, favicon quadrado e assinatura do certificado; o banco confere de novo tipo e caminho.
@@ -14,7 +14,7 @@ const rules = {
   icon: { webp: false, square: true, min: [180, 180], max: 4096, size: "ser quadrado, com pelo menos 180 × 180 px e no máximo 4096 px" },
   signature: { webp: false, square: false, min: [200, 60], max: 2000, size: "ter pelo menos 200 × 60 px e no máximo 2000 px de cada lado" },
 } as const;
-type Variant = keyof typeof rules;
+export type Variant = keyof typeof rules;
 const label: Record<Variant, string> = { light: "A logo", dark: "A logo", icon: "O ícone", signature: "A assinatura" };
 
 function variantOf(value: unknown): Variant {
@@ -27,7 +27,7 @@ function courseOf(variant: Variant, value: unknown) {
   return variant === "signature" && value != null ? uuid(value) : null;
 }
 // O banco confere de novo papel e AAL2; aqui só evita gravar no Storage por quem nunca poderia.
-function requireAdmin(a: Actor) {
+export function requireAdmin(a: Actor) {
   if (a.profile.role !== "admin") throw new HttpError(403, "FORBIDDEN", "Só administradores alteram a marca e a assinatura.");
 }
 
@@ -40,9 +40,9 @@ async function commit(a: Actor, variant: Variant, path: string | null, course: s
     : { logo_light: result?.logo_light ?? null, logo_dark: result?.logo_dark ?? null, icon: result?.icon ?? null, logo_light_ratio: result?.logo_light_ratio ?? null, logo_dark_ratio: result?.logo_dark_ratio ?? null };
 }
 
-export async function saveBrandLogo(a: Actor, form: FormData, preview: boolean) {
-  requireAdmin(a);
-  const variant = variantOf(form.get("variant")), rule = rules[variant], course = courseOf(variant, form.get("course_id")), file = form.get("file");
+/** O que dá para conferir antes do banco: arquivo, tipo pela extensão e MIME, tamanho e, em PNG e WebP, a assinatura do arquivo e as dimensões. */
+export async function checkBrandFile(variant: Variant, file: unknown, preview = false) {
+  const rule = rules[variant];
   if (!(file instanceof File)) throw new HttpError(422, "INVALID_INPUT", "Escolha o arquivo da imagem.");
   const type = types[file.name.split(".").pop()!.toLowerCase()];
   const svg = type === "image/svg+xml";
@@ -62,6 +62,14 @@ export async function saveBrandLogo(a: Actor, form: FormData, preview: boolean) 
     }
     if (variant !== "signature") ratio = size.width / size.height;
   }
+  return { type, svg, ratio };
+}
+
+export async function saveBrandLogo(a: Actor, form: FormData, preview: boolean) {
+  requireAdmin(a);
+  const variant = variantOf(form.get("variant")), course = courseOf(variant, form.get("course_id")), file = form.get("file") as File;
+  const { type, svg, ratio: measured } = await checkBrandFile(variant, file, preview);
+  let ratio = measured;
   // Autoriza e limita também a prévia antes de analisar um SVG enviado pelo navegador.
   const path = await rpc(a.admin, "app_brand_asset_begin", { p_actor_id: a.userInfo.id, p_variant: variant, p_content_type: type });
   const prefix = variant === "light" || variant === "dark" ? `logo/${variant}-` : `${variant}/`;

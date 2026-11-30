@@ -29,7 +29,7 @@ export const teamArticles: HelpArticle[] = [
         title: "O que há em cada grupo do menu",
         list: [
           "**Visão geral** traz o **Dashboard** e o **Analytics**.",
-          "**Conteúdo** reúne **Cursos e aulas**, **Materiais** e **Avaliações**.",
+          "**Conteúdo** reúne **Cursos e aulas**, **Materiais**, **Avaliações** e, para administradores, a **Prateleira**, que pode ter outro nome nesta plataforma.",
           "**Alunos e vendas** tem **Membros**, **Planos** e **Pedidos**.",
           "**Engajamento** concentra **Encontros ao vivo**, **Podcasts**, **Comunidade** e **Comentários de aula**.",
           "**Operações** traz **Suporte** e **Feedbacks dos alunos**.",
@@ -793,6 +793,85 @@ export const teamArticles: HelpArticle[] = [
     related: ["administracao-encontros", "modulos"],
   },
   {
+    slug: "administracao-prateleira",
+    category: "conteudo",
+    title: "Montar a Prateleira",
+    summary: "Cadastre as ferramentas que você indica, organize as categorias, escolha a ordem e dê nome à página.",
+    need: [
+      "Uma conta de administrador.",
+      "Para os alunos verem a página, ligue **Prateleira** em **Configurações** > **Módulos**.",
+    ],
+    sections: [
+      {
+        title: "Dar nome e frase",
+        intro: "O painel abre em **Conteúdo**, no item **Prateleira**. Se a página já tiver outro nome, o menu mostra esse nome.",
+        steps: [
+          "Em **Nome e apresentação**, escreva o **Nome**, com até 40 caracteres. Ele aparece no menu, no título da página, no Google e na imagem de compartilhamento.",
+          "Se quiser, escreva a **Frase de apresentação**, com até 200 caracteres. Ela aparece no topo da página.",
+          "Clique em **Salvar nome e frase** e espere a mensagem **Nome e frase salvos**. O menu troca de nome na hora.",
+        ],
+        note: "O endereço continua `/prateleira`, com qualquer nome.",
+      },
+      {
+        title: "Cadastrar um item",
+        steps: [
+          "Clique em **Novo item**.",
+          "Preencha **Nome**, **Link** e **Descrição de uma linha**. O link começa com `https://`.",
+          "Escolha o **Tipo** e, se quiser, a **Categoria**.",
+          "Em **Para que serve**, escreva até três usos, um em cada campo.",
+          "Se o item substitui uma ferramenta conhecida, escreva o nome dela em **Alternativa a**.",
+          "Em **Como começar**, escreva os primeiros passos ou os comandos. As quebras de linha aparecem como estão, em fonte monoespaçada.",
+          "Escolha o **Nível** e o **Custo** e escreva os **Requisitos** separados por vírgula, até 6.",
+          "Marque **Testado por mim** se você já usou o item, e **Comece por estas** para pôr o item na seção do topo da página.",
+          "Deixe o **Estado** em **Rascunho** para guardar sem mostrar, ou escolha **Publicado**.",
+          "Clique em **Salvar item** e espere a mensagem **Item cadastrado**.",
+        ],
+        note: "Quando o link é de um repositório do GitHub, como `https://github.com/dono/repositorio`, o item ganha a imagem do repositório, o número de estrelas e a data da última atualização. Os números chegam depois que alguém abre a página e se atualizam no máximo uma vez por dia.",
+      },
+      {
+        title: "Organizar as categorias",
+        intro: "As categorias viram o filtro da página, em ordem alfabética. Para os alunos, só aparece a categoria que tem item publicado.",
+        steps: [
+          "Em **Categorias**, escreva o nome em **Nova categoria** e clique em **Adicionar categoria**.",
+          "Para trocar o nome, clique em **Renomear**, escreva o novo nome em **Nome da categoria** e clique em **Salvar categoria**.",
+          "Para excluir, clique em **Excluir** e confirme. O botão só aparece na categoria sem itens.",
+        ],
+        note: "Cabem até 50 categorias, com até 40 caracteres cada e sem nomes repetidos.",
+      },
+      {
+        title: "Mudar a ordem",
+        steps: [
+          "Em **Itens**, clique em **Reordenar**.",
+          "Arraste o item pela alça até o novo lugar, ou use **Subir** e **Descer**.",
+          "A nova ordem é salva na hora e vale para a página.",
+        ],
+        note: "Em tela de toque, como no celular, a alça fica escondida. Use **Subir** e **Descer**.",
+      },
+      {
+        title: "Rascunho e publicação",
+        list: [
+          "Item em **Rascunho** fica só no painel. Para mostrar na página, clique em **Editar**, mude o **Estado** para **Publicado** e clique em **Salvar item**.",
+          "Para tirar um item da página sem perder o cadastro, volte o **Estado** para **Rascunho**.",
+          "Para apagar, abra o item, clique em **Excluir item** e confirme. A exclusão não pode ser desfeita.",
+          "Cabem até 200 itens.",
+        ],
+      },
+      {
+        title: "Quem vê a página",
+        list: [
+          "Os membros veem a página em `/app/prateleira`, pelo menu, com o nome que você deu.",
+          "Com o [portal público](/ajuda/portal-publico) ligado, os visitantes veem a página em `/prateleira`. Ela entra no sitemap e ganha imagem de compartilhamento.",
+          "Com a Prateleira ligada em **Módulos**, o botão **Ver a página** abre a página como o membro vê. Desligada, só o painel fica disponível, para você preparar tudo antes de ligar.",
+        ],
+      },
+    ],
+    trouble: [
+      ["As estrelas não atualizam", "A consulta ao GitHub roda no servidor no máximo uma vez por dia por item. Se o GitHub recusar, a página mantém o último número e tenta de novo depois. Quem cuida do servidor pode configurar um token do GitHub para aumentar o limite."],
+      ["Não consigo excluir uma categoria", "Mude os itens dela para outra categoria ou para Sem categoria e exclua de novo."],
+    ],
+    related: ["modulos", "portal-publico"],
+  },
+  {
     slug: "administracao-encontros",
     category: "conteudo",
     module: "live_events",
@@ -1268,7 +1347,7 @@ export const teamArticles: HelpArticle[] = [
       },
       {
         title: "Escolher a cor da marca",
-        intro: "A cor da marca é o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso do [portal público](/ajuda/portal-publico), com a logo branca e os textos em branco por cima.",
+        intro: "A cor da marca é o fundo da imagem que aparece ao compartilhar o link do catálogo ou de um curso do [portal público](/ajuda/portal-publico), com a logo branca e os textos em branco por cima. Ela também desenha os planos de fundo coloridos da [tela de acesso](/ajuda/tela-de-acesso).",
         steps: [
           "Em **Cor da marca**, clique numa das amostras ou digite o **Código da cor** no formato `#RRGGBB`, como `#1d4ed8`. Se preferir, use **Escolher no seletor**.",
           "Confira a prévia e o contraste do texto branco, que aparece logo abaixo.",
@@ -1286,7 +1365,83 @@ export const teamArticles: HelpArticle[] = [
       ["Aparece o aviso de que o nome mudou em outra sessão", "Outra pessoa alterou o nome enquanto você editava. Revise o texto e salve de novo."],
       ["A cor foi recusada", "O código precisa ter `#` e seis letras ou números, de 0 a 9 e de a a f, como `#1d4ed8`. Se a recusa citar o contraste, escolha um tom mais escuro."],
     ],
-    related: ["certificado-do-curso", "modulos", "portal-publico"],
+    related: ["certificado-do-curso", "modulos", "portal-publico", "tela-de-acesso"],
+  },
+  {
+    slug: "tela-de-acesso",
+    category: "configuracoes",
+    title: "Personalizar a tela de acesso",
+    summary: "Escolha o layout, o título, a descrição, o fundo e a logo da tela em que os alunos entram, criam a conta e recuperam a senha.",
+    need: ["Uma conta de administrador.", "Para usar uma imagem própria no fundo, um arquivo PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels."],
+    sections: [
+      {
+        title: "Escolher o layout",
+        steps: [
+          "No painel, clique em **Configurações** e abra a aba **Tela de acesso**.",
+          "Clique num dos cinco layouts: **Clássico**, **Moderno**, **Tela dividida**, **Tela cheia** ou **Flutuante**. A pré-visualização muda na hora.",
+          "Para trocar de lado o formulário e a área do título, ligue **Alternar disposição**.",
+        ],
+        note: "O **Clássico** mostra só o formulário, no centro da página, como a tela de entrar de antes. O título, a descrição e o plano de fundo não aparecem nele.",
+      },
+      {
+        title: "Escrever o título e a descrição",
+        steps: [
+          "Abra a aba **Textos**.",
+          "Escreva o **Título de destaque**, com até 100 caracteres, e a **Descrição**, com até 300. O contador abaixo de cada campo mostra quantos já foram usados, e as quebras de linha da descrição aparecem na tela.",
+          "Em **Cor do título e descrição**, escolha **Preto** ou **Branco**, a que der mais contraste com o fundo.",
+        ],
+        note: "Campo em branco some da tela de acesso.",
+      },
+      {
+        title: "Escolher o plano de fundo",
+        steps: [
+          "Abra a aba **Plano de fundo**.",
+          "Em **Planos de fundo**, clique numa das amostras: **Padrão**, **Anéis**, **Grade**, **Linhas**, **Pontos**, **Xadrez**, **Mosaico** ou **Gradiente**.",
+        ],
+        note: "O **Padrão** é um fundo escuro neutro. Os outros são coloridos e usam a **Cor da marca**, que aparece no alto da aba. Para trocá-la, clique em **Alterar a cor da marca**, que leva ao campo em [Plataforma e marca](/ajuda/marca-da-plataforma). Salvar com um fundo pronto apaga a imagem enviada; para voltar a ela, envie de novo.",
+      },
+      {
+        title: "Usar uma imagem própria no fundo",
+        steps: [
+          "Na aba **Plano de fundo**, em **Ou envie seu próprio arquivo**, clique em **Anexar imagem**.",
+          "Escolha um arquivo PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB. Enquanto aparece **Otimizando a imagem…**, a plataforma reduz o peso do arquivo sem perda visível.",
+          "A imagem entra nas amostras como **Imagem**, já marcada, e aparece na pré-visualização. Clique em **Salvar**.",
+        ],
+        note: "Só a versão otimizada é enviada, e ela precisa ficar com até 500 KB. A imagem cobre a área do título e pode ser cortada nas bordas, conforme o tamanho da tela. Se clicar num fundo pronto antes de salvar, a imagem não é enviada.",
+      },
+      {
+        title: "Trocar a logo da tela de acesso",
+        steps: [
+          "Abra a aba **Logotipo**. A linha mostra qual logo está em uso, **Logo de Plataforma e marca** ou **Logo exclusiva da tela de acesso**.",
+          "Clique em **Trocar logo**, o ícone de lápis, e escolha um arquivo SVG, PNG ou WebP de até 500 KB. PNG e WebP precisam de pelo menos 240 × 60 px.",
+          "Confira o nome do arquivo na linha e a logo na pré-visualização e clique em **Salvar**.",
+        ],
+        note: "A logo enviada aqui vale só para a tela de acesso, nos dois temas. Para voltar à logo de [Plataforma e marca](/ajuda/marca-da-plataforma), a colorida no tema claro e a branca no escuro, clique em **Remover logo exclusiva**, o ícone de lixeira, e salve.",
+      },
+      {
+        title: "Conferir e salvar",
+        steps: [
+          "Confira a **Pré-visualização**, que mostra a tela de entrar com as alterações. Para ver no tamanho da janela, clique em **Visualizar em tela cheia**.",
+          "Clique em **Salvar** e espere a mensagem **Tela de acesso salva**. O layout, os textos, o fundo e a logo são gravados de uma vez.",
+        ],
+        note: "**Cancelar** descarta o que ainda não foi salvo e volta à tela publicada.",
+      },
+      {
+        title: "Onde a personalização aparece",
+        list: [
+          "Nas sete telas de acesso: entrar, criar conta, esqueci a senha, nova senha, confirmar email, primeira senha do convite e código de segurança.",
+          "O questionário **Complete seu perfil**, do primeiro acesso, continua com a moldura própria.",
+          "Nos layouts com área de título, a logo fica acima do formulário; no **Clássico**, no topo da página, como antes. Com o [portal público](/ajuda/portal-publico) ligado, ela leva ao catálogo.",
+          "No celular, nos layouts com área de título, essa área vira uma faixa no topo, só com o título, e o formulário vem logo abaixo. Na **Tela cheia** e no **Flutuante**, a faixa vale também no tablet, abaixo de 960 px de largura, para o título não ficar espremido ao lado do formulário.",
+        ],
+      },
+    ],
+    trouble: [
+      ["A tela de entrada não mudou", "Instalações anteriores à versão 2.18.0 ficam no **Clássico** até alguém salvar a personalização. Escolha o layout e clique em **Salvar**."],
+      ["O título ficou difícil de ler", "Troque a **Cor do título e descrição** ou o plano de fundo e confira na pré-visualização antes de salvar."],
+      ["A imagem foi recusada", "O plano de fundo aceita PNG, JPG ou WebP com pelo menos 1920 × 1080 pixels e até 20 MB; GIF não é aceito. Depois de otimizada, a imagem precisa ficar com até 500 KB. Se a recusa citar o peso, exporte a imagem de novo em JPG ou WebP, com mais compressão, e envie outra vez. A imagem também é recusada quando, mesmo otimizada, passa de 4096 px em qualquer lado, seja panorama ou não. Nesse caso, recorte ou reduza a imagem e envie de novo."],
+    ],
+    related: ["marca-da-plataforma", "portal-publico"],
   },
   {
     slug: "modulos",
@@ -1312,6 +1467,7 @@ export const teamArticles: HelpArticle[] = [
           "**Suporte** fecha a abertura e o acompanhamento de chamados pelos alunos. Eles deixam de ver também os chamados em andamento, então resolva os abertos antes de desligar.",
           "**Central de ajuda** esconde esta central dos alunos. A equipe continua vendo.",
           "**Feedback dos alunos** tira o botão de feedback do topo.",
+          "**Prateleira** mostra as ferramentas e os repositórios indicados pela equipe. Ela começa desligada, e o nome, a frase e os itens ficam em **Conteúdo**, no painel, como explica [Montar a Prateleira](/ajuda/administracao-prateleira).",
         ],
       },
       {
@@ -1354,6 +1510,7 @@ export const teamArticles: HelpArticle[] = [
         title: "O que o visitante vê",
         list: [
           "No topo, a sua marca, **Entrar** e, se o cadastro estiver aberto, **Criar conta**.",
+          "Com a [Prateleira](/ajuda/modulos) ligada, o topo das páginas públicas mostra também **Cursos** e o nome dela, e a página dela abre para visitantes em `/prateleira`.",
           "Na página inicial, o catálogo com os cursos publicados, cada um com capa, nome, descrição curta e nota, e a busca.",
           "Na página de cada curso, a ementa, a aula de prévia em destaque com **Assistir à prévia**, a nota média, os depoimentos marcados e os planos que liberam o curso, com o botão de compra de cada um.",
           "As aulas fechadas aparecem com cadeado. Clicar numa delas leva à tela de entrar e, depois do login, de volta à aula.",

@@ -1,6 +1,6 @@
 # Dicionário de dados do Icarus
 
-**56 tabelas e 394 colunas** nos esquemas `public` e `app_private`.
+**58 tabelas e 420 colunas** nos esquemas `public` e `app_private`.
 
 Veja o [mapa técnico](architecture.md) para localizar os fluxos e visualizar os relacionamentos. Este inventário descreve a estrutura das tabelas da aplicação. Os esquemas gerenciados pelo Supabase, `auth` e `storage`, aparecem quando são destino de uma chave estrangeira.
 
@@ -68,10 +68,31 @@ RLS ativada.
 | `portal_enabled` | `boolean` | Não | `false` |
 | `portal_title` | `text` | Não | `'Cursos'::text` |
 | `portal_subtitle` | `text` | Não | `''::text` |
+| `access_layout` | `text` | Não | `'split'::text` |
+| `access_flipped` | `boolean` | Não | `false` |
+| `access_title` | `text` | Não | `''::text` |
+| `access_description` | `text` | Não | `''::text` |
+| `access_text_color` | `text` | Não | `'white'::text` |
+| `access_background` | `text` | Não | `'default'::text` |
+| `access_background_path` | `text` | Sim | — |
+| `access_logo_path` | `text` | Sim | — |
+| `access_logo_ratio` | `double precision` | Sim | — |
+| `shelf_name` | `text` | Não | `'Prateleira'::text` |
+| `shelf_intro` | `text` | Não | `''::text` |
 
 **Chaves e restrições**
 
 - `installation_brand_pkey` — `PRIMARY KEY (singleton)`
+- `installation_brand_access_background_check` — `CHECK ((access_background = ANY (ARRAY['default'::text, 'rings'::text, 'grid'::text, 'lines'::text, 'dots'::text, 'checker'::text, 'mosaic'::text, 'gradient'::text, 'image'::text])))`
+- `installation_brand_access_background_path_check` — `CHECK ((access_background_path ~ '^access/background-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$'::text))`
+- `installation_brand_access_description_check` — `CHECK ((char_length(access_description) <= 300))`
+- `installation_brand_access_image_check` — `CHECK (((access_background = 'image'::text) = (access_background_path IS NOT NULL)))`
+- `installation_brand_access_layout_check` — `CHECK ((access_layout = ANY (ARRAY['classic'::text, 'modern'::text, 'split'::text, 'full'::text, 'floating'::text])))`
+- `installation_brand_access_logo_check` — `CHECK (((access_logo_path IS NULL) = (access_logo_ratio IS NULL)))`
+- `installation_brand_access_logo_path_check` — `CHECK ((access_logo_path ~ '^access/logo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp|svg)$'::text))`
+- `installation_brand_access_logo_ratio_check` — `CHECK (((access_logo_ratio >= ((1.0 / (4096)::numeric))::double precision) AND (access_logo_ratio <= (4096)::double precision)))`
+- `installation_brand_access_text_color_check` — `CHECK ((access_text_color = ANY (ARRAY['black'::text, 'white'::text])))`
+- `installation_brand_access_title_check` — `CHECK ((char_length(access_title) <= 100))`
 - `installation_brand_brand_color_check` — `CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text))`
 - `installation_brand_icon_check` — `CHECK ((icon ~ '^icon/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'::text))`
 - `installation_brand_logo_dark_check` — `CHECK ((logo_dark ~ '^logo/dark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp)$'::text))`
@@ -80,6 +101,8 @@ RLS ativada.
 - `installation_brand_portal_subtitle_check` — `CHECK ((char_length(portal_subtitle) <= 200))`
 - `installation_brand_portal_title_check` — `CHECK (((char_length(portal_title) >= 1) AND (char_length(portal_title) <= 80)))`
 - `installation_brand_revision_check` — `CHECK ((revision >= 0))`
+- `installation_brand_shelf_intro_check` — `CHECK ((char_length(shelf_intro) <= 200))`
+- `installation_brand_shelf_name_check` — `CHECK (((char_length(shelf_name) >= 1) AND (char_length(shelf_name) <= 40)))`
 - `installation_brand_singleton_check` — `CHECK (singleton)`
 
 ## `app_private.installation_modules`
@@ -94,7 +117,7 @@ RLS ativada.
 **Chaves e restrições**
 
 - `installation_modules_pkey` — `PRIMARY KEY (key)`
-- `installation_modules_key_check` — `CHECK ((key = ANY (ARRAY['community'::text, 'materials'::text, 'podcasts'::text, 'ranking'::text, 'live_events'::text, 'support'::text, 'help'::text, 'feedback'::text])))`
+- `installation_modules_key_check` — `CHECK ((key = ANY (ARRAY['community'::text, 'materials'::text, 'podcasts'::text, 'ranking'::text, 'live_events'::text, 'support'::text, 'help'::text, 'feedback'::text, 'shelf'::text])))`
 
 ## `app_private.local_demo_guard`
 
@@ -1218,6 +1241,70 @@ RLS ativada.
 **Índices adicionais**
 
 - `CREATE INDEX sections_parent ON public.sections USING btree (module_id, order_index, id)`
+
+## `public.shelf_categories`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `id` | `uuid` | Não | `gen_random_uuid()` |
+| `name` | `text` | Não | — |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `shelf_categories_pkey` — `PRIMARY KEY (id)`
+- `shelf_categories_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 40)))`
+
+**Índices adicionais**
+
+- `CREATE UNIQUE INDEX shelf_categories_name_key ON public.shelf_categories USING btree (lower(name))`
+
+## `public.shelf_items`
+
+RLS ativada.
+
+| Coluna | Tipo PostgreSQL | Aceita nulo | Padrão |
+| --- | --- | --- | --- |
+| `id` | `uuid` | Não | `gen_random_uuid()` |
+| `name` | `text` | Não | — |
+| `url` | `text` | Não | — |
+| `kind` | `text` | Não | — |
+| `category_id` | `uuid` | Sim | — |
+| `description` | `text` | Não | — |
+| `uses` | `text[]` | Não | `'{}'::text[]` |
+| `alternative_to` | `text` | Não | `''::text` |
+| `getting_started` | `text` | Não | `''::text` |
+| `level` | `text` | Não | `'easy'::text` |
+| `requirements` | `text[]` | Não | `'{}'::text[]` |
+| `cost` | `text` | Não | `'free'::text` |
+| `tested` | `boolean` | Não | `false` |
+| `featured` | `boolean` | Não | `false` |
+| `status` | `text` | Não | `'draft'::text` |
+| `order_index` | `integer` | Não | `0` |
+| `github_repo` | `text` | Sim | `NULLIF(regexp_replace("substring"(url, '^https://(?:www\.)?github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99})(?:[/?#]\|$)'::text), '\.git$'::text, ''::text), ''::text)` |
+| `github_stars` | `integer` | Sim | — |
+| `github_pushed_at` | `timestamp with time zone` | Sim | — |
+| `github_checked_at` | `timestamp with time zone` | Sim | — |
+| `created_at` | `timestamp with time zone` | Não | `now()` |
+
+**Chaves e restrições**
+
+- `shelf_items_pkey` — `PRIMARY KEY (id)`
+- `shelf_items_category_id_fkey` — `FOREIGN KEY (category_id) REFERENCES public.shelf_categories(id) ON DELETE RESTRICT`
+- `shelf_items_alternative_to_check` — `CHECK ((char_length(alternative_to) <= 80))`
+- `shelf_items_cost_check` — `CHECK ((cost = ANY (ARRAY['free'::text, 'freemium'::text, 'paid'::text])))`
+- `shelf_items_description_check` — `CHECK (((char_length(description) >= 1) AND (char_length(description) <= 200)))`
+- `shelf_items_getting_started_check` — `CHECK ((char_length(getting_started) <= 1000))`
+- `shelf_items_github_stars_check` — `CHECK ((github_stars >= 0))`
+- `shelf_items_kind_check` — `CHECK ((kind = ANY (ARRAY['app'::text, 'skill'::text, 'terminal'::text, 'library'::text, 'model'::text, 'components'::text, 'mcp'::text, 'plugin'::text, 'data'::text, 'tool'::text])))`
+- `shelf_items_level_check` — `CHECK ((level = ANY (ARRAY['easy'::text, 'medium'::text, 'advanced'::text])))`
+- `shelf_items_name_check` — `CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))`
+- `shelf_items_requirements_check` — `CHECK ((cardinality(requirements) <= 6))`
+- `shelf_items_status_check` — `CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))`
+- `shelf_items_url_check` — `CHECK (((char_length(url) <= 500) AND (url ~ '^https://[^\s/?#@]+([/?#]\S*)?$'::text)))`
+- `shelf_items_uses_check` — `CHECK ((cardinality(uses) <= 3))`
 
 ## `public.spaces`
 

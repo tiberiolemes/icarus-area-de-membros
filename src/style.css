@@ -733,6 +733,11 @@ h2 > a,
   border-radius: 8px;
   font-size: 14px;
 }
+/* Nome sem espaço, como o da Prateleira com 40 caracteres seguidos, quebra dentro do item em vez de passar da lateral. */
+:is(.sidebar, .drawer) nav .rail-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .sidebar nav a:hover,
 .drawer nav a:hover {
   background: var(--ic-surface-muted);

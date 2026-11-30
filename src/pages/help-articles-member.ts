@@ -464,6 +464,56 @@ export const memberArticles: HelpArticle[] = [
     related: ["recursos-da-aula", "assinatura"],
   },
   {
+    slug: "prateleira",
+    category: "cursos-e-aulas",
+    module: "shelf",
+    title: "Encontrar ferramentas na Prateleira",
+    summary: "A página reúne as ferramentas e os repositórios indicados pela equipe, com busca, filtros e um pedido pronto para a sua IA conferir cada item.",
+    sections: [
+      {
+        title: "Abrir a página",
+        intro: "Clique em **Prateleira** no menu. A equipe pode ter dado outro nome à página na sua plataforma, como Ferramentas, e é esse nome que aparece no menu e no título. Quando a plataforma abre os cursos ao público, a página também fica no topo do catálogo, ao lado de **Cursos**.",
+      },
+      {
+        title: "Buscar e filtrar",
+        steps: [
+          "Digite no campo **Buscar por nome, uso ou requisito** e aperte Enter. A busca olha o nome, a descrição, os usos, a alternativa, os requisitos, a categoria e o tipo, sem diferenciar acento nem maiúscula.",
+          "Para ver uma categoria só, escolha na lista **Todas as categorias**. As listas **Todos os tipos** e **Todos os níveis** fazem o mesmo com o tipo, como App, Skill ou Ferramenta, e com o nível Fácil, Médio ou Avançado.",
+          "Marque **Sem custo** para ver só os itens grátis e **Só os testados** para ver só os que têm o selo **Testado por mim**.",
+          "Confira em **Mostrando X de Y** quantos itens passam pela busca e pelos filtros, que valem juntos.",
+        ],
+        note: "Se nenhum item aparecer, clique em **Limpar filtros** para ver a lista inteira de novo.",
+      },
+      {
+        title: "Ler um item",
+        list: [
+          "**Comece por estas** reúne no topo as indicações para quem está começando. As demais ficam em **Outras indicações**.",
+          "O selo **Testado por mim** marca o que a equipe já usou.",
+          "**Alternativa a** diz qual ferramenta conhecida o item substitui.",
+          "**Para que serve** lista até três usos.",
+          "**Como começar** traz os primeiros passos, como os comandos de instalação, do jeito que a equipe escreveu.",
+          "**Precisa de** mostra o nível e o que você precisa ter antes, como uma conta ou um programa instalado.",
+          "A última linha mostra o custo (Grátis, Freemium ou Pago). Nos repositórios do GitHub, ela também mostra as estrelas e a data da última atualização, atualizadas uma vez por dia, e o cartão ganha a imagem do repositório.",
+        ],
+      },
+      {
+        title: "Abrir, copiar o link ou o pedido para a sua IA",
+        list: [
+          "**Abrir** leva ao site do item numa nova aba.",
+          "**Copiar link** copia o endereço do item. O cartão confirma com **Link copiado.**",
+          "**Copiar pedido de verificação para a sua IA** copia um texto pronto com o nome e o link do item, para colar no assistente de IA que você usa antes de instalar. O cartão confirma com **Pedido copiado. Cole na sua IA.**",
+        ],
+        note: "O pedido pergunta o que o item faz e se resolve o que você precisa, se o projeto está ativo, que acessos ele pede e se algum é arriscado, quanto custa, inclusive serviços pagos que usa por trás, e como instalar com segurança.",
+        warn: "Se o navegador bloquear a área de transferência, o cartão avisa e nada é copiado. Libere a permissão nas configurações do site e tente de novo.",
+      },
+    ],
+    trouble: [
+      ["A Prateleira não aparece no menu", "A equipe ainda não ligou o recurso nesta plataforma."],
+      ["Um item não mostra estrelas", "Só repositórios do GitHub têm estrelas e data. Num item novo, os números aparecem depois da primeira consulta ao GitHub."],
+    ],
+    related: ["conhecer-a-plataforma", "cursos"],
+  },
+  {
     slug: "certificados",
     category: "cursos-e-aulas",
     title: "Emitir, baixar e validar um certificado",

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useSearchParams } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { RouteFocus } from "./ui";
 
@@ -99,4 +99,39 @@ it("mantém o foco no título quando a consulta substitui o cabeçalho provisór
   fireEvent.click(screen.getByRole("button", { name: "Concluir consulta" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Título definitivo" })).toHaveFocus());
   expect(document.title).toBe("Título definitivo · Icarus");
+});
+
+it("lista e caixa de filtro na mesma tela mantêm o foco no controle e a rolagem; Próxima volta ao título", async () => {
+  const scroll = vi.fn();
+  vi.stubGlobal("scrollTo", scroll);
+  function Filters() {
+    const [params, setParams] = useSearchParams();
+    return <>
+      <h1 tabIndex={-1}>Lista</h1>
+      <select aria-label="Filtrar por tipo" value={params.get("tipo") ?? ""} onChange={(event) => setParams({ tipo: event.target.value })}>
+        <option value="">Todos</option><option value="app">App</option>
+      </select>
+      <label><input type="checkbox" checked={params.has("gratis")} onChange={() => setParams({ gratis: "1" })} />Sem custo</label>
+      <button onClick={() => setParams({ page: "2" })}>Próxima</button>
+    </>;
+  }
+  render(<MemoryRouter><main id="main"><RouteFocus /><Filters /></main></MemoryRouter>);
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Lista" })).toHaveFocus());
+  scroll.mockClear();
+  const select = screen.getByRole("combobox", { name: "Filtrar por tipo" });
+  select.focus();
+  fireEvent.change(select, { target: { value: "app" } });
+  await waitFor(() => expect(select).toHaveValue("app"));
+  expect(select).toHaveFocus();
+  const box = screen.getByRole("checkbox", { name: "Sem custo" });
+  box.focus();
+  fireEvent.click(box);
+  await waitFor(() => expect(box).toBeChecked());
+  expect(box).toHaveFocus();
+  expect(scroll).not.toHaveBeenCalled();
+  const next = screen.getByRole("button", { name: "Próxima" });
+  next.focus();
+  fireEvent.click(next);
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Lista" })).toHaveFocus());
+  expect(scroll).toHaveBeenCalledWith(0, 0);
 });

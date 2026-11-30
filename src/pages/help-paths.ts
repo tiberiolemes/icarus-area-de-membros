@@ -23,6 +23,7 @@ const screenHelp: [RegExp, string][] = [
   [/^\/app\/cursos/, "cursos"],
   [/^\/app\/materiais/, "materiais"],
   [/^\/app\/podcasts/, "podcasts"],
+  [/^\/app\/prateleira/, "prateleira"],
   [/^\/app\/certificados/, "certificados"],
   [/^\/app\/ranking/, "ranking"],
   [/^\/app\/encontros-ao-vivo/, "encontros"],

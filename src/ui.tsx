@@ -727,8 +727,9 @@ export function RouteFocus({ name = "Icarus" }: { name?: string }) {
   }, [name]);
   const previousPath = useRef(pathname);
   useEffect(() => {
+    // Busca, lista e caixa de filtro só mudam o endereço da mesma tela: o foco fica no controle e a rolagem também.
     const searching = previousPath.current === pathname && navigation !== "POP" &&
-      document.activeElement?.closest('form[role="search"]');
+      document.activeElement?.closest('form[role="search"], select, input[type="checkbox"]');
     previousPath.current = pathname;
     let observer: MutationObserver | undefined;
     if (!searching) {

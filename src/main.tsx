@@ -19,6 +19,8 @@ import { NotificationHistory } from "./pages/notifications";
 import { seedPortalData } from "./portal-data";
 import "./style.css";
 import "./portal.css";
+// Global como o portal.css: o HTML estático da Edge portal usa as mesmas classes.
+import "./shelf.css";
 
 function MemberNotifications() {
   const { data } = useBootstrap();
@@ -33,6 +35,8 @@ function MemberRanking() {
 const PortalHome = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalHome })));
 const PortalCourse = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalCourse })));
 const PortalLesson = lazy(() => import("./pages/portal").then((m) => ({ default: m.PortalLesson })));
+const PortalShelf = lazy(() => import("./pages/shelf").then((m) => ({ default: m.PortalShelf })));
+const MemberShelf = lazy(() => import("./pages/shelf").then((m) => ({ default: m.MemberShelf })));
 // A ajuda carrega o texto de todos os artigos: só entra quando alguém abre a Central.
 const Help = lazy(() => import("./pages/help").then((m) => ({ default: m.Help })));
 const Ranking = lazy(() => import("./pages/ranking").then((m) => ({ default: m.Ranking })));
@@ -172,6 +176,7 @@ function App() {
                 <Route path="/" element={<PortalHome />} />
                 <Route path="/cursos/:curso" element={<PortalCourse />} />
                 <Route path="/cursos/:curso/:modulo/:aula" element={<PortalLesson />} />
+                <Route path="/prateleira" element={<PortalShelf />} />
                 <Route path="/entrar" element={<Access mode="login" />} />
                 <Route path="/cadastro" element={<Access mode="register" />} />
                 <Route path="/recuperar" element={<Access mode="forgot" />} />
@@ -230,6 +235,7 @@ function App() {
                   <Route path="materiais" element={<Materials />} />
                   <Route path="materiais/:pasta" element={<Materials />} />
                   <Route path="podcasts" element={<Podcasts />} />
+                  <Route path="prateleira" element={<MemberShelf />} />
                   <Route path="certificados" element={<Certificates />} />
                   <Route path="ranking" element={<MemberRanking />} />
                   <Route path="encontros-ao-vivo" element={<Events />} />

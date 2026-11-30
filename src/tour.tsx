@@ -61,6 +61,11 @@ const steps = [
     body: "Abra o destaque ou busque pelo título no acervo. No episódio, escolha um capítulo para avançar e use Marcar como assistido para salvar a indicação na sua conta.",
   },
   {
+    target: "shelf",
+    title: "Encontre uma ferramenta",
+    body: "Busque pelo nome ou pelo uso e combine os filtros de categoria, tipo, nível, custo e testados. Em cada item, Abrir leva ao site, Copiar link copia o endereço e Copiar pedido de verificação para a sua IA copia um texto pronto para a sua IA conferir o item antes de instalar.",
+  },
+  {
     target: "admin-podcasts",
     title: "Gerencie os episódios",
     body: "Use Novo episódio para cadastrar um vídeo ou Editar para rever um episódio salvo. O estado Publicado exibe o episódio no acervo. Somente um episódio publicado pode ficar em destaque por vez.",

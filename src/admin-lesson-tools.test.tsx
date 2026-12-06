@@ -94,3 +94,22 @@ it("duplica a aula como rascunho no fim da mesma seção", async () => {
     title: "Exercício (cópia)", slug: "exercicio-copia", section_id: "s", order_index: 1, status: "draft", video_id: null,
   });
 });
+
+it("falha no meio da importação: informa quantas foram criadas e tira da lista as que já existem", async () => {
+  vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const name = String(input).split("/").at(-1)!, body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+    calls.push({ name, body });
+    if (name === "app_admin_default_section") return Response.json("auto-nova");
+    if (name === "app_admin_save") return body.p_data.title === "Terceira"
+      ? Response.json({ message: "Falha ao gravar." }, { status: 500 })
+      : Response.json({ id: "nova" });
+    return Response.json({ items: rows[body.p_entity] ?? [], total: (rows[body.p_entity] ?? []).length, page: 1, page_size: 20 });
+  });
+  show();
+  const module = (await screen.findByRole("heading", { name: /Módulo vazio/ })).closest("section")!;
+  fireEvent.click(within(module).getByRole("button", { name: "Importar lista de aulas" }));
+  fireEvent.change(await screen.findByLabelText("Títulos das aulas"), { target: { value: "Primeira\nSegunda\nTerceira\nQuarta" } });
+  fireEvent.click(screen.getByRole("button", { name: "Criar aulas" }));
+  expect(await screen.findByText(/2 de 4 aulas foram criadas/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Títulos das aulas")).toHaveValue("Terceira\nQuarta");
+});

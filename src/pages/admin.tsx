@@ -799,7 +799,7 @@ function Structure({ course }: { course: Row }) {
                       </button>
                       <ImportLessons
                         moduleId={module.id}
-                        start={nextOrder(courseLessons.filter((lesson) => lesson.section_id === loose?.id))}
+                        start={nextOrder(courseLessons.filter((lesson) => ownSections.some((section) => section.id === lesson.section_id)))}
                         slugs={courseLessons.map((lesson) => text(lesson, "slug"))}
                         after={async () => { await Promise.all([sections.refetch(), lessons.refetch()]); }}
                       />
@@ -915,8 +915,8 @@ function Structure({ course }: { course: Row }) {
                     courseLessons.filter((lesson) => lesson.section_id === currentRow.section_id),
                     new Set(courseLessons.map((lesson) => text(lesson, "slug"))),
                   );
+                  // O editor continua aberto: alteração ainda não salva não se perde.
                   await lessons.refetch();
-                  setSelected(null);
                 }}
               >
                 Duplicar aula

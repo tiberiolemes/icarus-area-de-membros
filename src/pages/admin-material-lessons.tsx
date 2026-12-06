@@ -236,7 +236,9 @@ export function LessonMaterials({ lessonId }: { lessonId: string }) {
           onSave={async (data) => {
             const row = available.find((item) => item.id === String(data.get("material") ?? ""));
             if (!row) return;
-            await save("materials", row.id, { lesson_ids: [...((row.lesson_ids as string[] | undefined) ?? []), lessonId] });
+            // O RPC substitui o conjunto inteiro: parte dos vínculos atuais do servidor, não do cache da tela.
+            const current = (await materials.refetch()).data?.find((item) => item.id === row.id) ?? row;
+            await save("materials", row.id, { lesson_ids: [...new Set([...((current.lesson_ids as string[] | undefined) ?? []), lessonId])] });
             announce("Material anexado à aula.");
           }}
         >

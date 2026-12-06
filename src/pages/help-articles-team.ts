@@ -241,7 +241,7 @@ export const teamArticles: HelpArticle[] = [
           "O **Endereço (slug)** do módulo e da aula também é montado sozinho a partir do título. Seções não têm endereço.",
           "**Posição na lista** define a ordem. O menor número aparece primeiro, a partir de 0, e o item novo já vem com a primeira posição livre, no fim da lista. Para mudar depois, edite o número ou use **Reordenar**, arrastando ou com as setas.",
           "**Importar lista de aulas**, dentro do módulo, cria várias aulas de uma vez: digite um título por linha, até 50. Todas entram como rascunho, na ordem digitada, e você completa vídeo e descrição depois.",
-          "**Duplicar aula**, no editor da aula, cria uma cópia em rascunho com o título seguido de (cópia), a descrição e o tipo da original, sem vídeo nem materiais.",
+          "**Duplicar aula**, no editor da aula, cria uma cópia em rascunho com o título seguido de (cópia), a descrição e o tipo da original, sem vídeo, áudio nem materiais. O editor continua aberto, e o que você alterou nele sem salvar não entra na cópia.",
         ],
       },
       {

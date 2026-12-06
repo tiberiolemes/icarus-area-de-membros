@@ -38,15 +38,26 @@ export function ImportLessons({ moduleId, start, slugs, after }: {
         label="Criar aulas"
         successMessage=""
         secondaryAction={<button type="button" onClick={() => setOpen(false)}>Cancelar</button>}
-        onSave={async (data) => {
+        onSave={async (data, form) => {
           const titles = String(data.get("lines") ?? "").split("\n").map((line) => line.trim().slice(0, 200)).filter(Boolean);
           if (!titles.length) throw new Error("Digite ao menos um título.");
           if (titles.length > MAX_LINES) throw new Error(`Importe até ${MAX_LINES} aulas por vez.`);
           const section = await rpc<string>("app_admin_default_section", { p_module_id: moduleId });
           const taken = new Set(slugs);
-          // Em sequência: a ordem das posições é a ordem da lista, e uma falha para no ponto em que parou.
-          for (const [index, title] of titles.entries())
-            await save("lessons", null, draftLesson(title, freeSlug(title, taken), start + index, { section_id: section }));
+          let created = 0;
+          try {
+            // Em sequência: a ordem das posições é a ordem da lista, e uma falha para no ponto em que parou.
+            for (const [index, title] of titles.entries()) {
+              await save("lessons", null, draftLesson(title, freeSlug(title, taken), start + index, { section_id: section }));
+              created++;
+            }
+          } catch (err) {
+            if (!created) throw err;
+            // As já criadas saem da caixa: tentar de novo não as recria.
+            form.querySelector<HTMLTextAreaElement>("textarea[name=lines]")!.value = titles.slice(created).join("\n");
+            await after();
+            throw new Error(`${created} de ${titles.length} aulas foram criadas. As que faltam continuam na lista; tente de novo. ${err instanceof Error ? err.message : ""}`.trim());
+          }
           await after();
           setOpen(false);
         }}

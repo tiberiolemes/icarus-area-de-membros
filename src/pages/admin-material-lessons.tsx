@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { cache, errorMessage, rpc } from "../api";
 import { Dropzone } from "../dropzone";
 import { overLimit } from "../optimize";
-import { Action, Empty, Field, FormDraftReady, Notice, QueryState } from "../ui";
+import { Action, Empty, Field, Form, FormDraftReady, Notice, QueryState } from "../ui";
 import { hints, sendFile, Upload } from "../upload";
 import { statusName } from "./community";
 import { materialSize, materialTypes, save, text, useAll, type Row } from "./admin-data";
@@ -116,6 +116,8 @@ export function LessonMaterials({ lessonId }: { lessonId: string }) {
     status = useRef<HTMLParagraphElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const linked = (materials.data ?? []).filter((row) => (row.lesson_ids as string[] | undefined)?.includes(lessonId));
+  // Materiais já cadastrados que ainda não estão nesta aula (arquivados ficam de fora).
+  const available = (materials.data ?? []).filter((row) => row.status !== "archived" && !linked.some((item) => item.id === row.id));
   const publish = (id: string, file: File) => save("materials", id, { status: "published", file_type: file.type });
   // O botão usado some da lista: o foco vai para a confirmação.
   const announce = (message: string) => {
@@ -226,6 +228,28 @@ export function LessonMaterials({ lessonId }: { lessonId: string }) {
           </ul>
         ) : <Empty>Nenhum material nesta aula.</Empty>}
       </QueryState>
+      {available.length > 0 && (
+        <Form
+          className="lesson-materials-attach"
+          label="Anexar à aula"
+          successMessage=""
+          onSave={async (data) => {
+            const row = available.find((item) => item.id === String(data.get("material") ?? ""));
+            if (!row) return;
+            // O RPC substitui o conjunto inteiro: parte dos vínculos atuais do servidor, não do cache da tela.
+            const current = (await materials.refetch()).data?.find((item) => item.id === row.id) ?? row;
+            await save("materials", row.id, { lesson_ids: [...new Set([...((current.lesson_ids as string[] | undefined) ?? []), lessonId])] });
+            announce("Material anexado à aula.");
+          }}
+        >
+          <Field label="Anexar material já cadastrado">
+            <select name="material" defaultValue="" required>
+              <option value="" disabled>Escolha um material</option>
+              {available.map((row) => <option key={row.id} value={row.id}>{text(row, "name")}</option>)}
+            </select>
+          </Field>
+        </Form>
+      )}
       <Dropzone
         label="Adicionar material"
         hint={hints.material}

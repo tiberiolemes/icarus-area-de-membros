@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.20.0 · 2026-12-06
+
+- Ao criar módulo, seção ou aula, **Posição na lista** já vem com a primeira posição livre entre os irmãos, em vez de 0. Antes, itens criados em sequência ficavam todos em 0 e a ordem na lista era arbitrária. O campo ganha uma frase explicando que o menor número aparece primeiro, a partir de 0.
+- Dentro de cada módulo, **Importar lista de aulas** cria várias aulas de uma vez a partir de uma lista de títulos, um por linha, até 50. Elas entram como rascunho, na ordem digitada, com endereço (slug) sem repetição.
+- No editor de uma aula, **Duplicar aula** cria uma cópia em rascunho na mesma seção, com título, descrição e tipo da original, sem vídeo nem materiais.
+- Em **Materiais da aula**, **Anexar material já cadastrado** vincula à aula um material da biblioteca, mantendo os vínculos que ele já tem com outras aulas.
+- A Central de ajuda atualiza o artigo de criação de curso com a posição sugerida, a importação, a duplicação e o anexo de material já cadastrado.
+- Para atualizar da 2.19.1, publique só o frontend. Nenhuma migration nem Edge Function muda.
+
 ## 2.19.1 · 2026-11-30
 
 - Em **Entrar**, clicar no botão antes de a verificação de segurança terminar não apaga mais a senha digitada nem reinicia a verificação. Aparece o aviso "Conclua a verificação de segurança e tente novamente. Se ela não aparecer, recarregue a página.", e basta clicar de novo quando ela terminar, sem digitar a senha outra vez. O envio que chega ao servidor continua limpando a senha e renovando a verificação, como antes.

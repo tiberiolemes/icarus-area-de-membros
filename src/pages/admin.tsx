@@ -99,6 +99,7 @@ import "./admin-commercial.css";
 import { AdminSurface } from "./admin-surface";
 import { materialSize, materialTypes, save, text, useAll, type Row } from "./admin-data";
 import { LessonLinks, LessonMaterials } from "./admin-material-lessons";
+import { duplicateLesson, ImportLessons } from "./admin-lesson-tools";
 import { Archive, DangerZone, useDeletedNotice } from "./admin-delete";
 import { BunnyPicker } from "./admin-bunny-picker";
 import { DragOrder, OrderControl, useDragOrder } from "./admin-drag";
@@ -582,6 +583,10 @@ function StructureActions({
     </div>
   );
 }
+/** Próxima posição livre entre irmãos: quem cria sem mexer no campo entra no fim da lista. */
+export const nextOrder = (siblings: Row[]) =>
+  siblings.length ? Math.max(...siblings.map((row) => Number(row.order_index) || 0)) + 1 : 0;
+
 function Structure({ course }: { course: Row }) {
   const modules = useAll("modules"),
     sections = useAll("sections"),
@@ -630,6 +635,13 @@ function Structure({ course }: { course: Row }) {
   const lessonModule =
     lessonSection &&
     ownModules.find((row) => row.id === lessonSection.module_id);
+  const newOrder = !selected || currentRow ? 0
+    : selected.entity === "modules" ? nextOrder(ownModules)
+    : selected.entity === "sections" ? nextOrder(courseSections.filter((section) => section.module_id === selected.parent))
+    : nextOrder(courseLessons.filter((lesson) =>
+        selected.inModule
+          ? courseSections.some((section) => section.id === lesson.section_id && section.module_id === selected.parent)
+          : lesson.section_id === selected.parent));
   const lessonRows = (section: Row) => {
     const ownLessons = courseLessons
       .filter((lesson) => lesson.section_id === section.id)
@@ -785,6 +797,12 @@ function Structure({ course }: { course: Row }) {
                         <Plus size={18} aria-hidden="true" />
                         Adicionar aula
                       </button>
+                      <ImportLessons
+                        moduleId={module.id}
+                        start={nextOrder(courseLessons.filter((lesson) => lesson.section_id === loose?.id))}
+                        slugs={courseLessons.map((lesson) => text(lesson, "slug"))}
+                        after={async () => { await Promise.all([sections.refetch(), lessons.refetch()]); }}
+                      />
                       <DragOrder entity="sections" siblings={reordering ? named : []}>
                       {(drag) => named.map((section) => (
                         <div className="section-block" key={section.id} {...drag.rowProps(section)}>
@@ -890,6 +908,19 @@ function Structure({ course }: { course: Row }) {
               >
                 Prévia autorizada da aula
               </Link>
+              <Action
+                run={async () => {
+                  await duplicateLesson(
+                    currentRow,
+                    courseLessons.filter((lesson) => lesson.section_id === currentRow.section_id),
+                    new Set(courseLessons.map((lesson) => text(lesson, "slug"))),
+                  );
+                  await lessons.refetch();
+                  setSelected(null);
+                }}
+              >
+                Duplicar aula
+              </Action>
               {currentRow.status !== "archived" && (
                 <Link className="button"
                   to={`/admin/cursos/${encodeURIComponent(course.id)}/aulas/${encodeURIComponent(currentRow.id)}/apresentacao`}
@@ -906,6 +937,7 @@ function Structure({ course }: { course: Row }) {
             row={currentRow}
             parent={selected.parent}
             inModule={selected.inModule}
+            newOrder={newOrder}
             after={async () => {
               await Promise.all([
                 modules.refetch(),
@@ -932,6 +964,7 @@ function StructureForm({
   row,
   parent,
   inModule,
+  newOrder = 0,
   after,
   onDeleted,
 }: {
@@ -939,6 +972,7 @@ function StructureForm({
   row?: Row;
   parent: string;
   inModule?: boolean;
+  newOrder?: number;
   after: () => Promise<void>;
   onDeleted: (message: string) => void;
 }) {
@@ -1073,7 +1107,7 @@ function StructureForm({
         )}
         <div className="content-form-grid">
           <StatusField row={row} />
-          <Field label="Posição na lista">
+          <Field label="Posição na lista" hint="O menor número aparece primeiro, a partir de 0. O novo item já vem no fim da lista.">
             {/* Fora do rascunho: recuperar um rascunho antigo desfaria a ordem gravada pelo arraste. */}
             <input
               data-no-draft
@@ -1081,7 +1115,7 @@ function StructureForm({
               type="number"
               min="0"
               max="100000"
-              defaultValue={Number(row?.order_index ?? 0)}
+              defaultValue={Number(row?.order_index ?? newOrder)}
               required
             />
           </Field>

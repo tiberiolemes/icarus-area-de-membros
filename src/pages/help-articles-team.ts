@@ -239,7 +239,9 @@ export const teamArticles: HelpArticle[] = [
         ],
         list: [
           "O **Endereço (slug)** do módulo e da aula também é montado sozinho a partir do título. Seções não têm endereço.",
-          "**Posição na lista** define a ordem. Use 0 para o primeiro item, 1 para o segundo e assim por diante. Se todos ficarem em 0, a ordem não segue a de criação, e você arruma com **Reordenar**, arrastando ou com as setas.",
+          "**Posição na lista** define a ordem. O menor número aparece primeiro, a partir de 0, e o item novo já vem com a primeira posição livre, no fim da lista. Para mudar depois, edite o número ou use **Reordenar**, arrastando ou com as setas.",
+          "**Importar lista de aulas**, dentro do módulo, cria várias aulas de uma vez: digite um título por linha, até 50. Todas entram como rascunho, na ordem digitada, e você completa vídeo e descrição depois.",
+          "**Duplicar aula**, no editor da aula, cria uma cópia em rascunho com o título seguido de (cópia), a descrição e o tipo da original, sem vídeo nem materiais.",
         ],
       },
       {
@@ -276,6 +278,7 @@ export const teamArticles: HelpArticle[] = [
         ],
         list: [
           "O material criado aqui fica na raiz da biblioteca, com a regra **Todos os membros**. Quem controla o acesso é a aula, e o aluno só baixa o arquivo se puder abrir uma das aulas em que ele está.",
+          "**Anexar material já cadastrado** lista os materiais da biblioteca que ainda não estão nesta aula. Escolha um e clique em **Anexar à aula**; os vínculos dele com outras aulas continuam.",
           "**Editar em Materiais** abre o material para trocar nome, descrição, pasta ou regra de acesso e para vincular outras aulas.",
           "**Desvincular** tira o material só desta aula. Se ele não estiver em nenhuma outra, volta para **Rascunho**.",
         ],

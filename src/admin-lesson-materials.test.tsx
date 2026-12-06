@@ -241,3 +241,15 @@ it("aula nova pede para salvar antes", async () => {
   expect(block).toHaveTextContent("Salve a aula para adicionar materiais.");
   expect(within(block).queryByRole("group", { name: "Adicionar material" })).toBeNull();
 });
+
+it("anexa à aula um material já cadastrado, sem apagar os vínculos que ele tem", async () => {
+  const block = await editor("Editar aula Exercício");
+  await within(block).findByText("Apostila", { selector: "strong" });
+  const select = within(block).getByLabelText("Anexar material já cadastrado");
+  // Só aparecem os que ainda não estão na aula.
+  expect(within(select).queryByRole("option", { name: "Apostila" })).toBeNull();
+  fireEvent.change(select, { target: { value: "mapa" } });
+  fireEvent.click(within(block).getByRole("button", { name: "Anexar à aula" }));
+  await waitFor(() => expect(saves()).toContainEqual({ p_entity: "materials", p_id: "mapa", p_data: { lesson_ids: ["b", "a"] } }));
+  await within(block).findByText("Mapa", { selector: "strong" });
+});
